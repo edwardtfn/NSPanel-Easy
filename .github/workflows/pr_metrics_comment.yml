@@ -3,7 +3,8 @@ name: PR metrics comments
 
 # Posts CI metrics of a PR as comments, one per report, updated on every run instead of adding new ones:
 # - Blueprint metrics, from validate_blueprint.yml
-# - RAM and flash usage of the ESPHome builds (ESPHome latest), from esphome_build.yml
+# - RAM and flash usage of the ESPHome builds (ESPHome latest), from esphome_build.yml, with the changes against the
+#   sizes of the PR's target branch (.github/metrics/esphome_build_sizes.json)
 #
 # It runs on workflow_run, so its token can write to PRs from forks too. It never checks out or runs code from the PR
 # (only the scripts of the default branch): the artifacts of the triggering run are untrusted data, and the
@@ -138,6 +139,22 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
+      # The sizes of the PR's target branch, kept on dev by esphome_build.yml ("Commit build sizes") and brought to
+      # main by the releases. Read from the target branch (trusted), never from the PR. The PR number comes from the
+      # artifact (untrusted), so only its digits are used; upsert_pr_comment.py checks the PR's head below.
+      - name: Download the sizes of the target branch
+        if: steps.download.outcome == 'success'
+        # No sizes file on the target branch yet: the report shows no changes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr_number="$(head -c 16 "$RUNNER_TEMP/pr/pr_number" | tr -cd '0-9')"
+          base_ref="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.ref')"
+          echo "$base_ref" > "$RUNNER_TEMP/base_ref"
+          gh api --method GET "repos/$GITHUB_REPOSITORY/contents/.github/metrics/esphome_build_sizes.json" \
+            -f ref="$base_ref" -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/baseline.json"
+
       # Only the builds with ESPHome latest: the jobs that built (succeeded or failed), with the sizes they uploaded
       - name: Collect build sizes
         if: steps.download.outcome == 'success'
@@ -151,6 +168,7 @@ jobs:
               | select((.name | endswith("(latest)")) and (.conclusion == "success" or .conclusion == "failure"))
               | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
           python3 .github/scripts/esphome_size_report.py "$RUNNER_TEMP/jobs.tsv" "$RUNNER_TEMP/sizes" \
+            --baseline "$RUNNER_TEMP/baseline.json" --baseline-branch "$(head -c 100 "$RUNNER_TEMP/base_ref" 2>/dev/null)" \
             --output "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
