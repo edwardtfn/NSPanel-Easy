@@ -27,13 +27,17 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Only pull requests cancel an older run: on dev, a newer push waits, so a run that changes the firmware is never
+  # cancelled by one that does not (which would build nothing, leaving the sizes of dev behind)
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ---------------------------------------------------------------------------
   # Detect whether any files relevant to this workflow have changed, and
   # select the build tests affected by them (see select_esphome_tests.py).
-  # On a push to dev, every test runs when any relevant file changed.
+  # On a push to dev, every test runs when any relevant file changed since the
+  # commit the sizes of dev were measured on (see "Commit build sizes"), or when
+  # there are no sizes yet.
   # On schedule and workflow_dispatch, always proceed with every test.
   # ---------------------------------------------------------------------------
   changes:
@@ -44,14 +48,40 @@ jobs:
       matrix: ${{ steps.select.outputs.matrix }}
       prebuilt_matrix: ${{ steps.select.outputs.prebuilt_matrix }}
     steps:
+      # A push compares with an older commit: full history, without file contents
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+          filter: ${{ github.event_name == 'push' && 'blob:none' || '' }}
+
+      # The commit the sizes of dev were measured on, from the file on the pushed commit (none when missing)
+      - name: Read the commit of the sizes of dev
+        id: sizes_commit
+        if: github.event_name == 'push'
+        env:
+          SIZES_FILE: .github/metrics/esphome_build_sizes.json
+        run: |
+          commit=""
+          if [ -f "$SIZES_FILE" ]; then
+            commit="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("commit", ""))' \
+              "$SIZES_FILE" 2>/dev/null | tr -cd '0-9a-f' | head -c 40)"
+          fi  # if the file exists
+          if [ "${#commit}" -eq 40 ] && git cat-file -e "${commit}^{commit}" 2>/dev/null; then
+            echo "Sizes of dev measured on ${commit}"
+            echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+          else
+            echo "No sizes of dev to compare with: every test runs"
+          fi  # if a known commit
 
       - name: Detect changed files
         id: changed
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: >-
+          github.event_name == 'pull_request'
+          || (github.event_name == 'push' && steps.sizes_commit.outputs.commit != '')
         uses: step-security/changed-files@v47.0.5
         with:
+          base_sha: ${{ steps.sizes_commit.outputs.commit }}
           files: |
             nspanel_esphome*.yaml
             esphome/nspanel_esphome*.yaml
@@ -67,11 +97,11 @@ jobs:
             **/*.cpp
             **/*.py
 
-      # On schedule/workflow_dispatch the step above is skipped, so
+      # On schedule/workflow_dispatch, and on a push without sizes of dev, the step above is skipped, so
       # any_changed is empty — treat that as "yes, proceed".
-      - name: Set any_changed for schedule and workflow_dispatch
+      - name: Set any_changed when not compared
         id: fallback
-        if: github.event_name != 'pull_request' && github.event_name != 'push'
+        if: steps.changed.conclusion == 'skipped'
         run: echo "any_changed=true" >> "$GITHUB_OUTPUT"
 
       # Deleted files are included, so a test that still includes a removed
@@ -380,13 +410,13 @@ jobs:
 
       - name: Download build sizes
         uses: actions/download-artifact@v8
-        # No artifacts when no build reached its size check
+        # No artifacts when no build reached its size check: the builds without sizes keep the file as it is
         continue-on-error: true
         with:
           pattern: esphome-build-size-*
           path: ${{ runner.temp }}/sizes
 
-      # Only the builds with ESPHome latest: the jobs that built (succeeded or failed), with the sizes they uploaded
+      # Every build with ESPHome latest, whatever its result: one without sizes keeps the file as it is
       - name: List the builds
         env:
           GH_TOKEN: ${{ github.token }}
@@ -394,13 +424,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sizes"
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
-            --jq '.jobs[]
-              | select((.name | endswith("(latest)")) and (.conclusion == "success" or .conclusion == "failure"))
-              | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
+            --jq '.jobs[] | select(.name | endswith("(latest)")) | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
           cat "$RUNNER_TEMP/jobs.tsv"
 
-      # dev may have moved since the checkout (another merge, or the HMI build's commit): on a rejected push,
-      # the file is updated again on top of the new dev. The file is only changed by this job.
+      # dev may have moved since the checkout (the HMI build's commit, or a merge): on a rejected push, the file is
+      # updated again on top of the new dev. Runs on dev do not overlap (concurrency), and a newer push that changes
+      # the firmware builds again in its own run, comparing with the commit written here.
       - name: Commit the sizes
         env:
           BUILT_SHA: ${{ github.sha }}
@@ -412,7 +441,7 @@ jobs:
             python3 .github/scripts/esphome_size_baseline.py "$RUNNER_TEMP/jobs.tsv" "$RUNNER_TEMP/sizes" \
               "$SIZES_FILE" "$BUILT_SHA"
             if git diff --quiet -- "$SIZES_FILE" && [ -z "$(git status --porcelain -- "$SIZES_FILE")" ]; then
-              echo "No size changed: nothing to commit"
+              echo "Nothing to commit"
               exit 0
             fi  # if unchanged
             git add -- "$SIZES_FILE"

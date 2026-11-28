@@ -8,10 +8,15 @@ can show the changes of a PR against the sizes of its target branch:
 
   {"commit": "<sha>", "builds": {"Basic (IDF)": {"flash_used": 1066089, "flash_total": 1835008, "ram_used": 40308}}}
 
-The builds are those of the jobs of the run. A build without new sizes (failed
-before it wrote them) keeps the sizes of the file, and builds no longer in the
-run are dropped. The file is only rewritten when a size changed, so a push that
-changes no size adds no commit; "commit" is the commit the sizes were measured on.
+"commit" is the commit all the sizes were measured on. esphome_build.yml also
+uses it to decide whether a push to dev changed the firmware since then.
+
+The builds are those of the jobs of the run. The file is only written when every
+build has its flash sizes, so it never mixes sizes measured on different commits:
+when a build has none (it failed before measuring, timed out, or its artifact
+could not be downloaded), the file is left as it is and a warning is printed, and
+the next push to dev that changes the firmware, or a manual run, measures again.
+A missing static RAM size (null) does not prevent the update.
 
 Usage:
   esphome_size_baseline.py JOBS SIZES_DIR BASELINE COMMIT
@@ -30,7 +35,7 @@ import re
 import sys
 from pathlib import Path
 
-from esphome_size_report import load_baseline, load_sizes, safe_name  # Same parsing as the PR comment
+from esphome_size_report import load_sizes, safe_name  # Same parsing as the PR comment
 
 
 def main():
@@ -56,22 +61,27 @@ def main():
         return 0
 
     sizes = load_sizes(args.sizes_dir)
-    previous, _ = load_baseline(args.baseline)
     builds = {}
+    incomplete = []
     for name in sorted(names, key=str.lower):
         build = sizes.get(name)
-        if build is None or None in build.values():
-            build = previous.get(name)  # No new sizes: keep the measured ones, if any
-        if build is not None and None not in build.values():
+        if build is None or build["flash_used"] is None or build["flash_total"] is None:
+            incomplete.append(name)
+        else:
             builds[name] = build
-
-    if builds == previous:
-        print("Sizes unchanged: file unchanged")
+    if incomplete:
+        print(f"::warning title=Build sizes::No sizes for {', '.join(incomplete)}: "
+              f"the sizes of dev are not updated (the next build of dev measures again)")
         return 0
+
     path = Path(args.baseline)
+    text = json.dumps({"commit": args.commit, "builds": builds}, indent=2) + "\n"
+    if path.is_file() and path.read_text(encoding="utf-8", errors="replace") == text:
+        print("Sizes and commit unchanged: file unchanged")
+        return 0
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"commit": args.commit, "builds": builds}, indent=2) + "\n", encoding="utf-8")
-    print(f"Sizes of {len(builds)} builds written to {path}")
+    path.write_text(text, encoding="utf-8")
+    print(f"Sizes of {len(builds)} builds, measured on {args.commit[:7]}, written to {path}")
     return 0
 
 
