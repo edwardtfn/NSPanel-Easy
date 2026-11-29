@@ -108,9 +108,9 @@ def qemu_command(qemu: str, image: Path, api_port: int) -> list[str]:
         qemu,
         "-machine", "esp32",
         "-m", "4M",  # PSRAM
-        "-display", "none",
-        "-monitor", "none",
-        "-serial", "stdio",  # UART0: the ESPHome logger
+        # UART0 (the ESPHome logger) on stdio. With "-display none -monitor none -serial stdio" instead, the
+        # Espressif fork prints nothing from the guest
+        "-nographic",
         "-drive", f"file={image},if=mtd,format=raw",
         "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{api_port}-:6053",
         # The emulation runs slower than the real chip: the task watchdogs of the timer groups would fire
