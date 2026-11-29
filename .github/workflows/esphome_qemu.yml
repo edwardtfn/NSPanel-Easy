@@ -1,0 +1,138 @@
+---
+name: QEMU smoke test
+
+# Boots the basic package (ESPHome latest) in the Espressif QEMU emulator (ESP32) and checks that it starts, accepts
+# an API connection and keeps running with no crash or restart. QEMU emulates no Wi-Fi nor display: the test build
+# (.test/esphome_idf_qemu.yaml) uses the emulated Ethernet for the API, and the Nextion never answers.
+# Advisory for now: not part of the required checks.
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  # Repository URL and ref for external_components resolution: the commit that actions/checkout checks out, so
+  # the C++ component always comes from the same code as the YAML (see esphome_build.yml).
+  REF_URL: https://github.com/${{ github.repository }}
+  REF_NAME: ${{ github.sha }}
+  # Espressif QEMU fork release (https://github.com/espressif/qemu/releases)
+  QEMU_RELEASE: esp-develop-9.2.2-20260417
+  QEMU_ASSET: qemu-xtensa-softmmu-esp_develop_9.2.2_20260417-x86_64-linux-gnu.tar.xz
+  TEST_YAML: .test/esphome_idf_qemu.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qemu_smoke_test:
+    name: QEMU smoke test (latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # Same file set as esphome_build.yml, plus this test's own files
+      - name: Detect changed files
+        id: changed
+        if: github.event_name == 'pull_request'
+        uses: step-security/changed-files@v47.0.5
+        with:
+          files: |
+            nspanel_esphome*.yaml
+            esphome/nspanel_esphome*.yaml
+            .github/workflows/esphome_qemu.yml
+            .github/scripts/qemu_smoke_test.py
+            .test/*.yaml
+            **/*.h
+            **/*.c
+            **/*.cpp
+            **/*.py
+
+      - name: Set whether to run
+        id: run
+        env:
+          ANY_CHANGED: ${{ steps.changed.outputs.any_changed }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ] || [ "$ANY_CHANGED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No relevant changes: QEMU smoke test skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Setup Python
+        if: steps.run.outputs.enabled == 'true'
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+
+      # ESPHome is not pinned (latest, as in esphome_build.yml); aioesphomeapi comes with it
+      - name: Install ESPHome
+        if: steps.run.outputs.enabled == 'true'
+        run: pip install esphome
+
+      - name: Install QEMU (Espressif fork)
+        if: steps.run.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libslirp0 libsdl2-2.0-0  # Runtime libraries of the QEMU build
+          curl -sSfL -o "$RUNNER_TEMP/qemu.tar.xz" \
+            "https://github.com/espressif/qemu/releases/download/${QEMU_RELEASE}/${QEMU_ASSET}"
+          tar -xf "$RUNNER_TEMP/qemu.tar.xz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" --version
+
+      - name: Build firmware
+        if: steps.run.outputs.enabled == 'true'
+        run: esphome -s ref_name "$REF_NAME" -s ref_url "$REF_URL" compile "$TEST_YAML"
+
+      - name: Find firmware image
+        if: steps.run.outputs.enabled == 'true'
+        id: firmware
+        run: |
+          image="$(find "$(dirname "$TEST_YAML")/.esphome/build" -name firmware.factory.bin -print -quit)"
+          if [ -z "$image" ]; then
+            echo "::error::firmware.factory.bin not found"
+            exit 1
+          fi
+          echo "Firmware image: $image"
+          echo "path=$image" >> "$GITHUB_OUTPUT"
+          # ELF and addr2line of the toolchain installed by ESPHome, to decode backtraces (optional)
+          elf="$(find "$(dirname "$image")" -maxdepth 1 -name '*.elf' -print -quit)"
+          addr2line="$(find "$HOME/.cache/esphome" -name xtensa-esp32-elf-addr2line -print -quit 2>/dev/null)"
+          if [ -f "$elf" ] && [ -n "$addr2line" ]; then
+            echo "elf=$elf" >> "$GITHUB_OUTPUT"
+            echo "addr2line=$addr2line" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Firmware ELF or addr2line not found: backtraces will not be decoded"
+          fi
+
+      - name: Run QEMU smoke test
+        if: steps.run.outputs.enabled == 'true'
+        env:
+          FIRMWARE: ${{ steps.firmware.outputs.path }}
+          ELF: ${{ steps.firmware.outputs.elf }}
+          ADDR2LINE: ${{ steps.firmware.outputs.addr2line }}
+        run: |
+          decode_args=()
+          if [ -n "$ELF" ] && [ -n "$ADDR2LINE" ]; then
+            decode_args=(--elf "$ELF" --addr2line "$ADDR2LINE")
+          fi
+          python3 .github/scripts/qemu_smoke_test.py --qemu "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" \
+            --firmware "$FIRMWARE" --log "$RUNNER_TEMP/qemu_serial.log" "${decode_args[@]}"
+
+      - name: Upload serial console log
+        if: ${{ !cancelled() && steps.run.outputs.enabled == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: qemu-serial-log
+          path: ${{ runner.temp }}/qemu_serial.log
+          retention-days: 7
+          if-no-files-found: ignore
+...

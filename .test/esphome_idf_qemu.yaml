@@ -1,0 +1,34 @@
+---
+# Basic package built for the Espressif QEMU emulator (ESP32), used by the QEMU smoke test (esphome_qemu.yml).
+# QEMU emulates no Wi-Fi: the Ethernet MAC it emulates (OpenCores, `OPENETH`) carries the API instead. Wi-Fi stays
+# configured, as the firmware relies on it, but its driver never starts (see esphome_idf_qemu_wifi_stub.h), so it never
+# connects. Not meant for real hardware.
+packages:
+  idf_common: !include esphome_idf_common.yaml
+  basic_package: !include ../nspanel_esphome.yaml  # Basic package
+
+esphome:
+  build_flags:
+    - -Wl,--wrap=esp_wifi_start  # Never start the Wi-Fi driver (see esphome_idf_qemu_wifi_stub.h)
+  includes:
+    - esphome_idf_qemu_wifi_stub.h
+
+ethernet:
+  type: OPENETH
+
+network:
+  priority:  # Required when Ethernet and Wi-Fi are used together
+    - ethernet
+    - wifi
+
+wifi:
+  reboot_timeout: 0s  # Wi-Fi never connects in QEMU: never reboot for it
+
+api:
+  reboot_timeout: 0s  # The smoke test connects to the API late (or not at all): never reboot for it
+
+sensor:
+  # QEMU emulates no ADC: a reading waits forever for the conversion and the interrupt watchdog resets the chip
+  - id: !extend ntc_source
+    update_interval: never
+...
