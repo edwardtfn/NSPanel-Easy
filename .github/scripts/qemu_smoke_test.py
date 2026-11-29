@@ -35,7 +35,7 @@ from aioesphomeapi import APIClient
 FLASH_SIZE = 4 * 1024 * 1024
 
 # Printed by the ROM bootloader on every reset: more than one means a restart
-RESET_MARKER = re.compile(r"^rst:0x")
+RESET_MARKER = re.compile(r"rst:0x")
 
 # Printed by ESPHome when the application starts its setup
 APP_MARKER = re.compile(r"Running through setup\(\)")
@@ -52,6 +52,9 @@ FATAL_PATTERNS = [
     re.compile(r"Rebooting\.\.\."),
 ]
 
+# Last lines of the serial console shown in the report
+TAIL_LINES = 60
+
 # ANSI color codes of the ESPHome logger
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -65,6 +68,7 @@ class SerialMonitor:
         self.app_started = False
         self.fatal_lines: list[str] = []
         self.lines = 0
+        self.tail: list[str] = []  # Last lines, shown in the report
 
     async def run(self, stream: asyncio.StreamReader) -> None:
         """Consume ``stream`` until QEMU closes it."""
@@ -77,6 +81,7 @@ class SerialMonitor:
                 log.write(line + "\n")
                 log.flush()
                 self.lines += 1
+                self.tail = (self.tail + [line])[-TAIL_LINES:]
                 if RESET_MARKER.search(line):
                     self.resets += 1
                 if APP_MARKER.search(line):
@@ -197,6 +202,8 @@ def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed:
     lines += ["", f"Serial console: {monitor.lines} lines (full log in the workflow artifacts)."]
     if monitor.fatal_lines:
         lines += ["", "Fatal lines:", "", "```text", *monitor.fatal_lines[:20], "```"]
+    if not passed:
+        lines += ["", f"Last {len(monitor.tail)} lines of the serial console:", "", "```text", *monitor.tail, "```"]
     lines += ["", "**Result: " + ("passed" if passed else "failed") + "**", ""]
     summary = "\n".join(lines)
     print(summary)
