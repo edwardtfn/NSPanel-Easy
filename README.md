@@ -26,18 +26,19 @@ consider [buying me an ice cream][buymeacoffee] - it fuels the late-night coding
 ## Table of Contents
 
 1. [Project Highlights](#project-highlights)
-2. [Prerequisites](#prerequisites)
-3. [Where to Buy](#where-to-buy)
-4. [Architecture](#architecture)
-5. [Documentation & Resources](#documentation--resources)
-6. [Features](#features)
-7. [Pages Overview](#pages-overview)
-8. [Home Assistant Integration](#home-assistant-integration)
-9. [Contributing](#contributing)
-10. [Community & Support](#community--support)
-11. [Acknowledgements](#acknowledgements)
-12. [Fonts and Licensing](#fonts-and-licensing)
-13. [Donations](#donations)
+2. [Quality](#quality)
+3. [Prerequisites](#prerequisites)
+4. [Where to Buy](#where-to-buy)
+5. [Architecture](#architecture)
+6. [Documentation & Resources](#documentation--resources)
+7. [Features](#features)
+8. [Pages Overview](#pages-overview)
+9. [Home Assistant Integration](#home-assistant-integration)
+10. [Contributing](#contributing)
+11. [Community & Support](#community--support)
+12. [Acknowledgements](#acknowledgements)
+13. [Fonts and Licensing](#fonts-and-licensing)
+14. [Donations](#donations)
 
 ## Project Highlights
 
@@ -46,6 +47,29 @@ consider [buying me an ice cream][buymeacoffee] - it fuels the late-night coding
 - **Fully Local:** All control stays local - no cloud dependencies, no internet required after setup.
 - **Modular Architecture:** Include only the packages you need, keeping firmware lean and efficient.
 - **Community-Driven:** Built by the community, for the community. Your feedback and contributions shape every release.
+
+## Quality
+
+Every change goes through automated checks before it reaches a release:
+
+- **Firmware builds:** Every supported configuration (basic package and add-ons) is built against both the latest and
+  the development version of ESPHome, so upstream changes are caught before they reach users.
+- **Firmware size guard:** Each build is checked against the flash budget (warning at 85%, failure at 92% of the app
+  partition), and pull requests get a comment with the RAM and flash change against their target branch.
+- **Emulated boot test:** The firmware is booted in the [Espressif QEMU emulator](https://github.com/espressif/qemu),
+  checking that it starts, accepts an API connection and keeps running with no crash or restart.
+- **Blueprint checks:** YAML validation, equivalence tests comparing the Blueprint's results before and after a change,
+  a limit on distinct templates to keep the load on Home Assistant low, and a check that the firmware's icon rules match
+  the Blueprint's. Metrics are posted on each pull request.
+- **Display files:** The HMI and TFT files are built by CI from source.
+- **Code style and linting:** clang-format (C++), flake8 (Python), yamllint, markdownlint with link checking,
+  ShellCheck, and a pull request title convention.
+- **Code review:** Every pull request is reviewed by the maintainer, with automated reviews by CodeRabbit and Sourcery.
+  How AI is used in the project is described in [AI Usage](docs/ai_usage.md).
+- **Dependencies:** Dependabot keeps the GitHub Actions and CI tooling up to date.
+- **Releases:** Versioning, tags and the pre-built firmware and TFT files are produced by CI, and published releases are
+  immutable.
+- **Security:** Vulnerabilities are reported privately, as described in the [Security Policy](SECURITY.md).
 
 ## Prerequisites
 
