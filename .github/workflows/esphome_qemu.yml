@@ -103,14 +103,29 @@ jobs:
           fi
           echo "Firmware image: $image"
           echo "path=$image" >> "$GITHUB_OUTPUT"
+          # ELF and addr2line of the toolchain installed by ESPHome, to decode backtraces (optional)
+          elf="$(dirname "$image")/firmware.elf"
+          addr2line="$(find "$HOME/.cache/esphome" -name xtensa-esp32-elf-addr2line -print -quit 2>/dev/null)"
+          if [ -f "$elf" ] && [ -n "$addr2line" ]; then
+            echo "elf=$elf" >> "$GITHUB_OUTPUT"
+            echo "addr2line=$addr2line" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Firmware ELF or addr2line not found: backtraces will not be decoded"
+          fi
 
       - name: Run QEMU smoke test
         if: steps.run.outputs.enabled == 'true'
         env:
           FIRMWARE: ${{ steps.firmware.outputs.path }}
+          ELF: ${{ steps.firmware.outputs.elf }}
+          ADDR2LINE: ${{ steps.firmware.outputs.addr2line }}
         run: |
+          decode_args=()
+          if [ -n "$ELF" ] && [ -n "$ADDR2LINE" ]; then
+            decode_args=(--elf "$ELF" --addr2line "$ADDR2LINE")
+          fi
           python3 .github/scripts/qemu_smoke_test.py --qemu "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" \
-            --firmware "$FIRMWARE" --log "$RUNNER_TEMP/qemu_serial.log"
+            --firmware "$FIRMWARE" --log "$RUNNER_TEMP/qemu_serial.log" "${decode_args[@]}"
 
       - name: Upload serial console log
         if: ${{ !cancelled() && steps.run.outputs.enabled == 'true' }}

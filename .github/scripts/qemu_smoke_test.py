@@ -25,6 +25,7 @@ import binascii
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -67,6 +68,9 @@ FATAL_PATTERNS = [
     re.compile(r"Rebooting\.\.\."),
 ]
 
+# Program counters of a backtrace ("Backtrace: 0x40088ee1:0x3ffcbca0 ..."), decoded with addr2line when the ELF is given
+BACKTRACE_PC = re.compile(r"(0x4[0-9a-fA-F]{7}):0x[0-9a-fA-F]{8}")
+
 # Last lines of the serial console shown in the report
 TAIL_LINES = 60
 
@@ -82,6 +86,7 @@ class SerialMonitor:
         self.resets = 0
         self.app_started = False
         self.fatal_lines: list[str] = []
+        self.backtraces: list[str] = []  # First backtraces, decoded in the report
         self.lines = 0
         self.tail: list[str] = []  # Last lines, shown in the report
 
@@ -103,6 +108,8 @@ class SerialMonitor:
                     self.app_started = True
                 if any(pattern.search(line) for pattern in FATAL_PATTERNS):
                     self.fatal_lines.append(line)
+                if line.lstrip().startswith("Backtrace:") and len(self.backtraces) < 3:
+                    self.backtraces.append(line)
 
 
 def build_flash_image(firmware: Path, work_dir: Path) -> Path:
@@ -152,9 +159,6 @@ def qemu_command(qemu: str, image: Path, efuse: Path, api_port: int) -> list[str
         "-drive", f"file={efuse},if=none,format=raw,id=efuse",
         "-global", "driver=nvram.esp32.efuse,property=drive,value=efuse",
         "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{api_port}-:6053",
-        # The emulation runs slower than the real chip: the task watchdogs of the timer groups would fire
-        # without a real problem behind them (the firmware's own task watchdog still runs)
-        "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true",
     ]
 
 
@@ -230,11 +234,26 @@ async def run_test(args: argparse.Namespace) -> bool:
             await reader
 
     passed = all(ok for _, ok, _ in results)
-    report(results, monitor, passed)
+    report(results, monitor, passed, decode_backtraces(monitor.backtraces, args.elf, args.addr2line))
     return passed
 
 
-def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed: bool) -> None:
+def decode_backtraces(lines: list[str], elf: str | None, addr2line: str | None) -> list[str]:
+    """Return the backtraces in ``lines`` decoded to functions and source lines (empty without the tools)."""
+    if not elf or not addr2line:
+        return []
+    decoded: list[str] = []
+    for line in lines:
+        pcs = BACKTRACE_PC.findall(line)
+        if not pcs or not line.lstrip().startswith("Backtrace:"):
+            continue
+        result = subprocess.run([addr2line, "-pfiaC", "-e", elf, *pcs], capture_output=True, text=True, check=False)
+        decoded += [line, *("  " + entry for entry in result.stdout.splitlines()), ""]
+    return decoded
+
+
+def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed: bool,
+           decoded: list[str]) -> None:
     """Print the results and append them to the job summary."""
     lines = ["## QEMU smoke test", "", "| Check | Result | Details |", "| --- | --- | --- |"]
     for name, ok, detail in results:
@@ -242,6 +261,8 @@ def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed:
     lines += ["", f"Serial console: {monitor.lines} lines (full log in the workflow artifacts)."]
     if monitor.fatal_lines:
         lines += ["", "Fatal lines:", "", "```text", *monitor.fatal_lines[:20], "```"]
+    if decoded:
+        lines += ["", "Decoded backtraces (first ones):", "", "```text", *decoded[:80], "```"]
     if not passed:
         lines += ["", f"Last {len(monitor.tail)} lines of the serial console:", "", "```text", *monitor.tail, "```"]
     lines += ["", "**Result: " + ("passed" if passed else "failed") + "**", ""]
@@ -258,6 +279,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--qemu", required=True, help="Path to qemu-system-xtensa (Espressif fork)")
     parser.add_argument("--firmware", required=True, help="Path to firmware.factory.bin")
+    parser.add_argument("--elf", help="Firmware ELF file, to decode backtraces")
+    parser.add_argument("--addr2line", help="Path to xtensa-esp32-elf-addr2line, to decode backtraces")
     parser.add_argument("--log", default="qemu_serial.log", help="Serial console log file (default: %(default)s)")
     parser.add_argument("--api-port", type=int, default=16053, help="Host port for the API (default: %(default)s)")
     parser.add_argument("--boot-timeout", type=int, default=120, help="Seconds to boot (default: %(default)s)")
