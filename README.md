@@ -50,20 +50,22 @@ consider [buying me an ice cream][buymeacoffee] - it fuels the late-night coding
 
 ## Quality
 
-Every change goes through automated checks before it reaches a release:
+Changes go through automated checks before they reach a release, each running when the files it covers change:
 
 - **Firmware builds:** Every supported configuration (basic package and add-ons) is built against both the latest and
   the development version of ESPHome, so upstream changes are caught before they reach users.
 - **Firmware size guard:** Each build is checked against the flash budget (warning at 85%, failure at 92% of the app
-  partition), and pull requests get a comment with the RAM and flash change against their target branch.
+  partition; the Customizations test build, which covers users' own additions, is reported but never fails), and pull
+  requests that build the firmware get a comment with its RAM and flash usage.
 - **Emulated boot test:** The firmware is booted in the [Espressif QEMU emulator](https://github.com/espressif/qemu),
-  checking that it starts, accepts an API connection and keeps running with no crash or restart.
+  checking that it starts, accepts an API connection and keeps running with no crash or restart. Advisory for now: a
+  failure does not block a merge.
 - **Blueprint checks:** YAML validation, equivalence tests comparing the Blueprint's results before and after a change,
   a limit on distinct templates to keep the load on Home Assistant low, and a check that the firmware's icon rules match
-  the Blueprint's. Metrics are posted on each pull request.
+  the Blueprint's. Pull requests that change the Blueprint get a comment with its metrics.
 - **Display files:** The HMI and TFT files are built by CI from source.
-- **Code style and linting:** clang-format (C++), flake8 (Python), yamllint, markdownlint with link checking,
-  ShellCheck, and a pull request title convention.
+- **Code style and linting:** clang-format (C++), flake8 (the Python code of the ESPHome component), yamllint,
+  markdownlint with link checking, ShellCheck, and a pull request title convention.
 - **Code review:** Every pull request is reviewed by the maintainer, with automated reviews by CodeRabbit and Sourcery.
   How AI is used in the project is described in [AI Usage](docs/ai_usage.md).
 - **Dependencies:** Dependabot keeps the GitHub Actions and CI tooling up to date.
