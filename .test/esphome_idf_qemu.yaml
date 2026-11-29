@@ -26,4 +26,9 @@ wifi:
 
 api:
   reboot_timeout: 0s  # The smoke test connects to the API late (or not at all): never reboot for it
+
+sensor:
+  # QEMU emulates no ADC: a reading waits forever for the conversion and the interrupt watchdog resets the chip
+  - id: !extend ntc_source
+    update_interval: never
 ...
