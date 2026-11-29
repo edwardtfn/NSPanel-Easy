@@ -64,12 +64,17 @@ FATAL_PATTERNS = [
     re.compile(r"Stack canary watchpoint triggered"),
     re.compile(r"\*\*\*ERROR\*\*\* A stack overflow"),
     re.compile(r"CORRUPT HEAP"),
+    re.compile(r"Task watchdog got triggered"),
+    re.compile(r"Interrupt wdt timeout"),
     re.compile(r"Backtrace:"),
     re.compile(r"Rebooting\.\.\."),
 ]
 
 # Program counters of a backtrace ("Backtrace: 0x40088ee1:0x3ffcbca0 ..."), decoded with addr2line when the ELF is given
 BACKTRACE_PC = re.compile(r"(0x4[0-9a-fA-F]{7}):0x[0-9a-fA-F]{8}")
+
+# Lines before a restart shown in the report (the reason is usually just above the reset)
+RESET_CONTEXT_LINES = 15
 
 # Last lines of the serial console shown in the report
 TAIL_LINES = 60
@@ -87,6 +92,7 @@ class SerialMonitor:
         self.app_started = False
         self.fatal_lines: list[str] = []
         self.backtraces: list[str] = []  # First backtraces, decoded in the report
+        self.reset_contexts: list[list[str]] = []  # Lines before the first restarts, shown in the report
         self.lines = 0
         self.tail: list[str] = []  # Last lines, shown in the report
 
@@ -104,6 +110,8 @@ class SerialMonitor:
                 self.tail = (self.tail + [line])[-TAIL_LINES:]
                 if RESET_MARKER.search(line):
                     self.resets += 1
+                    if self.resets > 1 and len(self.reset_contexts) < 3:
+                        self.reset_contexts.append(self.tail[-RESET_CONTEXT_LINES:])
                 if APP_MARKER.search(line):
                     self.app_started = True
                 if any(pattern.search(line) for pattern in FATAL_PATTERNS):
@@ -261,6 +269,8 @@ def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed:
     lines += ["", f"Serial console: {monitor.lines} lines (full log in the workflow artifacts)."]
     if monitor.fatal_lines:
         lines += ["", "Fatal lines:", "", "```text", *monitor.fatal_lines[:20], "```"]
+    for index, context in enumerate(monitor.reset_contexts, start=1):
+        lines += ["", f"Before restart {index}:", "", "```text", *context, "```"]
     if decoded:
         lines += ["", "Decoded backtraces (first ones):", "", "```text", *decoded[:80], "```"]
     if not passed:

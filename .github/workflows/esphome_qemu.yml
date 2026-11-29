@@ -104,7 +104,7 @@ jobs:
           echo "Firmware image: $image"
           echo "path=$image" >> "$GITHUB_OUTPUT"
           # ELF and addr2line of the toolchain installed by ESPHome, to decode backtraces (optional)
-          elf="$(dirname "$image")/firmware.elf"
+          elf="$(find "$(dirname "$image")" -maxdepth 1 -name '*.elf' -print -quit)"
           addr2line="$(find "$HOME/.cache/esphome" -name xtensa-esp32-elf-addr2line -print -quit 2>/dev/null)"
           if [ -f "$elf" ] && [ -n "$addr2line" ]; then
             echo "elf=$elf" >> "$GITHUB_OUTPUT"
