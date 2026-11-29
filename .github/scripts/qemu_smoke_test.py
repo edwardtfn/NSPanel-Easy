@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Boot an ESPHome firmware in the Espressif QEMU emulator (ESP32) and check it stays healthy.
+
+The firmware must be built with the OpenCores Ethernet MAC (`ethernet: type: OPENETH`), as QEMU emulates no Wi-Fi.
+The API port is forwarded from the guest to the host, so the test connects to the firmware like Home Assistant does.
+
+Checks, in order:
+    1. The firmware boots (ESPHome starts its setup).
+    2. The API accepts a connection and reports the device info and its actions.
+    3. The firmware keeps running until the end of the run time, with no crash and no restart.
+
+The serial console (UART0, the ESPHome logger) is scanned during the whole run for fatal patterns (panics, aborts,
+failed asserts, heap corruption, stack overflows) and is written to a log file, kept as a workflow artifact.
+
+Usage:
+    qemu_smoke_test.py --qemu <qemu-system-xtensa> --firmware <firmware.factory.bin> [options]
+
+Exit code 0 when every check passes, 1 otherwise. A Markdown summary is appended to ``$GITHUB_STEP_SUMMARY``
+when set.
+"""
+
+import argparse
+import asyncio
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from aioesphomeapi import APIClient
+
+# Flash size of the NSPanel (QEMU requires an image of 2, 4, 8 or 16 MB)
+FLASH_SIZE = 4 * 1024 * 1024
+
+# Printed by the ROM bootloader on every reset: more than one means a restart
+RESET_MARKER = re.compile(r"^rst:0x")
+
+# Printed by ESPHome when the application starts its setup
+APP_MARKER = re.compile(r"Running through setup\(\)")
+
+# Fatal events on the serial console
+FATAL_PATTERNS = [
+    re.compile(r"Guru Meditation Error"),
+    re.compile(r"abort\(\) was called"),
+    re.compile(r"assert failed"),
+    re.compile(r"Stack canary watchpoint triggered"),
+    re.compile(r"\*\*\*ERROR\*\*\* A stack overflow"),
+    re.compile(r"CORRUPT HEAP"),
+    re.compile(r"Backtrace:"),
+    re.compile(r"Rebooting\.\.\."),
+]
+
+# ANSI color codes of the ESPHome logger
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+class SerialMonitor:
+    """Read the serial console of QEMU, write it to a log file and track boots and fatal events."""
+
+    def __init__(self, log_path: Path) -> None:
+        self.log_path = log_path
+        self.resets = 0
+        self.app_started = False
+        self.fatal_lines: list[str] = []
+        self.lines = 0
+
+    async def run(self, stream: asyncio.StreamReader) -> None:
+        """Consume ``stream`` until QEMU closes it."""
+        with open(self.log_path, "w", encoding="utf-8") as log:
+            while True:
+                raw = await stream.readline()
+                if not raw:
+                    return  # QEMU exited
+                line = ANSI_ESCAPE.sub("", raw.decode("utf-8", errors="replace")).rstrip()
+                log.write(line + "\n")
+                log.flush()
+                self.lines += 1
+                if RESET_MARKER.search(line):
+                    self.resets += 1
+                if APP_MARKER.search(line):
+                    self.app_started = True
+                if any(pattern.search(line) for pattern in FATAL_PATTERNS):
+                    self.fatal_lines.append(line)
+
+
+def build_flash_image(firmware: Path, work_dir: Path) -> Path:
+    """Return a copy of ``firmware`` padded to the flash size, as QEMU requires."""
+    size = firmware.stat().st_size
+    if size > FLASH_SIZE:
+        raise SystemExit(f"Firmware {firmware} ({size} bytes) is larger than the flash ({FLASH_SIZE} bytes)")
+    image = work_dir / "flash.bin"
+    shutil.copyfile(firmware, image)
+    with open(image, "r+b") as handle:
+        handle.truncate(FLASH_SIZE)  # Pads with zeros
+    return image
+
+
+def qemu_command(qemu: str, image: Path, api_port: int) -> list[str]:
+    """Return the QEMU command line for an NSPanel-like ESP32 with 4 MB of PSRAM and Ethernet."""
+    return [
+        qemu,
+        "-machine", "esp32",
+        "-m", "4M",  # PSRAM
+        "-display", "none",
+        "-monitor", "none",
+        "-serial", "stdio",  # UART0: the ESPHome logger
+        "-drive", f"file={image},if=mtd,format=raw",
+        "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{api_port}-:6053",
+        # The emulation runs slower than the real chip: the task watchdogs of the timer groups would fire
+        # without a real problem behind them (the firmware's own task watchdog still runs)
+        "-global", "driver=timer.esp32.timg,property=wdt_disable,value=true",
+    ]
+
+
+async def check_api(port: int, deadline: float) -> tuple[bool, str]:
+    """Connect to the API until ``deadline`` and return whether it worked, with a description."""
+    last_error = "no attempt"
+    while time.monotonic() < deadline:
+        client = APIClient("127.0.0.1", port, None, client_info="NSPanel Easy QEMU smoke test")
+        try:
+            await asyncio.wait_for(client.connect(login=True), timeout=20)
+            info = await client.device_info()
+            entities, services = await client.list_entities_services()
+            names = sorted(service.name for service in services)
+            return True, (
+                f"Connected to `{info.name}` (ESPHome {info.esphome_version}, compiled {info.compilation_time}): "
+                f"{len(entities)} entities, {len(services)} actions ({', '.join(names)})"
+            )
+        except Exception as error:  # noqa: BLE001 - any failure means "not ready yet", retried until the deadline
+            last_error = f"{type(error).__name__}: {error}"
+            await asyncio.sleep(5)
+        finally:
+            await client.disconnect(force=True)
+    return False, f"No API connection before the timeout (last error: {last_error})"
+
+
+async def run_test(args: argparse.Namespace) -> bool:
+    """Run the smoke test and return whether every check passed."""
+    results: list[tuple[str, bool, str]] = []
+    log_path = Path(args.log)
+    with tempfile.TemporaryDirectory() as tmp:
+        image = build_flash_image(Path(args.firmware), Path(tmp))
+        process = await asyncio.create_subprocess_exec(
+            *qemu_command(args.qemu, image, args.api_port),
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        monitor = SerialMonitor(log_path)
+        reader = asyncio.create_task(monitor.run(process.stdout))
+        start = time.monotonic()
+        try:
+            # 1. Boot
+            while not monitor.app_started and time.monotonic() - start < args.boot_timeout and not reader.done():
+                await asyncio.sleep(1)
+            booted = monitor.app_started
+            results.append(("Boot", booted, f"after {time.monotonic() - start:.0f} s" if booted else "timeout"))
+
+            # 2. API
+            if booted:
+                ok, detail = await check_api(args.api_port, start + args.api_timeout)
+                results.append(("API connection", ok, detail))
+
+            # 3. Stability until the end of the run time
+            while time.monotonic() - start < args.run_time and not reader.done():
+                await asyncio.sleep(1)
+            alive = process.returncode is None
+            stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
+            results.append((
+                "Stability",
+                stable,
+                f"{args.run_time} s run, {monitor.resets} reset(s), {len(monitor.fatal_lines)} fatal line(s)"
+                + ("" if alive else ", QEMU exited"),
+            ))
+        finally:
+            if process.returncode is None:
+                process.terminate()
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=10)
+                except asyncio.TimeoutError:
+                    process.kill()
+                    await process.wait()
+            await reader
+
+    passed = all(ok for _, ok, _ in results)
+    report(results, monitor, passed)
+    return passed
+
+
+def report(results: list[tuple[str, bool, str]], monitor: SerialMonitor, passed: bool) -> None:
+    """Print the results and append them to the job summary."""
+    lines = ["## QEMU smoke test", "", "| Check | Result | Details |", "| --- | --- | --- |"]
+    for name, ok, detail in results:
+        lines.append(f"| {name} | {'Pass' if ok else 'Fail'} | {detail} |")
+    lines += ["", f"Serial console: {monitor.lines} lines (full log in the workflow artifacts)."]
+    if monitor.fatal_lines:
+        lines += ["", "Fatal lines:", "", "```text", *monitor.fatal_lines[:20], "```"]
+    lines += ["", "**Result: " + ("passed" if passed else "failed") + "**", ""]
+    summary = "\n".join(lines)
+    print(summary)
+    summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_file:
+        with open(summary_file, "a", encoding="utf-8") as handle:
+            handle.write(summary + "\n")
+
+
+def main() -> None:
+    """Parse the arguments and run the smoke test."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--qemu", required=True, help="Path to qemu-system-xtensa (Espressif fork)")
+    parser.add_argument("--firmware", required=True, help="Path to firmware.factory.bin")
+    parser.add_argument("--log", default="qemu_serial.log", help="Serial console log file (default: %(default)s)")
+    parser.add_argument("--api-port", type=int, default=16053, help="Host port for the API (default: %(default)s)")
+    parser.add_argument("--boot-timeout", type=int, default=60, help="Seconds to boot (default: %(default)s)")
+    parser.add_argument("--api-timeout", type=int, default=180,
+                        help="Seconds from the start to connect to the API (default: %(default)s)")
+    parser.add_argument("--run-time", type=int, default=240,
+                        help="Seconds the firmware must keep running (default: %(default)s)")
+    args = parser.parse_args()
+    sys.exit(0 if asyncio.run(run_test(args)) else 1)
+
+
+if __name__ == "__main__":
+    main()
