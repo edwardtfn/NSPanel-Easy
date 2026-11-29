@@ -82,7 +82,7 @@ jobs:
         if: steps.run.outputs.enabled == 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libslirp0
+          sudo apt-get install -y -qq libslirp0 libsdl2-2.0-0  # Runtime libraries of the QEMU build
           curl -sSfL -o "$RUNNER_TEMP/qemu.tar.xz" \
             "https://github.com/espressif/qemu/releases/download/${QEMU_RELEASE}/${QEMU_ASSET}"
           tar -xf "$RUNNER_TEMP/qemu.tar.xz" -C "$RUNNER_TEMP"
