@@ -37,13 +37,17 @@ FLASH_SIZE = 4 * 1024 * 1024
 
 # eFuses of an ESP32 revision 3 (as the ESP32-D0WD-V3 of the NSPanel): ESP-IDF requires it by default, and the
 # eFuses of QEMU read as revision 0 when no image is given. Same default as `idf.py qemu`
-# (https://github.com/espressif/esp-idf/blob/master/tools/idf_py_actions/qemu_ext.py)
+# (https://github.com/espressif/esp-idf/blob/master/tools/idf_py_actions/qemu_ext.py), plus a factory MAC address
 EFUSE_REV3 = binascii.unhexlify(
     "00000000000000000000000000800000000000000000100000000000000000000000000000000000"
     "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
     "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
     "00000000"
 )
+
+# Factory MAC address burned in the eFuse image (Espressif OUI): without it, ESP-IDF reports an invalid MAC address
+# and the network interfaces get none
+FACTORY_MAC = bytes([0x24, 0x0A, 0xC4, 0x12, 0x34, 0x56])
 
 # Printed by the ROM bootloader on every reset: more than one means a restart
 RESET_MARKER = re.compile(r"rst:0x")
@@ -113,10 +117,25 @@ def build_flash_image(firmware: Path, work_dir: Path) -> Path:
     return image
 
 
+def mac_crc8(mac: bytes) -> int:
+    """Return the CRC-8 of a factory MAC address, as the ESP32 ROM computes it (polynomial 0x8C, initial 0)."""
+    crc = 0
+    for byte in mac:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0x8C if crc & 1 else crc >> 1
+    return crc
+
+
 def build_efuse_image(work_dir: Path) -> Path:
-    """Return an eFuse image of an ESP32 revision 3."""
+    """Return an eFuse image of an ESP32 revision 3 with a factory MAC address."""
+    data = bytearray(EFUSE_REV3)
+    # BLOCK0 word 1 (bytes 4-7) holds MAC bytes 5 to 2 and word 2 (bytes 8-10) MAC bytes 1 and 0, then the CRC
+    # (ESP-IDF eFuse table: MAC_FACTORY from bit 72 down to bit 32, MAC_FACTORY_CRC at bit 80)
+    data[4:10] = FACTORY_MAC[::-1]
+    data[10] = mac_crc8(FACTORY_MAC)
     efuse = work_dir / "efuse.bin"
-    efuse.write_bytes(EFUSE_REV3)
+    efuse.write_bytes(bytes(data))
     return efuse
 
 
