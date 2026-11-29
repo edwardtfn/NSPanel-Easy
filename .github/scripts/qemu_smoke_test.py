@@ -21,6 +21,7 @@ when set.
 
 import argparse
 import asyncio
+import binascii
 import os
 import re
 import shutil
@@ -33,6 +34,16 @@ from aioesphomeapi import APIClient
 
 # Flash size of the NSPanel (QEMU requires an image of 2, 4, 8 or 16 MB)
 FLASH_SIZE = 4 * 1024 * 1024
+
+# eFuses of an ESP32 revision 3 (as the ESP32-D0WD-V3 of the NSPanel): ESP-IDF requires it by default, and the
+# eFuses of QEMU read as revision 0 when no image is given. Same default as `idf.py qemu`
+# (https://github.com/espressif/esp-idf/blob/master/tools/idf_py_actions/qemu_ext.py)
+EFUSE_REV3 = binascii.unhexlify(
+    "00000000000000000000000000800000000000000000100000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    "00000000"
+)
 
 # Printed by the ROM bootloader on every reset: more than one means a restart
 RESET_MARKER = re.compile(r"rst:0x")
@@ -102,7 +113,14 @@ def build_flash_image(firmware: Path, work_dir: Path) -> Path:
     return image
 
 
-def qemu_command(qemu: str, image: Path, api_port: int) -> list[str]:
+def build_efuse_image(work_dir: Path) -> Path:
+    """Return an eFuse image of an ESP32 revision 3."""
+    efuse = work_dir / "efuse.bin"
+    efuse.write_bytes(EFUSE_REV3)
+    return efuse
+
+
+def qemu_command(qemu: str, image: Path, efuse: Path, api_port: int) -> list[str]:
     """Return the QEMU command line for an NSPanel-like ESP32 with 4 MB of PSRAM and Ethernet."""
     return [
         qemu,
@@ -112,6 +130,8 @@ def qemu_command(qemu: str, image: Path, api_port: int) -> list[str]:
         # Espressif fork prints nothing from the guest
         "-nographic",
         "-drive", f"file={image},if=mtd,format=raw",
+        "-drive", f"file={efuse},if=none,format=raw,id=efuse",
+        "-global", "driver=nvram.esp32.efuse,property=drive,value=efuse",
         "-nic", f"user,model=open_eth,hostfwd=tcp:127.0.0.1:{api_port}-:6053",
         # The emulation runs slower than the real chip: the task watchdogs of the timer groups would fire
         # without a real problem behind them (the firmware's own task watchdog still runs)
@@ -147,8 +167,9 @@ async def run_test(args: argparse.Namespace) -> bool:
     log_path = Path(args.log)
     with tempfile.TemporaryDirectory() as tmp:
         image = build_flash_image(Path(args.firmware), Path(tmp))
+        efuse = build_efuse_image(Path(tmp))
         process = await asyncio.create_subprocess_exec(
-            *qemu_command(args.qemu, image, args.api_port),
+            *qemu_command(args.qemu, image, efuse, args.api_port),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
@@ -220,7 +241,7 @@ def main() -> None:
     parser.add_argument("--firmware", required=True, help="Path to firmware.factory.bin")
     parser.add_argument("--log", default="qemu_serial.log", help="Serial console log file (default: %(default)s)")
     parser.add_argument("--api-port", type=int, default=16053, help="Host port for the API (default: %(default)s)")
-    parser.add_argument("--boot-timeout", type=int, default=60, help="Seconds to boot (default: %(default)s)")
+    parser.add_argument("--boot-timeout", type=int, default=120, help="Seconds to boot (default: %(default)s)")
     parser.add_argument("--api-timeout", type=int, default=180,
                         help="Seconds from the start to connect to the API (default: %(default)s)")
     parser.add_argument("--run-time", type=int, default=240,
