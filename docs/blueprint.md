@@ -122,6 +122,24 @@ Calibration pauses and keeps the current correction when:
 > Selecting or changing the reference restarts the panel once, as with any other [API subscription](api_subscribe.md).
 > The timings can be changed with [substitutions](substitutions.md#advanced).
 
+#### Self-heating compensation (experimental)
+
+The relays and the display backlight warm the panel, so its reading rises a while after a relay switches on or the display brightens,
+and falls again, with a delay, after it switches off or dims.
+The calibration above follows these changes only slowly, so the panel can also compensate them on its own, without Home Assistant.
+It is off by default: set how much each source warms the sensor with the `temp_self_heating_*` [substitutions](substitutions.md#advanced).
+
+Each source is modelled with two values: how much it raises the reading once it has been on (or at full brightness) for a long time,
+and how many minutes the reading takes to cover about 63% of that change.
+The panel subtracts the estimated heat from its reading, and the calibration then only learns the offset that is left.
+
+To find the values, compare the panel's reading with a reference sensor next to it, with nothing else changing:
+switch a relay on for an hour, then off, and note how far the reading moves and how fast; do the same with the display at full brightness and asleep.
+
+> [!NOTE]
+> The heat of a relay depends on the current of its load, so a relay's value only fits a load that draws about the same current.
+> The estimated heat starts from zero at boot, so after a quick restart the reading is too high at first and settles within a few time constants.
+
 ## Home page - Entities States
 
 | Entity | Description | Example |
