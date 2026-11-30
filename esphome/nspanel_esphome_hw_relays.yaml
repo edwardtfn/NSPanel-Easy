@@ -100,6 +100,11 @@ script:
           chip_states[CHIP_IDX_RELAY2].color = id(home_relay2_icon_color);
           chip_states[CHIP_IDX_RELAY2].visible = relay_2->state;
 
+          // With local control, the button bar shows the relay state. Take it from the restored relay,
+          // as the stored button state can be older when the relay state was written to flash first (#862).
+          if (id(hardware_settings).relay1_local) id(hardware_settings).button_left_state = relay_1->state;
+          if (id(hardware_settings).relay2_local) id(hardware_settings).button_right_state = relay_2->state;
+
   - id: !extend button_left_press_short
     then:
       - lambda: |-
