@@ -308,11 +308,8 @@ script:
             ESP_LOGV("${TAG_PAGE_CLIMATE}", "Show current temperature");
             // As on the home page and the screensaver (one decimal in Celsius, none in Fahrenheit), not with the
             // decimals of the target's step: with a step of 1 °C, 17.6 °C would show as 18 °C (issue #873)
-            #if NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
-            snprintf(buffer, sizeof(buffer), "%.0f%s${temp_units}", current_temp, id(units_separator).c_str());
-            #else   // Celsius
-            snprintf(buffer, sizeof(buffer), "%.1f%s${temp_units}", current_temp, id(units_separator).c_str());
-            #endif  // NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
+            snprintf(buffer, sizeof(buffer), "${ '%.0f' if TEMP_UNIT_IS_FAHRENHEIT else '%.1f' }%s${temp_units}",
+                     current_temp, id(units_separator).c_str());
             disp1->set_component_text("current_temp", adjustDecimalSeparator(buffer, dec_sep).c_str());
           } else {
             ESP_LOGV("${TAG_PAGE_CLIMATE}", "Show current temperature 'unavailable'");
