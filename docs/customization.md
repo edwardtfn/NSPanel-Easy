@@ -34,6 +34,7 @@ Table of contents:
   - [Hardware button double click](#hardware-button-double-click)
   - [Expose relay fallback switch](#expose-relay-fallback-switch)
   - [Relay Interlocking](#relay-interlocking)
+  - [Relays as a changeover switch](#relays-as-a-changeover-switch)
 
 &nbsp;
 &nbsp;
@@ -1012,6 +1013,52 @@ switch:
     interlock: [relay_1, relay_2]
     interlock_wait_time: 500ms  # Please adjust this accordingly
 ```
+
+### Relays as a changeover switch
+
+This turns the two relays into a single changeover (SPDT) switch, as used in lighting circuits controlled from two places,
+known as "two-way" switching in the UK, "3-way" in North America and Brazil, and "staircase" switching in some other countries.
+With this, the panel can replace the switch wired to the supply line, and the light can still be switched at both ends without Wi-Fi or Home Assistant,
+as discussed in [#862](https://github.com/edwardtfn/NSPanel-Easy/issues/862).
+
+The relays are always kept in opposite states: when one relay turns on, the other turns off, and the other way around.
+This works with any change of the relays, from the hardware buttons, the display, Home Assistant or automations.
+As a result, only one hardware button needs to be assigned to a relay, and the other button is free for other uses.
+
+```yaml
+switch:
+  # Changeover switch: relay 2 is always in the opposite state of relay 1
+  - id: !extend relay_1
+    on_state:
+      then:
+        - lambda: |-
+            relay_2->control(not x);
+            global_preferences->sync();  // Store the relay states now, instead of waiting for the next flash write
+
+  # Changeover switch: relay 1 is always in the opposite state of relay 2
+  - id: !extend relay_2
+    on_state:
+      then:
+        - lambda: |-
+            relay_1->control(not x);
+            global_preferences->sync();  // Store the relay states now, instead of waiting for the next flash write
+```
+
+Notes:
+
+- For the hardware buttons to work without Home Assistant, set the relays to local control in the Blueprint,
+  or to fallback mode if Home Assistant should handle them while it is connected.
+- The relay states are restored after a restart or a power loss. If both relays are in the same state, for example after flashing this customization,
+  the next change of either relay brings them back to opposite states.
+- `global_preferences->sync()` writes the relay states to flash as soon as they change, instead of at the regular interval (60 seconds by default),
+  so the last state is restored even after a power loss right after a change.
+  Each change of the relays writes to flash once, which is negligible for a light switch used a few times a day,
+  but this is not recommended for relays switched many times per minute, as it wears the flash memory.
+- Both relays may be in the same state for a fraction of a second while switching. This is harmless in a lighting circuit.
+
+> [!WARNING]
+> This changes how the relays behave, but not how they are wired.
+> Please make sure the wiring is right for your installation, and have it done by a qualified electrician where required.
 
 ### Restart with 15s button press
 
