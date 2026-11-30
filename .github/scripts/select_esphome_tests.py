@@ -52,6 +52,11 @@ PREBUILT_TESTS = [
     {"name": "Wall Display", "yaml-file": "prebuilt/wall_display.yaml"},
 ]
 
+# Tests built and run by other workflows, not by this matrix (not warned as untested).
+OTHER_WORKFLOW_TESTS = [
+    ".test/esphome_idf_qemu.yaml",  # esphome_qemu.yml
+]
+
 # Matches "!include <path>" on a line that is not commented out.
 INCLUDE_RE = re.compile(r"^[^#]*?!include\s+['\"]?([^\s'\"#]+)")
 
@@ -139,7 +144,7 @@ def main() -> None:
     select_all = os.environ.get("SELECT_ALL", "false").lower() == "true"
 
     graphs = {test["yaml-file"]: resolve_includes(test["yaml-file"]) for test in TESTS + PREBUILT_TESTS}
-    tested_files = set().union(*graphs.values())
+    tested_files = set().union(*graphs.values(), OTHER_WORKFLOW_TESTS)
 
     if select_all:
         reason = "Full run (not a pull request)."

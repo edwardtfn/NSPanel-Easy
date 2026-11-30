@@ -26,7 +26,7 @@ Supported display models: EU (landscape), US portrait, and US landscape.
   (and to `test/...` branches, which combine pull requests for testing and are never merged).
   `hmi/dev/` holds developer tooling, the fonts, the firmware reference and images.
 - `docs/` - User documentation. Update it whenever user-visible behavior changes.
-- `.test/` - ESPHome configurations used by the CI build matrix.
+- `.test/` - ESPHome configurations used by the CI build matrix, plus `esphome_idf_qemu.yaml`, used only by the QEMU smoke test (`esphome_qemu.yml`).
 - `prebuilt/` - Prebuilt firmware configuration and binaries (experimental).
 - `versioning/` - Version files managed by CI. Do not edit.
 - `.github/` - Workflows, issue templates, CI scripts and pinned Python tooling (`requirements*.txt`: `requirements.txt` for the
@@ -60,7 +60,9 @@ markdownlint-cli2 --config .rules/.markdownlint.jsonc "**/*.md"
 esphome compile .test/esphome_idf_basic.yaml
 ```
 
-CI builds every configuration in `.test/` against ESPHome latest and dev.
+CI builds every configuration in `.test/` against ESPHome latest and dev, except `esphome_idf_qemu.yaml`.
+That one is built against ESPHome latest by `esphome_qemu.yml`, which boots it in the Espressif QEMU emulator (ESP32, Ethernet instead of Wi-Fi,
+no display) and checks that it starts, accepts an API connection and keeps running with no crash or restart (advisory, not a required check).
 When a change affects a feature that is only included by specific packages (climate, cover, Bluetooth, customizations, Arduino), compile the matching `.test/` file, not only the basic one.
 
 ## Versioning and compatibility
