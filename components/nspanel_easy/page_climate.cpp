@@ -157,13 +157,18 @@ static void climate_presets_update(const SnapshotEntity &entity) {
   climate_preset_mode = climate_unusable(entity.attribute("preset_mode")) ? "" : entity.attribute("preset_mode");
 }
 
-/// @brief Icon of a preset: the one Home Assistant uses for a standard preset, else the generic one.
+/// @brief Icon of a preset: the one Home Assistant uses for a standard or a known custom preset, else the generic one.
 static const char *climate_preset_icon(const std::string &preset) {
   for (uint8_t idx = 1; idx < CLIMATE_PRESET_NAMES_COUNT; ++idx) {
     if (str_equals_case_insensitive(preset, climate_preset_names[idx])) {
       return climate_preset_icons[idx];
     }  // if (standard preset)
   }  // for each standard preset
+  for (const ClimateCustomPresetIcon &custom : climate_custom_preset_icons) {
+    if (str_equals_case_insensitive(preset, custom.name)) {
+      return custom.icon;
+    }  // if (known custom preset)
+  }  // for each known custom preset
   return climate_preset_icons[0];
 }
 
@@ -283,7 +288,7 @@ void climate_presets_render(const SnapshotEntity &entity) {
     return;
   }  // if (no preset picker)
 
-  // Standard presets get the icon Home Assistant uses for them; none or a custom preset, the generic one
+  // Standard and known custom presets (e.g. frost) get their own icon; none or another custom preset, the generic one
   const bool active = !climate_preset_mode.empty() && !climate_preset_is_none(climate_preset_mode);
   const char *icon = climate_preset_icon(climate_preset_mode);
   nextion_display->set_component_text(hmi::climate::PRESET_BUTTON.name, icon);
