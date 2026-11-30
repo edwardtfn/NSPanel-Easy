@@ -1,5 +1,5 @@
 {
-  "commit": "639a984839baf7465a53296a1971d364af9a27e3",
+  "commit": "f439c6db49830c77b41b19b1abeb1facb9ee7fd2",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1197712,
@@ -42,7 +42,7 @@
       "ram_used": 64877
     },
     "Climate Heat + Backup": {
-      "flash_used": 1230928,
+      "flash_used": 1230912,
       "flash_total": 1835008,
       "ram_used": 64981
     },
@@ -82,7 +82,7 @@
       "ram_used": 69845
     },
     "NSPanel Easy - Pre-built": {
-      "flash_used": 1580688,
+      "flash_used": 1580672,
       "flash_total": 1835008,
       "ram_used": 84189
     },
