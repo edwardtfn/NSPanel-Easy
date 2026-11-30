@@ -19,7 +19,6 @@ substitutions:
   espectre_quiet_boot_log: false                 # Holds back the runtime's status line until the boot completes
 
 esphome:
-  min_version: 2026.11.0
   build_flags:
     - -D NSPANEL_EASY_ADDON_ESPECTRE
 

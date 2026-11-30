@@ -41,7 +41,7 @@ substitutions:
   # Minimum required ESPHome compiler to run this
   # Versioning workflow will take care of raising this (it never lowers it),
   # so it can be set manually to a newer version when a change requires it.
-  min_esphome_compiler_version: 2026.10.0
+  min_esphome_compiler_version: 2026.11.0
 
   TAG_VERSIONING: nspanel.versioning
 
