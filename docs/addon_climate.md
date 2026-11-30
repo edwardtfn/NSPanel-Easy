@@ -122,6 +122,7 @@ The climate page and Home Assistant then use the same step, as long as Home Assi
 Both round the step to one decimal, but not the same way, so a step such as `0.25` becomes 0.3 on the climate page and 0.2 in Home Assistant.
 Home Assistant shows temperatures with the precision of `current_temperature` (whole degrees from `1`, half degrees from `0.5`, tenths below).
 Keep `current_temperature: 0.1` when the target step is not a multiple of `0.5`, so a target such as 20.2 is not shown rounded.
+The step only sets the decimals of the target temperature: the climate page shows the room temperature as the home page does, with one decimal in °C and none in °F.
 With a unit, newer ESPHome versions convert a step written in °F into °C, so on a °F panel `1 °F` becomes about 0.6, on the climate page and in Home Assistant.
 
 > [!NOTE]

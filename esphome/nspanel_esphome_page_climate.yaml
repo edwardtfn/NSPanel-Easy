@@ -306,9 +306,10 @@ script:
 
           if (current_temp > -999) {  // Current temp enabled
             ESP_LOGV("${TAG_PAGE_CLIMATE}", "Show current temperature");
-            snprintf(buffer, sizeof(buffer), (useDecimal) ? "%.1f%s${temp_units}" : "%.0f%s${temp_units}",
-                                                                                    current_temp,
-                                                                                    id(units_separator).c_str());
+            // As on the home page and the screensaver (one decimal in Celsius, none in Fahrenheit), not with the
+            // decimals of the target's step: with a step of 1 °C, 17.6 °C would show as 18 °C (issue #873)
+            snprintf(buffer, sizeof(buffer), "${ '%.0f' if TEMP_UNIT_IS_FAHRENHEIT else '%.1f' }%s${temp_units}",
+                     current_temp, id(units_separator).c_str());
             disp1->set_component_text("current_temp", adjustDecimalSeparator(buffer, dec_sep).c_str());
           } else {
             ESP_LOGV("${TAG_PAGE_CLIMATE}", "Show current temperature 'unavailable'");
