@@ -288,7 +288,7 @@ void climate_presets_render(const SnapshotEntity &entity) {
     return;
   }  // if (no preset picker)
 
-  // Standard presets get the icon Home Assistant uses for them; none or a custom preset, the generic one
+  // Standard and known custom presets (e.g. frost) get their own icon; none or another custom preset, the generic one
   const bool active = !climate_preset_mode.empty() && !climate_preset_is_none(climate_preset_mode);
   const char *icon = climate_preset_icon(climate_preset_mode);
   nextion_display->set_component_text(hmi::climate::PRESET_BUTTON.name, icon);

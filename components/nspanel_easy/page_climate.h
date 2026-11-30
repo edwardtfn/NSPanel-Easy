@@ -265,8 +265,9 @@ bool climate_presets_as_buttons();
 /**
  * @brief Keep the presets of a Home Assistant climate for the picker, and draw the preset button.
  *
- * The button is shown only when the climate supports presets; its icon shows the active standard
- * preset (generic icon for none or a custom preset), and its color whether a preset is active.
+ * The button is shown only when the climate supports presets; its icon shows the active standard or
+ * known custom preset (e.g. frost, see climate_custom_preset_icons; generic icon for none or another
+ * custom preset), and its color whether a preset is active.
  *
  * @param entity The climate, from the snapshot.
  */

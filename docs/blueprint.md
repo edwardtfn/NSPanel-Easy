@@ -212,7 +212,7 @@ With more presets, or for the embedded thermostat, the page has a preset button 
 
 When a climate entity supports preset modes (like `eco`, `comfort` or `away`), its climate page shows a preset button that opens a list with the available presets.
 The button shows the icon of the active preset and is highlighted while a preset is active.
-The standard presets and `frost` (e.g. from Versatile Thermostat, a snowflake) have their own icon; any other custom preset uses the generic preset icon.
+The standard presets and, for Home Assistant climates, `frost` (e.g. from Versatile Thermostat, a snowflake) have their own icon; any other custom preset uses the generic preset icon.
 
 When a climate entity supports fan modes (like `auto`, `low` or `high`), its climate page also shows a fan mode button, which opens a list with the available fan modes.
 The button shows an icon for the active fan mode (`auto`, `off`, `low`, `medium` and `high`), and a generic fan mode icon for any other mode.
