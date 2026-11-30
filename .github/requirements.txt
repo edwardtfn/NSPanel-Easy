@@ -19,4 +19,4 @@
 flake8==7.5.0
 jinja2==3.1.6
 yamllint==1.38.0
-pyyaml==6.0.3
+pyyaml==6.0.4
