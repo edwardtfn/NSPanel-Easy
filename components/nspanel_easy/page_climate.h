@@ -121,6 +121,22 @@ constexpr const char *climate_preset_icons[CLIMATE_PRESET_NAMES_COUNT] = {
     Icons::MDI_BED,                  // CLIMATE_PRESET_SLEEP (6)
     Icons::MDI_MOTION_SENSOR         // CLIMATE_PRESET_ACTIVITY (7)
 };
+
+/// @brief A custom (not standard) climate preset with its own icon.
+struct ClimateCustomPresetIcon {
+  const char *name;  ///< Preset name, compared case-insensitively
+  const char *icon;  ///< Icon shown for it
+};
+
+/**
+ * @brief Icons of common custom presets of Home Assistant climates, shown instead of the generic preset icon.
+ *
+ * Presets that integrations offer besides the standard ones, with the icon they use for them
+ * (e.g. `frost` of Versatile Thermostat, issue #875). Any other custom preset uses the generic icon.
+ */
+constexpr ClimateCustomPresetIcon climate_custom_preset_icons[] = {
+    {"Frost", Icons::MDI_SNOWFLAKE},  // Frost protection (Versatile Thermostat)
+};
 // =============================================================================
 // HVAC Mode Buttons
 // =============================================================================
