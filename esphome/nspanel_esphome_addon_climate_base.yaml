@@ -372,9 +372,17 @@ script:
             }  // if (thermostat_embedded->has_custom_preset())
             ESP_LOGV("${TAG_ADDON_CLIMATE}", "  preset_active: %s", YESNO(preset_active));
             disp1->set_component_text(hmi::climate::PRESET_BUTTON.name, preset_icon);
-            // Theme colors from the display, so the button follows the light and dark themes
-            disp1->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
-                                       preset_active ? "color_pco_main" : "color_pco_secondary");
+            const optional<uint16_t> mode_color = climate_mode_active_color(
+                static_cast<nspanel_easy::ClimateMode>(thermostat_embedded->mode));
+            if (preset_active and mode_color.has_value()) {
+              // An active preset in the color of the active mode, as Home Assistant climates do (#876)
+              disp1->send_command_printf("climate.%s.pco=%" PRIu16, hmi::climate::PRESET_BUTTON.name,
+                                         mode_color.value());
+            } else {
+              // Theme colors from the display, so the button follows the light and dark themes
+              disp1->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
+                                         preset_active ? "color_pco_main" : "color_pco_secondary");
+            }  // if (active preset with a known mode)
             disp1->show_component(hmi::climate::PRESET_BUTTON.name);
           } else {
             disp1->hide_component(hmi::climate::PRESET_BUTTON.name);

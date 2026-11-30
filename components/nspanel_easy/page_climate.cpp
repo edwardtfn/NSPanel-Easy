@@ -267,9 +267,16 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
     } else if (entry.kind == ClimateSlotKind::PRESET) {
       const std::string &preset = climate_preset_modes[entry.index];
       nextion_display->set_component_text(button.name, climate_preset_icon(preset));
-      // Theme colors from the display, so the button follows the light and dark themes
-      nextion_display->send_command_printf("%s.pco=%s", button.font_color_path,
-                                           (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
+      if (preset == climate_preset_mode && mode_color.has_value()) {
+        // The active preset in the color of the active mode, so it stands out like it (#876)
+        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
+      } else {
+        // Theme colors from the display, so the button follows the light and dark themes
+        nextion_display->send_command_printf(
+            "%s.pco=%s", button.font_color_path,
+            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      }  // if (active preset with a known mode)
       nextion_display->show_component(button.name);
     } else {
       nextion_display->hide_component(button.name);
@@ -292,9 +299,16 @@ void climate_presets_render(const SnapshotEntity &entity) {
   const bool active = !climate_preset_mode.empty() && !climate_preset_is_none(climate_preset_mode);
   const char *icon = climate_preset_icon(climate_preset_mode);
   nextion_display->set_component_text(hmi::climate::PRESET_BUTTON.name, icon);
-  // Theme colors from the display, so the button follows the light and dark themes
-  nextion_display->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
-                                       active ? "color_pco_main" : "color_pco_secondary");
+  const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
+  if (active && mode_color.has_value()) {
+    // An active preset in the color of the active mode, as on the preset buttons (#876)
+    nextion_display->send_command_printf("climate.%s.pco=%" PRIu16, hmi::climate::PRESET_BUTTON.name,
+                                         mode_color.value());
+  } else {
+    // Theme colors from the display, so the button follows the light and dark themes
+    nextion_display->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
+                                         active ? "color_pco_main" : "color_pco_secondary");
+  }  // if (active preset with a known mode)
   nextion_display->show_component(hmi::climate::PRESET_BUTTON.name);
 }
 
