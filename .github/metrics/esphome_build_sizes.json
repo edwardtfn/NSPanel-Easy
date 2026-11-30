@@ -1,5 +1,5 @@
 {
-  "commit": "96562e49d7a7dfa70c4bfef5ce9e161575ab95f1",
+  "commit": "2e2d939dad64d671084a3b3327b56a9ad52c3d18",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1197648,
