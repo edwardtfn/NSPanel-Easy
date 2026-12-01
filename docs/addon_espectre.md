@@ -91,32 +91,12 @@ A failed or aborted OTA does not restart the panel by itself, so the panel resta
 
 In General Settings make sure that `relay 2` has a visible colour and icon - `cyan` and `mdi:motion-sensor` for example.
 
-## ESPectre Manager app for Home Assistant
+## Traffic sources and several devices
 
-Head over to [ESPectre.dev](https://espectre.dev) for details.
-Getting the balance right between traffic modes may take a bit of work.
-
-### When to use external traffic
-
-By default, each panel makes its own traffic (`wifi_raw`): it sends packets to your access point and measures the replies, about 100 packets per second.
-With a few panels on the same access point, that works fine.
-Each added panel adds its own stream, though, so with more panels on one access point, the traffic adds up.
-
-ESPectre gives no fixed number of devices for this, as it depends on your access point and on how busy your Wi-Fi already is.
-Consider external traffic when one of these happens:
-
-- The **CSI Accepted Rate** of a panel stays well below about 100 packets per second, or its **Traffic TX/RX Rate** drops, after another ESPectre device is added.
-- Motion detection gets less reliable as you add devices, or other Wi-Fi devices slow down.
-- Several ESPectre devices share one access point, and you would rather have one shared stream than one per device.
-
-In external mode, a panel sends nothing and measures the traffic from another host.
-The ESPectre app for Home Assistant ([ESPectre Traffic Generator](https://espectre.dev/guides/home-assistant/)) sends one stream that several sensors share,
-and its sidebar panel switches each device between its own traffic and the external stream at run time.
-Since ESPectre 3.1, multicast ping is the recommended external source.
-If multicast does not reach your panels, send to each panel's IP address instead, and reserve those addresses in your router.
-
-To start a panel in external mode, set `espectre_traffic_generator_mode: "external"` in your substitutions.
-Properly configured, there is no problem using a dozen or more panels in combination with the traffic generator app.
+> [!IMPORTANT]
+> How ESPectre gets the traffic it measures, and how to set it up with several panels or other ESPectre devices, is covered by the
+> [ESPHome ESPectre component documentation](https://esphome.io/components/espectre/#traffic-sources) and by [ESPectre.dev](https://espectre.dev).
+> Read them before changing `espectre_traffic_generator_mode`, for example to `"external"`, to share one traffic stream between several devices.
 
 ## Bluetooth coexistence
 
