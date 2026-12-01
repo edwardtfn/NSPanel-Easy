@@ -1,5 +1,5 @@
 {
-  "commit": "8992736ba5e44a58ea43fbf61d75fc43742efe0d",
+  "commit": "5cb42222aef07362bb191be9ebb8d0b4a5c6f765",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1197904,
@@ -67,7 +67,7 @@
       "ram_used": 64845
     },
     "Customizations": {
-      "flash_used": 1334688,
+      "flash_used": 1335056,
       "flash_total": 1835008,
       "ram_used": 66637
     },
