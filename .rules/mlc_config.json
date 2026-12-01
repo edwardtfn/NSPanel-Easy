@@ -8,6 +8,9 @@
       },
       {
         "pattern": "^https://sonoff.tech/product/central-control-panel/nspanel/$"
+      },
+      {
+        "pattern": "^https://(www\\.)?(youtube\\.com|youtu\\.be)/.*$"
       }
     ]
 }
