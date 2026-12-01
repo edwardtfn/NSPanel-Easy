@@ -25,7 +25,6 @@ import binascii
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -225,6 +224,8 @@ async def run_test(args: argparse.Namespace) -> bool:
             while time.monotonic() - start < args.run_time and not reader.done():
                 await asyncio.sleep(1)
         finally:
+            # Sampled at the last moment before QEMU is stopped; a crash just before would also show in the serial log
+            await asyncio.sleep(0)  # Let a pending end of output or exit notification be processed first
             stopping = process.returncode is None and not reader.done()
             if process.returncode is None:
                 process.terminate()
@@ -234,9 +235,9 @@ async def run_test(args: argparse.Namespace) -> bool:
                     process.kill()
                     await process.wait()
             await reader
-            # QEMU was still running at the end only if it was stopped here, by a signal: if it exited by itself just
-            # before (its exit or the end of its output not reported yet), its own exit code shows it
-            alive = stopping and process.returncode in (-signal.SIGTERM, -signal.SIGKILL)
+            # QEMU was still running at the end only if it was still running, with its output open, when stopped here.
+            # Its exit code cannot tell: QEMU handles SIGTERM and exits with 0, as when it stops by itself.
+            alive = stopping
 
         # After the serial reader is drained, so a reset or a fatal line printed just before the end is counted
         stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
