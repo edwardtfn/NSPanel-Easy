@@ -13,8 +13,12 @@ set -euo pipefail
 dev_json="$1"
 
 if [ -f "$dev_json" ]; then
-  saved="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("commit", ""))' "$dev_json" 2>/dev/null \
-    | tr -cd '0-9a-f' | head -c 40)"
+  # A file that cannot be read is replaced, as if no sizes were saved; the parser error stays in the log
+  if ! saved_raw="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("commit", ""))' "$dev_json")"; then
+    echo "::warning title=Build sizes::${dev_json} cannot be read: replaced by the sizes of ${BUILT_SHA:0:7}"
+    saved_raw=""
+  fi  # if dev.json cannot be read
+  saved="$(printf '%s' "$saved_raw" | tr -cd '0-9a-f' | head -c 40)"
   if [ "${#saved}" -eq 40 ] && [ "$saved" != "$BUILT_SHA" ] && git merge-base --is-ancestor "$BUILT_SHA" "$saved" 2>/dev/null; then
     echo "::notice title=Build sizes::The saved sizes are from a newer commit (${saved:0:7}): not replaced by those of ${BUILT_SHA:0:7}"
     exit 0
