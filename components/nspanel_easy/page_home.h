@@ -252,6 +252,22 @@ void home_values_hide_zero_set(bool hide);
  */
 void home_value_texts_set(const char *unavailable, const char *unknown, const char *on, const char *off);
 
+/**
+ * @brief Draw a home value again from what the panel last received for it.
+ *
+ * The panel writes a value only when its text or icon changes, so anything else written to
+ * the slot (as a status shown by a customization while Home Assistant is away) stays until
+ * the value changes. This writes the text, the icon, their colours and the visibility again
+ * from the stored state, without waiting for Home Assistant.
+ *
+ * A slot with no entity selected in the Blueprint is left untouched, as it may be driven by
+ * an automation: the caller restores it (for example hiding it with home_vis_set()).
+ *
+ * @param idx Zero-based slot index (value01 is 0).
+ * @return true when the slot is drawn by the panel and was drawn again, false otherwise.
+ */
+bool home_value_redraw(uint8_t idx);
+
 #ifdef NSPANEL_EASY_USE_WEATHER
 
 /**
