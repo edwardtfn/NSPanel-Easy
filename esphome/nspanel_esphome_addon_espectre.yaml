@@ -17,10 +17,18 @@ substitutions:
   espectre_traffic_generator_mode: "wifi_raw"    # ping, dns, dns_tcp, wifi_raw or external
   espectre_detection_algorithm: "high_accuracy"  # high_accuracy or lightweight
   espectre_quiet_boot_log: false                 # Holds back the runtime's status line until the boot completes
+  # Internal: espectre_quiet_boot_log as a C++ bool, whether it was set as a YAML boolean or as a string
+  ESPECTRE_QUIET_BOOT_LOG: "${ 'true' if (espectre_quiet_boot_log | string | lower) in ['true', 'yes', 'on', '1'] else 'false' }"
 
 esphome:
   build_flags:
     - -D NSPANEL_EASY_ADDON_ESPECTRE
+
+globals:
+  - id: espectre_runtime_log_level  # Level of espectre.runtime before the quiet boot log held it back
+    type: uint8_t
+    restore_value: false
+    initial_value: '0'
 
 logger:
   runtime_tag_levels: ${espectre_quiet_boot_log}  # For espectre.runtime, held back during the boot (see boot below)
@@ -175,17 +183,19 @@ script:
     then:
       - lambda: |-
           #ifdef USE_LOGGER_RUNTIME_TAG_LEVELS
-          if (${espectre_quiet_boot_log} and logger::global_logger->get_log_level() > ESPHOME_LOG_LEVEL_WARN) {
+          // The level in force for the tag (its own, or the logger's), restored when the boot completes
+          id(espectre_runtime_log_level) = logger::global_logger->get_log_level("espectre.runtime");
+          if (${ESPECTRE_QUIET_BOOT_LOG} and id(espectre_runtime_log_level) > ESPHOME_LOG_LEVEL_WARN) {
             logger::global_logger->set_log_level("espectre.runtime", ESPHOME_LOG_LEVEL_WARN);
-          }  // if (quiet boot log, and the logger more verbose than WARN)
+          }  // if (quiet boot log, and the tag more verbose than WARN)
           #endif  // USE_LOGGER_RUNTIME_TAG_LEVELS
 
   - id: !extend boot
     then:
       - lambda: |-
           #ifdef USE_LOGGER_RUNTIME_TAG_LEVELS
-          if (${espectre_quiet_boot_log}) {
-            logger::global_logger->set_log_level("espectre.runtime", logger::global_logger->get_log_level());
+          if (${ESPECTRE_QUIET_BOOT_LOG}) {
+            logger::global_logger->set_log_level("espectre.runtime", id(espectre_runtime_log_level));
             ESP_LOGI("${TAG_ADDON_ESPECTRE}", "Boot completed: ESPectre status back in the log");
           }  // if (quiet boot log)
           #endif  // USE_LOGGER_RUNTIME_TAG_LEVELS

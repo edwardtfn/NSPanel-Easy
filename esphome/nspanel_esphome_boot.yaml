@@ -426,15 +426,18 @@ script:
           boot->execute();
 
 ota:
-  # An OTA stops every script (stop_all), including the wait for the end of the settings. A failed or aborted OTA
-  # does not reboot the panel: wait for the end of a request in progress again, so it is requested again if needed.
+  # An OTA stops every script (stop_all), including the wait for the end of the settings and the wait for this
+  # panel's slot at boot. A failed or aborted OTA does not reboot the panel: wait for the end of a request in progress
+  # again, so it is requested again if needed, and for the slot again, as only that wait sends a deferred request.
   - id: !extend ota_std
     on_abort:
       then:
         - lambda: |-
             if (blueprint_settings_state == BlueprintSettingsState::PENDING) blueprint_settings_timeout->execute();
+            if (id(boot_settings_slot_pending)) boot_settings_slot->execute();
     on_error:
       then:
         - lambda: |-
             if (blueprint_settings_state == BlueprintSettingsState::PENDING) blueprint_settings_timeout->execute();
+            if (id(boot_settings_slot_pending)) boot_settings_slot->execute();
 ...
