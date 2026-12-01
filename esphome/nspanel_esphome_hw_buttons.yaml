@@ -236,6 +236,12 @@ globals:
     restore_value: true
     initial_value: '${COLOR_GRAY_LIGHT}'
 
+  # Labels drawn with the large fonts (#314), set by the Blueprint
+  - id: buttons_labels_large
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+
   # Bitmask of the pages (by page id) where the labels are drawn - home page by default
   - id: buttons_labels_pages
     type: uint64_t
@@ -398,6 +404,10 @@ script:
               id(hardware_settings).button_left_enabled = (val != 0);
             } else if (component == "button_right") {
               id(hardware_settings).button_right_enabled = (val != 0);
+            } else if (component == "buttons_labels_large") {
+              if (id(buttons_labels_large) == (val != 0)) return;
+              id(buttons_labels_large) = (val != 0);
+              refresh_hardware_buttons_labels->execute(false);
             }
           }
 
@@ -605,17 +615,35 @@ script:
 
           static constexpr uint16_t LABEL_WIDTH = 120;
           static constexpr uint16_t LABEL_HEIGHT = 24;             // Fits the icon font and clears a previous icon
-          static constexpr uint8_t LABEL_FONT_ID = 1;              // Text font (no icons)
-          static constexpr uint8_t LABEL_ICON_FONT_ID = 7;         // Icons font (icons and Latin-1 only)
+          static constexpr uint8_t LABEL_FONT_ID = 1;              // Text font (no icons), 18 px
+          static constexpr uint8_t LABEL_ICON_FONT_ID = 7;         // Icons font (icons and Latin-1 only), 24 px
+          // Large labels (#314) grow upwards from the same bottom line, up to what fits above it on the home page
+          static constexpr uint16_t LABEL_HEIGHT_LARGE = 32;       // Fits the large icon font
+          static constexpr uint8_t LABEL_FONT_ID_LARGE = 3;        // Text font (no icons), 26 px
+          static constexpr uint8_t LABEL_ICON_FONT_ID_LARGE = 8;   // Icons font (icons and Latin-1 only), 32 px
           static constexpr uint32_t ICON_CODE_POINT_MIN = 0xE000;  // First MDI code point (see all_icons.h)
           static constexpr uint32_t ICON_CODE_POINT_MAX = 0xFD16;  // Last MDI code point (see all_icons.h)
+          const bool large = id(buttons_labels_large);
+          const uint16_t label_height = large ? LABEL_HEIGHT_LARGE : LABEL_HEIGHT;
+          // The positions are those of the normal labels: the large ones end on the same bottom line
+          const uint16_t label_y_offset = label_height - LABEL_HEIGHT;
+          // Switching back to the normal size leaves the top of the large labels: clear that area once
+          static bool drawn_large = false;
+          const bool clear_large_area = drawn_large and not large;
+          drawn_large = large and show;
           auto draw_label = [&](const LabelPosition &position, const std::string &label, uint16_t color) {
+            if (clear_large_area) {
+              disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",0,%s,1,1,%" PRIu8
+                                         ",\"\"",
+                                         position.x, static_cast<uint16_t>(position.y - (LABEL_HEIGHT_LARGE - LABEL_HEIGHT)),
+                                         LABEL_WIDTH, LABEL_HEIGHT_LARGE, LABEL_FONT_ID, background, fill);
+            }  // if (clear_large_area)
             // A label made of a single icon (3-byte UTF-8 sequence) is drawn with the icons font
-            uint8_t font_id = LABEL_FONT_ID;
+            uint8_t font_id = large ? LABEL_FONT_ID_LARGE : LABEL_FONT_ID;
             if (label.size() == 3) {
               const uint32_t code_point = nspanel_easy::decode_nextion_icon_utf8(label.c_str(), label.size());
               if (code_point >= ICON_CODE_POINT_MIN and code_point <= ICON_CODE_POINT_MAX) {
-                font_id = LABEL_ICON_FONT_ID;
+                font_id = large ? LABEL_ICON_FONT_ID_LARGE : LABEL_ICON_FONT_ID;
               }  // if (code_point in icons range)
             }  // if (label.size() == 3)
             std::string escaped = label;
@@ -628,7 +656,8 @@ script:
             // xstr x,y,w,h,font,pco,bco,xcenter,ycenter,fill,"text" - an empty text clears the area
             disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",%" PRIu16
                                        ",%s,1,1,%" PRIu8 ",\"%s\"",
-                                       position.x, position.y, LABEL_WIDTH, LABEL_HEIGHT, font_id, color,
+                                       position.x, static_cast<uint16_t>(position.y - label_y_offset), LABEL_WIDTH,
+                                       label_height, font_id, color,
                                        background, fill, escaped.c_str());
           };
           // An empty text only repaints the background, clearing the labels

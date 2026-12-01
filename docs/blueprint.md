@@ -268,6 +268,12 @@ Currently available: Home (default) and Screen saver (sleep) page.
 If none of the selected pages is valid, the labels are displayed on the home page.
 The labels are not visible on the US landscape model.
 
+### Labels Size
+
+Size of the labels of the hardware buttons: **Normal** (default) or **Large**.
+The large labels are easier to read from a distance, with a 26 px font for text and 32 px for icons (instead of 18 px and 24 px).
+They fit fewer characters in the same width, so keep the text short.
+
 ### Activate Relay x local Fallback (Optional)
 
 Normally, the internal relays of the NSPanels are triggered via HA.
