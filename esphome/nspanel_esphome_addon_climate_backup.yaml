@@ -38,7 +38,7 @@ globals:
   - id: climate_backup_chip_saved  # The climate chip as it was when the backup engaged, restored when it disengages
     type: nspanel_easy::ChipState
     restore_value: false
-    initial_value: '{}'
+    initial_value: 'nspanel_easy::ChipState{}'
 
 climate:
   - id: !extend thermostat_embedded
