@@ -1,6 +1,7 @@
 ---
 packages:
   display_as_light: !include ../esphome/nspanel_esphome_addon_display_light.yaml
+  panel_lock: !include ../esphome/nspanel_esphome_addon_panel_lock.yaml
 
 ##### Customizations from Wiki #####
 api:

@@ -1,0 +1,81 @@
+#####################################################################################################
+#####                 NSPanel Easy - https://github.com/edwardtfn/NSPanel-Easy                  #####
+#####################################################################################################
+##### ESPHOME ADD-ON - PANEL LOCK                                                               #####
+##### PLEASE only make changes if it is necessary and also the required knowledge is available. #####
+##### For normal use with the Blueprint, no changes are necessary.                              #####
+#####################################################################################################
+---
+substitutions:
+  TAG_ADDON_PANEL_LOCK: nspanel.addon.panel_lock
+
+esphome:
+  build_flags:
+    - -D NSPANEL_EASY_ADDON_PANEL_LOCK
+
+binary_sensor:
+  # While locked, the hardware buttons read as released: no click, hold or release reaches the relays,
+  # the customizations or Home Assistant. Lists are appended by `!extend`, so this runs after any
+  # filter the core package sets (e.g. the double click debounce).
+  - id: !extend left_button
+    filters:
+      - lambda: |-
+          return panel_lock->state ? false : x;
+
+  - id: !extend right_button
+    filters:
+      - lambda: |-
+          return panel_lock->state ? false : x;
+
+script:
+  # While locked, the display stays on the screensaver with its touch off. A page opened by anything else
+  # (Home Assistant, a timer, the display itself) is closed again. The boot page is left open, as it shows
+  # what is wrong when ESPHome cannot start.
+  - id: !extend page_change
+    then:
+      - lambda: |-
+          if (!panel_lock->state) return;
+          if (new_page_id == get_page_id("screensaver")) {
+            disp1->send_command("tsw 255,0");  // Touch off for every component of the page, the page itself included
+            return;
+          } else if (new_page_id == get_page_id("boot")) {
+            return;
+          }  // if (new_page_id)
+          ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Locked: '%s' closed", page_names[new_page_id]);
+          goto_page->execute(get_page_id("screensaver"));
+
+  - id: !extend dump_config
+    then:
+      - lambda: |-
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "Panel lock: %s", ONOFF(panel_lock->state));
+
+switch:
+  # Child lock controlled from Home Assistant (#180): the touch screen and the hardware buttons do nothing
+  - id: panel_lock
+    name: Panel lock
+    platform: template
+    icon: mdi:lock
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Locked");
+            // While booting, the lock is applied by `page_change` when the boot opens a page
+            if (!system_flags.boot_completed) return;
+            if (current_page_id == get_page_id("screensaver")) {
+              disp1->send_command("tsw 255,0");
+            } else if (current_page_id == get_page_id("boot")) {
+              return;  // Left open, see `page_change`
+            } else {
+              goto_page->execute(get_page_id("screensaver"));
+            }  // if (current_page_id)
+    on_turn_off:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Unlocked");
+            // While booting, the screensaver keeps its touch off until ESPHome connects (`boot_wait`)
+            if (!system_flags.boot_completed) return;
+            // Only the screensaver had its touch turned off: other pages get it back when they load
+            if (current_page_id == get_page_id("screensaver")) disp1->send_command("tsw 255,1");
+...

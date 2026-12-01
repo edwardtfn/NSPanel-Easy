@@ -53,6 +53,8 @@ Optional packages that extend the base firmware:
   brightness as a Home Assistant light entity.
 - [Add-on: ESPectre](addon_espectre.md) — use the panel's Wi-Fi signal as a
   motion sensor that wakes the display.
+- [Add-on: Panel Lock](addon_panel_lock.md) — a child lock, switched from
+  Home Assistant, that turns off the touch screen and the hardware buttons.
 
 ## Reference
 
