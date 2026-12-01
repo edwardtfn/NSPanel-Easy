@@ -417,40 +417,28 @@ blueprint:
             *Only one entity may be selected.*
           # Empty is null (not []) for the inputs other inputs depend on: Home Assistant's `exists`
           # condition counts only null and "" as empty (#783)
-          default: &selector_entity_single_default_none null
+          default: *selector_entity_single_default_empty
           selector: &selector_value_entity
             entity:
               multiple: *selector_entity_single_multiple
         home_value01_label_color:
           name: Home page - Entity State 01 - Text color
-          visible:
-            field: home_value01
-            operator: exists
           description: *description_text_color
           default: &default_home_value_color [200, 204, 200]
           selector: *color_selector
         home_value01_icon:
           name: Home page - Entity State 01 - Icon
-          visible:
-            field: home_value01
-            operator: exists
           description: &description_icon_automatic_default >
             ***Icon Display:** If not specified, an attribute-defined icon will be used, if available. Otherwise, no icon will be shown.*
           default: []
           selector: *selector_icon
         home_value01_icon_color:
           name: Home page - Entity State 01 - Icon color
-          visible:
-            field: home_value01
-            operator: exists
           description: *description_icon_color
           default: *default_home_value_color
           selector: *color_selector
         home_value01_graph:
           name: Home page - Entity State 01 - Graph
-          visible:
-            field: home_value01
-            operator: exists
           description: &description_home_value_graph >-
             When enabled, tapping this value (or its icon) opens a graph of the entity over the last 24 hours,
             drawn from the 5-minute means of the Home Assistant recorder statistics.
@@ -463,11 +451,9 @@ blueprint:
         home_value01_graph_min:
           name: Home page - Entity State 01 - Graph minimum
           visible:
-            - field: home_value01
-              operator: exists
-            - field: home_value01_graph
-              operator: eq
-              value: true
+            field: home_value01_graph
+            operator: eq
+            value: true
           description: &description_home_value_graph_min >-
             Fixed lower bound of the graph. Leave empty for an automatic bound, from the lowest value of the last 24 hours.
           default: ""
@@ -476,11 +462,9 @@ blueprint:
         home_value01_graph_max:
           name: Home page - Entity State 01 - Graph maximum
           visible:
-            - field: home_value01
-              operator: exists
-            - field: home_value01_graph
-              operator: eq
-              value: true
+            field: home_value01_graph
+            operator: eq
+            value: true
           description: &description_home_value_graph_max >-
             Fixed upper bound of the graph. Leave empty for an automatic bound, from the highest value of the last 24 hours.
           default: ""
@@ -488,177 +472,129 @@ blueprint:
         home_value02:
           name: Home page - Entity State 02 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         home_value02_label_color:
           name: Home page - Entity State 02 - Text color
-          visible:
-            field: home_value02
-            operator: exists
           description: *description_text_color
           default: *default_home_value_color
           selector: *color_selector
         home_value02_icon:
           name: Home page - Entity State 02 - Icon
-          visible:
-            field: home_value02
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         home_value02_icon_color:
           name: Home page - Entity State 02 - Icon color
-          visible:
-            field: home_value02
-            operator: exists
           description: *description_icon_color
           default: *default_home_value_color
           selector: *color_selector
         home_value02_graph:
           name: Home page - Entity State 02 - Graph
-          visible:
-            field: home_value02
-            operator: exists
           description: *description_home_value_graph
           default: false
           selector: *selector_home_value_graph
         home_value02_graph_min:
           name: Home page - Entity State 02 - Graph minimum
           visible:
-            - field: home_value02
-              operator: exists
-            - field: home_value02_graph
-              operator: eq
-              value: true
+            field: home_value02_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_min
           default: ""
           selector: *selector_home_value_graph_bound
         home_value02_graph_max:
           name: Home page - Entity State 02 - Graph maximum
           visible:
-            - field: home_value02
-              operator: exists
-            - field: home_value02_graph
-              operator: eq
-              value: true
+            field: home_value02_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_max
           default: ""
           selector: *selector_home_value_graph_bound
         home_value03:
           name: Home page - Entity State 03 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         home_value03_label_color:
           name: Home page - Entity State 03 - Text color
-          visible:
-            field: home_value03
-            operator: exists
           description: *description_text_color
           default: *default_home_value_color
           selector: *color_selector
         home_value03_icon:
           name: Home page - Entity State 03 - Icon
-          visible:
-            field: home_value03
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         home_value03_icon_color:
           name: Home page - Entity State 03 - Icon color
-          visible:
-            field: home_value03
-            operator: exists
           description: *description_icon_color
           default: *default_home_value_color
           selector: *color_selector
         home_value03_graph:
           name: Home page - Entity State 03 - Graph
-          visible:
-            field: home_value03
-            operator: exists
           description: *description_home_value_graph
           default: false
           selector: *selector_home_value_graph
         home_value03_graph_min:
           name: Home page - Entity State 03 - Graph minimum
           visible:
-            - field: home_value03
-              operator: exists
-            - field: home_value03_graph
-              operator: eq
-              value: true
+            field: home_value03_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_min
           default: ""
           selector: *selector_home_value_graph_bound
         home_value03_graph_max:
           name: Home page - Entity State 03 - Graph maximum
           visible:
-            - field: home_value03
-              operator: exists
-            - field: home_value03_graph
-              operator: eq
-              value: true
+            field: home_value03_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_max
           default: ""
           selector: *selector_home_value_graph_bound
         home_value04:
           name: Home page - Entity State 04 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         home_value04_label_color:
           name: Home page - Entity State 04 - Text color
-          visible:
-            field: home_value04
-            operator: exists
           description: *description_text_color
           default: *default_home_value_color
           selector: *color_selector
         home_value04_icon:
           name: Home page - Entity State 04 - Icon
-          visible:
-            field: home_value04
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         home_value04_icon_color:
           name: Home page - Entity State 04 - Icon color
-          visible:
-            field: home_value04
-            operator: exists
           description: *description_icon_color
           default: *default_home_value_color
           selector: *color_selector
         home_value04_graph:
           name: Home page - Entity State 04 - Graph
-          visible:
-            field: home_value04
-            operator: exists
           description: *description_home_value_graph
           default: false
           selector: *selector_home_value_graph
         home_value04_graph_min:
           name: Home page - Entity State 04 - Graph minimum
           visible:
-            - field: home_value04
-              operator: exists
-            - field: home_value04_graph
-              operator: eq
-              value: true
+            field: home_value04_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_min
           default: ""
           selector: *selector_home_value_graph_bound
         home_value04_graph_max:
           name: Home page - Entity State 04 - Graph maximum
           visible:
-            - field: home_value04
-              operator: exists
-            - field: home_value04_graph
-              operator: eq
-              value: true
+            field: home_value04_graph
+            operator: eq
+            value: true
           description: *description_home_value_graph_max
           default: ""
           selector: *selector_home_value_graph_bound
@@ -691,7 +627,7 @@ blueprint:
             *Entities with supported advanced settings will open it's settings page, all other entities will execute the action or toggle when clicked.*
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: &selector_entity_single_default_none null
           selector: &selector_home_custom_button_entity
             entity:
               multiple: *selector_entity_single_multiple
@@ -1423,116 +1359,80 @@ blueprint:
         climate_value01:
           name: Climate page - Entity State 01 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         climate_value01_icon:
           name: Climate page - Entity State 01 - Icon
-          visible:
-            field: climate_value01
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         climate_value01_icon_color:
           name: Climate page - Entity State 01 - Icon color
-          visible:
-            field: climate_value01
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value01_label_color:
           name: Climate page - Entity State 01 - Text color
-          visible:
-            field: climate_value01
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value02:
           name: Climate page - Entity State 02 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         climate_value02_icon:
           name: Climate page - Entity State 02 - Icon
-          visible:
-            field: climate_value02
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         climate_value02_icon_color:
           name: Climate page - Entity State 02 - Icon color
-          visible:
-            field: climate_value02
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value02_label_color:
           name: Climate page - Entity State 02 - Text color
-          visible:
-            field: climate_value02
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value03:
           name: Climate page - Entity State 03 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         climate_value03_icon:
           name: Climate page - Entity State 03 - Icon
-          visible:
-            field: climate_value03
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         climate_value03_icon_color:
           name: Climate page - Entity State 03 - Icon color
-          visible:
-            field: climate_value03
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value03_label_color:
           name: Climate page - Entity State 03 - Text color
-          visible:
-            field: climate_value03
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value04:
           name: Climate page - Entity State 04 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         climate_value04_icon:
           name: Climate page - Entity State 04 - Icon
-          visible:
-            field: climate_value04
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         climate_value04_icon_color:
           name: Climate page - Entity State 04 - Icon color
-          visible:
-            field: climate_value04
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         climate_value04_label_color:
           name: Climate page - Entity State 04 - Text color
-          visible:
-            field: climate_value04
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
@@ -1545,116 +1445,80 @@ blueprint:
         water_heater_value01:
           name: Water heater page - Entity State 01 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         water_heater_value01_icon:
           name: Water heater page - Entity State 01 - Icon
-          visible:
-            field: water_heater_value01
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         water_heater_value01_icon_color:
           name: Water heater page - Entity State 01 - Icon color
-          visible:
-            field: water_heater_value01
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value01_label_color:
           name: Water heater page - Entity State 01 - Text color
-          visible:
-            field: water_heater_value01
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value02:
           name: Water heater page - Entity State 02 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         water_heater_value02_icon:
           name: Water heater page - Entity State 02 - Icon
-          visible:
-            field: water_heater_value02
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         water_heater_value02_icon_color:
           name: Water heater page - Entity State 02 - Icon color
-          visible:
-            field: water_heater_value02
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value02_label_color:
           name: Water heater page - Entity State 02 - Text color
-          visible:
-            field: water_heater_value02
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value03:
           name: Water heater page - Entity State 03 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         water_heater_value03_icon:
           name: Water heater page - Entity State 03 - Icon
-          visible:
-            field: water_heater_value03
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         water_heater_value03_icon_color:
           name: Water heater page - Entity State 03 - Icon color
-          visible:
-            field: water_heater_value03
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value03_label_color:
           name: Water heater page - Entity State 03 - Text color
-          visible:
-            field: water_heater_value03
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value04:
           name: Water heater page - Entity State 04 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         water_heater_value04_icon:
           name: Water heater page - Entity State 04 - Icon
-          visible:
-            field: water_heater_value04
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         water_heater_value04_icon_color:
           name: Water heater page - Entity State 04 - Icon color
-          visible:
-            field: water_heater_value04
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         water_heater_value04_label_color:
           name: Water heater page - Entity State 04 - Text color
-          visible:
-            field: water_heater_value04
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
@@ -1669,116 +1533,80 @@ blueprint:
         humidifier_value01:
           name: Humidifier page - Entity State 01 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         humidifier_value01_icon:
           name: Humidifier page - Entity State 01 - Icon
-          visible:
-            field: humidifier_value01
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         humidifier_value01_icon_color:
           name: Humidifier page - Entity State 01 - Icon color
-          visible:
-            field: humidifier_value01
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value01_label_color:
           name: Humidifier page - Entity State 01 - Text color
-          visible:
-            field: humidifier_value01
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value02:
           name: Humidifier page - Entity State 02 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         humidifier_value02_icon:
           name: Humidifier page - Entity State 02 - Icon
-          visible:
-            field: humidifier_value02
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         humidifier_value02_icon_color:
           name: Humidifier page - Entity State 02 - Icon color
-          visible:
-            field: humidifier_value02
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value02_label_color:
           name: Humidifier page - Entity State 02 - Text color
-          visible:
-            field: humidifier_value02
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value03:
           name: Humidifier page - Entity State 03 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         humidifier_value03_icon:
           name: Humidifier page - Entity State 03 - Icon
-          visible:
-            field: humidifier_value03
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         humidifier_value03_icon_color:
           name: Humidifier page - Entity State 03 - Icon color
-          visible:
-            field: humidifier_value03
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value03_label_color:
           name: Humidifier page - Entity State 03 - Text color
-          visible:
-            field: humidifier_value03
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value04:
           name: Humidifier page - Entity State 04 - Entity
           description: *description_entity_displayed
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector: *selector_value_entity
         humidifier_value04_icon:
           name: Humidifier page - Entity State 04 - Icon
-          visible:
-            field: humidifier_value04
-            operator: exists
           description: *description_icon_automatic_default
           default: []
           selector: *selector_icon
         humidifier_value04_icon_color:
           name: Humidifier page - Entity State 04 - Icon color
-          visible:
-            field: humidifier_value04
-            operator: exists
           description: *description_icon_color
           default: [200, 204, 200]
           selector: *color_selector
         humidifier_value04_label_color:
           name: Humidifier page - Entity State 04 - Text color
-          visible:
-            field: humidifier_value04
-            operator: exists
           description: *description_text_color
           default: [200, 204, 200]
           selector: *color_selector
@@ -4579,24 +4407,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity01_name:
           name: Entity page 1, Row 1 - Label
-          visible:
-            field: entities_entity01
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity01_icon:
           name: Entity page 1, Row 1 - Icon
-          visible:
-            field: entities_entity01
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4606,24 +4428,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity02_name:
           name: Entity page 1, Row 2 - Label
-          visible:
-            field: entities_entity02
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity02_icon:
           name: Entity page 1, Row 2 - Icon
-          visible:
-            field: entities_entity02
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4633,24 +4449,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity03_name:
           name: Entity page 1, Row 3 - Label
-          visible:
-            field: entities_entity03
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity03_icon:
           name: Entity page 1, Row 3 - Icon
-          visible:
-            field: entities_entity03
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4660,24 +4470,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity04_name:
           name: Entity page 1, Row 4 - Label
-          visible:
-            field: entities_entity04
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity04_icon:
           name: Entity page 1, Row 4 - Icon
-          visible:
-            field: entities_entity04
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4687,24 +4491,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity05_name:
           name: Entity page 1, Row 5 - Label
-          visible:
-            field: entities_entity05
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity05_icon:
           name: Entity page 1, Row 5 - Icon
-          visible:
-            field: entities_entity05
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4714,24 +4512,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity06_name:
           name: Entity page 1, Row 6 - Label
-          visible:
-            field: entities_entity06
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity06_icon:
           name: Entity page 1, Row 6 - Icon
-          visible:
-            field: entities_entity06
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4741,24 +4533,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity07_name:
           name: Entity page 1, Row 7 - Label
-          visible:
-            field: entities_entity07
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity07_icon:
           name: Entity page 1, Row 7 - Icon
-          visible:
-            field: entities_entity07
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4768,24 +4554,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity08_name:
           name: Entity page 1, Row 8 - Label
-          visible:
-            field: entities_entity08
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity08_icon:
           name: Entity page 1, Row 8 - Icon
-          visible:
-            field: entities_entity08
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4807,24 +4587,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity09_name:
           name: Entity page 2, Row 1 - Label
-          visible:
-            field: entities_entity09
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity09_icon:
           name: Entity page 2, Row 1 - Icon
-          visible:
-            field: entities_entity09
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4834,24 +4608,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity10_name:
           name: Entity page 2, Row 2 - Label
-          visible:
-            field: entities_entity10
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity10_icon:
           name: Entity page 2, Row 2 - Icon
-          visible:
-            field: entities_entity10
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4861,24 +4629,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity11_name:
           name: Entity page 2, Row 3 - Label
-          visible:
-            field: entities_entity11
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity11_icon:
           name: Entity page 2, Row 3 - Icon
-          visible:
-            field: entities_entity11
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4888,24 +4650,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity12_name:
           name: Entity page 2, Row 4 - Label
-          visible:
-            field: entities_entity12
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity12_icon:
           name: Entity page 2, Row 4 - Icon
-          visible:
-            field: entities_entity12
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4915,24 +4671,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity13_name:
           name: Entity page 2, Row 5 - Label
-          visible:
-            field: entities_entity13
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity13_icon:
           name: Entity page 2, Row 5 - Icon
-          visible:
-            field: entities_entity13
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4942,24 +4692,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity14_name:
           name: Entity page 2, Row 6 - Label
-          visible:
-            field: entities_entity14
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity14_icon:
           name: Entity page 2, Row 6 - Icon
-          visible:
-            field: entities_entity14
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4969,24 +4713,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity15_name:
           name: Entity page 2, Row 7 - Label
-          visible:
-            field: entities_entity15
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity15_icon:
           name: Entity page 2, Row 7 - Icon
-          visible:
-            field: entities_entity15
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -4996,24 +4734,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity16_name:
           name: Entity page 2, Row 8 - Label
-          visible:
-            field: entities_entity16
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity16_icon:
           name: Entity page 2, Row 8 - Icon
-          visible:
-            field: entities_entity16
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5035,24 +4767,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity17_name:
           name: Entity page 3, Row 1 - Label
-          visible:
-            field: entities_entity17
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity17_icon:
           name: Entity page 3, Row 1 - Icon
-          visible:
-            field: entities_entity17
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5062,24 +4788,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity18_name:
           name: Entity page 3, Row 2 - Label
-          visible:
-            field: entities_entity18
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity18_icon:
           name: Entity page 3, Row 2 - Icon
-          visible:
-            field: entities_entity18
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5089,24 +4809,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity19_name:
           name: Entity page 3, Row 3 - Label
-          visible:
-            field: entities_entity19
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity19_icon:
           name: Entity page 3, Row 3 - Icon
-          visible:
-            field: entities_entity19
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5116,24 +4830,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity20_name:
           name: Entity page 3, Row 4 - Label
-          visible:
-            field: entities_entity20
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity20_icon:
           name: Entity page 3, Row 4 - Icon
-          visible:
-            field: entities_entity20
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5143,24 +4851,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity21_name:
           name: Entity page 3, Row 5 - Label
-          visible:
-            field: entities_entity21
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity21_icon:
           name: Entity page 3, Row 5 - Icon
-          visible:
-            field: entities_entity21
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5170,24 +4872,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity22_name:
           name: Entity page 3, Row 6 - Label
-          visible:
-            field: entities_entity22
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity22_icon:
           name: Entity page 3, Row 6 - Icon
-          visible:
-            field: entities_entity22
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5197,24 +4893,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity23_name:
           name: Entity page 3, Row 7 - Label
-          visible:
-            field: entities_entity23
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity23_icon:
           name: Entity page 3, Row 7 - Icon
-          visible:
-            field: entities_entity23
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5224,24 +4914,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity24_name:
           name: Entity page 3, Row 8 - Label
-          visible:
-            field: entities_entity24
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity24_icon:
           name: Entity page 3, Row 8 - Icon
-          visible:
-            field: entities_entity24
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5263,24 +4947,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity25_name:
           name: Entity page 4, Row 1 - Label
-          visible:
-            field: entities_entity25
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity25_icon:
           name: Entity page 4, Row 1 - Icon
-          visible:
-            field: entities_entity25
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5290,24 +4968,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity26_name:
           name: Entity page 4, Row 2 - Label
-          visible:
-            field: entities_entity26
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity26_icon:
           name: Entity page 4, Row 2 - Icon
-          visible:
-            field: entities_entity26
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5317,24 +4989,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity27_name:
           name: Entity page 4, Row 3 - Label
-          visible:
-            field: entities_entity27
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity27_icon:
           name: Entity page 4, Row 3 - Icon
-          visible:
-            field: entities_entity27
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5344,24 +5010,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity28_name:
           name: Entity page 4, Row 4 - Label
-          visible:
-            field: entities_entity28
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity28_icon:
           name: Entity page 4, Row 4 - Icon
-          visible:
-            field: entities_entity28
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5371,24 +5031,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity29_name:
           name: Entity page 4, Row 5 - Label
-          visible:
-            field: entities_entity29
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity29_icon:
           name: Entity page 4, Row 5 - Icon
-          visible:
-            field: entities_entity29
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5398,24 +5052,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity30_name:
           name: Entity page 4, Row 6 - Label
-          visible:
-            field: entities_entity30
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity30_icon:
           name: Entity page 4, Row 6 - Icon
-          visible:
-            field: entities_entity30
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5425,24 +5073,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity31_name:
           name: Entity page 4, Row 7 - Label
-          visible:
-            field: entities_entity31
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity31_icon:
           name: Entity page 4, Row 7 - Icon
-          visible:
-            field: entities_entity31
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
@@ -5452,24 +5094,18 @@ blueprint:
             Choose an entity to display in this position. If left blank, no entity will be shown.
 
             *Only one entity may be selected.*
-          default: *selector_entity_single_default_none
+          default: *selector_entity_single_default_empty
           selector:
             entity:
               multiple: *selector_entity_single_multiple
         entities_entity32_name:
           name: Entity page 4, Row 8 - Label
-          visible:
-            field: entities_entity32
-            operator: exists
           description: "Specify a custom label for this entity. This label will replace the entity's default `friendly_name` if provided."
           default: ""
           selector:
             text:
         entities_entity32_icon:
           name: Entity page 4, Row 8 - Icon
-          visible:
-            field: entities_entity32
-            operator: exists
           description: "Set a custom icon for this entity. If not set, the entity's default icon is used, if available. Leave blank for no icon."
           default: []
           selector: *selector_icon
