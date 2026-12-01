@@ -201,6 +201,20 @@ Leave that input empty otherwise.
 
 Additional climate entities can be assigned to buttons and will be explained later in this document.
 
+### Alternative climate (Optional)
+
+A second climate entity, used instead of the main climate entity while another entity is on.
+For example, the panel can control the floor heating in winter and the air conditioning in summer.
+
+- **Alternative climate - Entity**: the climate entity to use instead of the main one.
+- **Alternative climate - Use while on**: a binary sensor, toggle helper, switch or schedule.
+  While it is on, the alternative climate entity is used everywhere the main one is: the climate chip, the climate page and its button on the Home page.
+  When it turns off, the main climate entity is used again.
+
+If either one is empty, the main climate entity is always used.
+The alternative can also be the panel's own thermostat ([Climate add-on](addon_climate.md)), which then keeps being controlled on the panel itself.
+A climate page that is open when the switch changes keeps the previous entity until it is opened again.
+
 ### Embedded Thermostat - Regulate on the Calibration Reference (Optional)
 
 Only used with the [Climate add-on](addon_climate.md) and a [calibration reference](#nspanel-temperature-sensor---calibration-reference-optional).

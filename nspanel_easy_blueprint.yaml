@@ -1203,6 +1203,38 @@ blueprint:
               multiple: *selector_entity_single_multiple
               filter:
                 domain: climate
+        climate_alternative:
+          name: Alternative climate - Entity (Optional)
+          description: >
+            A second climate entity, shown and controlled instead of the main climate entity while
+            **Alternative climate - Use while on** is on.
+            For example, the floor heating in winter and the air conditioning in summer.
+
+            *Only one entity may be selected.*
+          default: *selector_entity_single_default_empty
+          selector:
+            entity:
+              multiple: *selector_entity_single_multiple
+              filter:
+                domain: climate
+        climate_alternative_switch:
+          name: Alternative climate - Use while on
+          visible:
+            field: climate_alternative
+            operator: exists
+          description: >
+            While this entity is on, the alternative climate entity is used everywhere the main climate entity is:
+            the climate chip, the climate page and its button on the home page.
+            For example, a binary sensor or a toggle helper that tells whether it is summer.
+          default: *selector_entity_single_default_empty
+          selector:
+            entity:
+              multiple: *selector_entity_single_multiple
+              filter:
+                - domain: binary_sensor
+                - domain: input_boolean
+                - domain: switch
+                - domain: schedule
         thermostat_embedded_entity:
           name: Embedded thermostat - Entity override (Optional)
           description: >
@@ -6593,6 +6625,21 @@ triggers:
         event_data:
           entity_id: !input climate
 
+      - alias: Alternative climate entity
+        id: climate_state
+        trigger: event
+        event_type: state_changed
+        event_data:
+          entity_id: !input climate_alternative
+
+      - alias: Alternative climate switch
+        id: climate_switch
+        trigger: state
+        entity_id: !input climate_alternative_switch
+        to:
+          - "on"
+          - "off"
+
       - alias: Value 01
         id: trigger_climatepage_value_state
         trigger: state
@@ -7869,7 +7916,19 @@ actions:
       media_player_update_delay: !input 'media_player_update_delay'
 
       ##### GENERAL ENTITYS #####
-      climate: !input climate
+      climate_main: !input climate
+      climate_alternative: !input climate_alternative
+      climate_alternative_switch: !input climate_alternative_switch
+      # The alternative climate replaces the main one while its switch is on (#327)
+      climate: >-
+        {{
+          climate_alternative
+          if
+            climate_alternative is string and "." in climate_alternative and
+            climate_alternative_switch is string and "." in climate_alternative_switch and
+            is_state(climate_alternative_switch, "on")
+          else climate_main
+        }}
       embedded_climate: '{{ climate == thermostat_embedded }}'
       domain_automation_button_action: !input domain_automation_button_action
 
@@ -9583,7 +9642,7 @@ actions:
                           - *delay_boot
 
                       - alias: Climate entity
-                        sequence:
+                        sequence: &climate_entity_settings
                           - variables:
                               climate_entity_id_valid: '{{ climate is string and climate is match "climate." }}'
                               climate_friendly_name: '{{ state_attr(climate, "friendly_name") if climate_entity_id_valid else "" }}'
@@ -13107,12 +13166,21 @@ actions:
       - alias: Update climate page
         conditions:
           - condition: trigger
-            id: climate_state
+            id:
+              - climate_state
+              - climate_switch
+          # Only the climate entity in use: the other one changes the panel only once it is switched to
+          - '{{ trigger.id == "climate_switch" or trigger.event.data.entity_id == climate }}'
         sequence:
+          # The alternative climate was switched on or off (#327): send the settings of the climate entity now in use.
+          # A climate page already open keeps the previous entity until it is opened again (expected to change rarely).
+          - if: '{{ trigger.id == "climate_switch" }}'
+            then: *climate_entity_settings
           - *update_home_page_climate_chip
           - if:
               - >-
                 {{
+                  trigger.id == "climate_state" and
                   trigger.event.data.new_state.state not in enum.states.unknown and
                   pages.current == pages.climate and
                   detailed_entity | length > 0 and
