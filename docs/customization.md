@@ -1059,6 +1059,10 @@ Notes:
 > [!WARNING]
 > This changes how the relays behave, but not how they are wired.
 > Please make sure the wiring is right for your installation, and have it done by a qualified electrician where required.
+>
+> Do not use this with the [cover add-on](addon_cover.md) or any other use of the relays that needs both of them off at the same time:
+> the cover add-on stops the motor by turning both relays off, and with this customization, turning one relay off turns the other one on,
+> so the motor could keep running.
 
 ### Restart with 15s button press
 

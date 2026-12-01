@@ -82,7 +82,7 @@ The following keys are available to be used in your `substitutions`. All values 
 | Motion Threshold, Motion On Hits, Motion Off Hits | Number | Detection tuning. |
 | CSI Traffic Source, Detection Profile, CSI Packet Spacing | Select | Traffic and detection settings. |
 | Sensing Enabled | Switch | Turns the detection on or off. Kept over restarts. |
-| Recalibrate | Button | Starts a new calibration. Leave the room empty while it runs. |
+| Recalibrate | Button | `lightweight`: calibrates to the room again (leave it empty). `high_accuracy` (default): restores the default threshold, losing a tuned one. |
 | Generator Rate, Traffic TX/RX Rate, CSI Accepted Rate, CSI Temporal Occupancy, WiFi RSSI | Sensor (diagnostic) | Traffic diagnostics. |
 | Refresh Diagnostics | Button (diagnostic) | Updates the diagnostic sensors. |
 
@@ -114,7 +114,8 @@ In General Settings make sure that `relay 2` has a visible colour and icon - `cy
 > - The [ESPectre Traffic Generator app](https://espectre.dev/guides/home-assistant/#ha-traffic-generator) for Home Assistant, with the panels in external mode:
 >   one multicast stream is shared by all devices, instead of one per device. On Home Assistant OS, its diagnostics are useful anyway.
 > - Sending each panel's traffic to another host that can take the load, instead of the router: add `traffic_generator_target_ip`
->   under `espectre:` in your panel's YAML (see [traffic sources](https://esphome.io/components/espectre/#traffic-sources)).
+>   under `espectre:` in your panel's YAML, and set `espectre_traffic_generator_mode` to `"ping"`, `"dns"` or `"dns_tcp"`, with a host that answers it.
+>   It cannot be used with the default `"wifi_raw"` mode (see [traffic sources](https://esphome.io/components/espectre/#traffic-sources)).
 
 ## Bluetooth coexistence
 
