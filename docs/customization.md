@@ -305,6 +305,45 @@ substitutions:
   tone_page_unavailable: "unavailable:d=16,o=5,b=160:a5,e5"
 ```
 
+#### Showing a status in a home page value
+
+A customization can use one of the home page values to show a status while Home Assistant is disconnected,
+and give the value back when it returns. This example uses the fourth value (`value04`):
+
+```yaml
+script:
+  # Runs when Home Assistant connects or disconnects, and on every watchdog round
+  - id: !extend update_flag_api_ready
+    then:
+      - lambda: |-
+          static bool status_shown = false;
+          const bool connected = api_server->is_connected_with_state_subscription();
+          if (!connected and !status_shown) {
+            status_shown = true;
+            disp1->set_component_text("home.value04_icon", Icons::MDI_HOME_ALERT);
+            disp1->set_component_text("home.value04", "Offline");
+            // Shown on the home page now, or when it opens
+            home_vis_set("value04", true);
+            if (is_home_page()) {
+              disp1->set_component_visibility("value04", true);
+              disp1->set_component_visibility("value04_icon", true);
+            }  // if (is_home_page())
+          } else if (connected and status_shown) {
+            status_shown = false;
+            // Draws the value again from its entity; a value with no entity selected is hidden again
+            if (!home_value_redraw(3)) {  // 0 is value01, 3 is value04
+              home_vis_set("value04", false);
+              if (is_home_page()) {
+                disp1->set_component_visibility("value04", false);
+                disp1->set_component_visibility("value04_icon", false);
+              }  // if (is_home_page())
+            }  // if (!home_value_redraw(3))
+          }  // if (connected)
+```
+
+When the value has an entity selected in the Blueprint, `home_value_redraw()` brings back its text, icon and colours
+from what the panel last received, without waiting for Home Assistant to send them again.
+
 ### SNTP (time) server
 
 By default, the panel takes its time from Home Assistant.

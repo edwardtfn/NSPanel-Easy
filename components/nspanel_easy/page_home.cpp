@@ -788,6 +788,33 @@ void home_value_texts_set(const char *unavailable, const char *unknown, const ch
   home_value_text_off = off;
 }
 
+bool home_value_redraw(uint8_t idx) {
+  if (idx >= HOME_VALUE_COUNT || nextion_display == nullptr) {
+    return false;
+  }  // if (not a slot, or no display yet)
+  HomeValueState &value = home_value_states[idx];
+  if (!value.bound) {
+    return false;  // Not drawn by the panel: left to whoever drives it
+  }  // if (!value.bound)
+
+  // Colours: the same as home_values_paint(), for this slot only
+  for (size_t target = idx * 2; target <= idx * 2 + 1; ++target) {
+    const uint16_t color = api_stale ? Colors::RGB565_GRAY_DARK : home_value_colors[target];
+    nextion_display->set_component_font_color(HOME_VALUE_TARGETS[target].target, color);
+  }  // for (the value and its icon)
+
+  // Icon: written again as stored, as only a new state resolves it
+  if (value.icon[0] != '\0') {
+    nextion_display->set_component_text(HOME_VALUE_TARGETS[idx * 2 + 1].target, value.icon);
+  }  // if (value.icon[0] != '\0')
+
+  // Text and visibility: forget what was written, so home_value_draw() writes both again
+  value.text_sent = false;
+  value.shown = Visibility::UNKNOWN;
+  home_value_draw(idx);
+  return true;
+}
+
 void home_sub_render(const SubBinding &binding, const SubRuntime &rt, const char *state, bool visible) {
   if (nextion_display == nullptr) {
     return;  // Boot has not handed the display over yet

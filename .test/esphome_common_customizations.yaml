@@ -97,6 +97,34 @@ script:
     then:
       - logger.log: button_right_release
 
+  # Showing a status in a home page value (docs/customization.md)
+  - id: !extend update_flag_api_ready
+    then:
+      - lambda: |-
+          static bool status_shown = false;
+          const bool connected = api_server->is_connected_with_state_subscription();
+          if (!connected and !status_shown) {
+            status_shown = true;
+            disp1->set_component_text("home.value04_icon", Icons::MDI_HOME_ALERT);
+            disp1->set_component_text("home.value04", "Offline");
+            // Shown on the home page now, or when it opens
+            home_vis_set("value04", true);
+            if (is_home_page()) {
+              disp1->set_component_visibility("value04", true);
+              disp1->set_component_visibility("value04_icon", true);
+            }  // if (is_home_page())
+          } else if (connected and status_shown) {
+            status_shown = false;
+            // Draws the value again from its entity; a value with no entity selected is hidden again
+            if (!home_value_redraw(3)) {  // 0 is value01, 3 is value04
+              home_vis_set("value04", false);
+              if (is_home_page()) {
+                disp1->set_component_visibility("value04", false);
+                disp1->set_component_visibility("value04_icon", false);
+              }  // if (is_home_page())
+            }  // if (!home_value_redraw(3))
+          }  // if (connected)
+
 substitutions:
   # Use my own local network time server
   sntp_servers: 192.168.0.1;europe.pool.ntp.org;0.pool.ntp.org
