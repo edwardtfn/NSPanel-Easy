@@ -98,6 +98,22 @@ In General Settings make sure that `relay 2` has a visible colour and icon - `cy
 > [ESPHome ESPectre component documentation](https://esphome.io/components/espectre/#traffic-sources) and by [ESPectre.dev](https://espectre.dev).
 > Read them before changing `espectre_traffic_generator_mode`, for example to `"external"`, to share one traffic stream between several devices.
 
+### Network load
+
+> [!WARNING]
+> ESPectre puts a constant load on your Wi-Fi and network devices: by default, each panel sends its own stream of about 100 packets per second
+> to your router or access point, all the time, and every added ESPectre device adds another stream.
+> Users running ESPectre on NSPanels have seen performance issues from about 3 panels, and a router that could not handle 7 panels
+> ([discussion](https://github.com/edwardtfn/NSPanel-Easy/pull/840#issuecomment-7304595317)).
+> The limit depends mostly on your router and access points, so it can be lower or higher in your network.
+>
+> With more than a couple of ESPectre devices, consider one of these:
+>
+> - The [ESPectre Traffic Generator app](https://espectre.dev/guides/home-assistant/#ha-traffic-generator) for Home Assistant, with the panels in external mode:
+>   one multicast stream is shared by all devices, instead of one per device. On Home Assistant OS, its diagnostics are useful anyway.
+> - Sending each panel's traffic to another host that can take the load, instead of the router: add `traffic_generator_target_ip`
+>   under `espectre:` in your panel's YAML (see [traffic sources](https://esphome.io/components/espectre/#traffic-sources)).
+
 ## Bluetooth coexistence
 
 This combination has been tested successfully, but for reliable long-term use a dedicated Bluetooth proxy device is recommended.
