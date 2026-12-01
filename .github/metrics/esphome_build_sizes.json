@@ -1,5 +1,5 @@
 {
-  "commit": "420e7a734d9e901c77049b942c508b9d3f3fc2d9",
+  "commit": "ec61510fc4ee8ee117da1865e288a6363fe5abe8",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1197856,
@@ -77,9 +77,9 @@
       "ram_used": 64117
     },
     "ESPectre": {
-      "flash_used": 1441648,
+      "flash_used": 1304880,
       "flash_total": 1835008,
-      "ram_used": 69845
+      "ram_used": 65349
     },
     "NSPanel Easy - Pre-built": {
       "flash_used": 1580816,
