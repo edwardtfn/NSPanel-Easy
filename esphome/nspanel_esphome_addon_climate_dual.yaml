@@ -8,6 +8,30 @@
 ##### ATTENTION: This will add climate elements to the core system and requires the core part.  #####
 #####################################################################################################
 ---
+substitutions:
+  ##############################
+  ## Change only in your      ##
+  ## local yaml substitutions ##
+  ##############################
+  # Relay (1 or 2) switched on together with the heater, and never while cooling (e.g. a pump or a valve used only for
+  # heating), or "0" to disable. It must not be `heater_relay` or `cooler_relay`. See #290.
+  heater_relay_secondary: "0"
+  # Seasons, as month and day ("MM-DD", both days included), or "" to disable. When a season is set, the thermostat
+  # switches to heat on the first day of the heating season, to cool on the first day of the cooling season, and off
+  # on the first day outside both. Between those days, the mode can be changed as usual. A season can cross the end
+  # of the year (e.g. heating from "11-15" to "04-15").
+  heating_season_start: ""
+  heating_season_end: ""
+  cooling_season_start: ""
+  cooling_season_end: ""
+
+  # Internal values, derived from the options above. Do not change them.
+  # The dates as MMDD numbers (e.g. "11-15" becomes 1115), or 0 when not set
+  _heating_season_start: ${ (heating_season_start | string | replace('-', '') or '0') | int }
+  _heating_season_end: ${ (heating_season_end | string | replace('-', '') or '0') | int }
+  _cooling_season_start: ${ (cooling_season_start | string | replace('-', '') or '0') | int }
+  _cooling_season_end: ${ (cooling_season_end | string | replace('-', '') or '0') | int }
+
 esphome:
   build_flags:
     - -D NSPANEL_EASY_ADDON_CLIMATE_DUAL
@@ -25,12 +49,15 @@ climate:
     heat_overrun: ${heat_overrun} ${temp_units}
     heat_cool_mode: true  # Required for the HEAT_COOL mode, used by the "Home" preset
     cool_action:
+      - switch.turn_off: relay_${heater_relay_secondary}
       - switch.turn_on: relay_${cooler_relay}
     heat_action:
       - switch.turn_on: relay_${heater_relay}
+      - switch.turn_on: relay_${heater_relay_secondary}
     idle_action:
       - switch.turn_off: relay_${cooler_relay}
       - switch.turn_off: relay_${heater_relay}
+      - switch.turn_off: relay_${heater_relay_secondary}
     preset:
       - name: "Off"
         default_target_temperature_high: ${target_high} ${temp_units}
@@ -40,6 +67,74 @@ climate:
         default_target_temperature_high: ${target_high} ${temp_units}
         default_target_temperature_low: ${target_low} ${temp_units}
         mode: "heat_cool"
+
+globals:
+  - id: climate_season  # Season applied last (nspanel_easy::ClimateSeason), kept so a restart doesn't apply it again
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'  # CLIMATE_SEASON_UNKNOWN
+
+script:
+  - id: !extend new_minute
+    then:
+      - script.execute: climate_season_update
+
+  # Switches the thermostat mode when the season changes. Only the change is applied, so a mode set by hand
+  # stays until the next season starts.
+  - id: climate_season_update
+    mode: single
+    then:
+      - lambda: |-
+          static_assert((${heater_relay_secondary} == 0) or
+                            ((${heater_relay_secondary} != ${heater_relay}) and (${heater_relay_secondary} != ${cooler_relay})),
+                        "heater_relay_secondary must not be used by heater_relay or cooler_relay");
+          static_assert((${_heating_season_start} == 0) == (${_heating_season_end} == 0),
+                        "heating_season_start and heating_season_end must be set together");
+          static_assert((${_cooling_season_start} == 0) == (${_cooling_season_end} == 0),
+                        "cooling_season_start and cooling_season_end must be set together");
+          static_assert(nspanel_easy::is_valid_season_day(${_heating_season_start}) and
+                            nspanel_easy::is_valid_season_day(${_heating_season_end}),
+                        "heating_season_start and heating_season_end must be dates as \"MM-DD\"");
+          static_assert(nspanel_easy::is_valid_season_day(${_cooling_season_start}) and
+                            nspanel_easy::is_valid_season_day(${_cooling_season_end}),
+                        "cooling_season_start and cooling_season_end must be dates as \"MM-DD\"");
+          if (${_heating_season_start} == 0 and ${_cooling_season_start} == 0) return;  // No seasons set
+
+          const ESPTime now = id(time_provider).now();
+          if (!now.is_valid()) return;
+          const uint16_t today = static_cast<uint16_t>(now.month) * 100 + now.day_of_month;
+          const nspanel_easy::ClimateSeason season = nspanel_easy::climate_season_of(
+              today, ${_heating_season_start}, ${_heating_season_end}, ${_cooling_season_start}, ${_cooling_season_end});
+          if (season == static_cast<nspanel_easy::ClimateSeason>(id(climate_season))) return;
+          id(climate_season) = static_cast<uint8_t>(season);
+
+          auto call = thermostat_embedded->make_call();
+          if (season == nspanel_easy::CLIMATE_SEASON_HEATING) {
+            ESP_LOGI("${TAG_ADDON_CLIMATE}", "Heating season: mode heat");
+            call.set_mode(climate::CLIMATE_MODE_HEAT);
+          } else if (season == nspanel_easy::CLIMATE_SEASON_COOLING) {
+            ESP_LOGI("${TAG_ADDON_CLIMATE}", "Cooling season: mode cool");
+            call.set_mode(climate::CLIMATE_MODE_COOL);
+          } else {
+            ESP_LOGI("${TAG_ADDON_CLIMATE}", "Out of season: mode off");
+            call.set_mode(climate::CLIMATE_MODE_OFF);
+          }  // if (season)
+          call.perform();
+
+  - id: !extend dump_config
+    then:
+      - lambda: |-
+          if (${heater_relay_secondary} != 0) {
+            ESP_LOGCONFIG("${TAG_ADDON_CLIMATE}", "  Relay (heater, secondary): %d", ${heater_relay_secondary});
+          }  // if (${heater_relay_secondary} != 0)
+          if (${_heating_season_start} != 0) {
+            ESP_LOGCONFIG("${TAG_ADDON_CLIMATE}", "  Heating season: %04d to %04d", ${_heating_season_start},
+                          ${_heating_season_end});
+          }  // if (${_heating_season_start} != 0)
+          if (${_cooling_season_start} != 0) {
+            ESP_LOGCONFIG("${TAG_ADDON_CLIMATE}", "  Cooling season: %04d to %04d", ${_cooling_season_start},
+                          ${_cooling_season_end});
+          }  // if (${_cooling_season_start} != 0)
 
 packages:
   climate_base_package: !include nspanel_esphome_addon_climate_base.yaml
