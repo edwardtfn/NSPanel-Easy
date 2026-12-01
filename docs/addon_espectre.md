@@ -109,7 +109,7 @@ In General Settings make sure that `relay 2` has a visible colour and icon - `cy
 >
 > With more than a couple of ESPectre devices, consider one of these:
 >
-> - The [ESPectre Traffic Generator app](https://espectre.dev/guides/home-assistant/) for Home Assistant, with the panels in external mode:
+> - The [ESPectre Traffic Generator app](https://espectre.dev/guides/home-assistant/#ha-traffic-generator) for Home Assistant, with the panels in external mode:
 >   one multicast stream is shared by all devices, instead of one per device. On Home Assistant OS, its diagnostics are useful anyway.
 > - Sending each panel's traffic to another host that can take the load, instead of the router: add `traffic_generator_target_ip`
 >   under `espectre:` in your panel's YAML (see [traffic sources](https://esphome.io/components/espectre/#traffic-sources)).
