@@ -3,7 +3,8 @@ name: PR metrics comments
 
 # Posts CI metrics of a PR as comments, one per report, updated on every run instead of adding new ones:
 # - Blueprint metrics, from validate_blueprint.yml
-# - RAM and flash usage of the ESPHome builds (ESPHome latest), from esphome_build.yml
+# - RAM and flash usage of the ESPHome builds (ESPHome latest), from esphome_build.yml, with the changes against the
+#   sizes of the PR's target branch (esphome_build_sizes/<branch>.json on the metrics branch)
 #
 # It runs on workflow_run, so its token can write to PRs from forks too. It never checks out or runs code from the PR
 # (only the scripts of the default branch): the artifacts of the triggering run are untrusted data, and the
@@ -138,20 +139,61 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
+      # The sizes of the PR's target branch, kept on the metrics branch: dev's by esphome_build.yml ("Save build
+      # sizes"), main's copied from dev's by versioning.yml at each release. Read from the metrics branch (trusted),
+      # never from the PR. The PR number comes from the artifact (untrusted), so only its digits are used;
+      # upsert_pr_comment.py checks the PR's head below.
+      # Without the file for the target branch (404), the report says there are no sizes to compare with yet. Any
+      # other error is a warning, and the report shows the sizes without changes.
+      - name: Download the sizes of the target branch
+        id: baseline
+        if: steps.download.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr_number="$(head -c 16 "$RUNNER_TEMP/pr/pr_number" | tr -cd '0-9')"
+          if [[ -z "$pr_number" ]] || ! base_ref="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.ref')"; then
+            echo "::warning title=Build sizes::Could not read the target branch of the PR: sizes shown without changes"
+            exit 1
+          fi  # if no target branch
+          echo "branch=${base_ref}" >> "$GITHUB_OUTPUT"
+          # Only dev and main have sizes; any other target branch gets a 404
+          sizes_file="esphome_build_sizes/$(printf '%s' "$base_ref" | tr -cd 'A-Za-z0-9._-').json"
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/contents/${sizes_file}" \
+              -f ref=metrics -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/baseline.json" \
+              2> "$RUNNER_TEMP/baseline_error.txt"; then
+            echo "file=$RUNNER_TEMP/baseline.json" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" "$RUNNER_TEMP/baseline_error.txt"; then
+            echo "No sizes of ${base_ref} yet"
+            echo "file=$RUNNER_TEMP/no_baseline.json" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/baseline_error.txt"
+            echo "::warning title=Build sizes::Could not read the sizes of ${base_ref}: sizes shown without changes"
+            exit 1
+          fi  # if the file was read
+
       # Only the builds with ESPHome latest: the jobs that built (succeeded or failed), with the sizes they uploaded
       - name: Collect build sizes
         if: steps.download.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          BASELINE_FILE: ${{ steps.baseline.outputs.file }}
+          BASELINE_BRANCH: ${{ steps.baseline.outputs.branch }}
         run: |
           mkdir -p "$RUNNER_TEMP/sizes"
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
             --jq '.jobs[]
               | select((.name | endswith("(latest)")) and (.conclusion == "success" or .conclusion == "failure"))
               | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
+          # No changes shown when the sizes of the target branch could not be read
+          baseline_args=()
+          if [[ -n "$BASELINE_FILE" ]]; then
+            baseline_args=(--baseline "$BASELINE_FILE" --baseline-branch "$BASELINE_BRANCH")
+          fi  # if a baseline
           python3 .github/scripts/esphome_size_report.py "$RUNNER_TEMP/jobs.tsv" "$RUNNER_TEMP/sizes" \
-            --output "$RUNNER_TEMP/report.md"
+            "${baseline_args[@]}" --output "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post or update the comment

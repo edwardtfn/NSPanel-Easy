@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "all_icons.h"
+#include "esphome/core/optional.h"  // For optional
 #include "entity_snapshot.h"
 #include "nextion_components.h"  // For HMIComponent
 #include "nextion_constants.h"
@@ -121,6 +122,22 @@ constexpr const char *climate_preset_icons[CLIMATE_PRESET_NAMES_COUNT] = {
     Icons::MDI_BED,                  // CLIMATE_PRESET_SLEEP (6)
     Icons::MDI_MOTION_SENSOR         // CLIMATE_PRESET_ACTIVITY (7)
 };
+
+/// @brief A custom (not standard) climate preset with its own icon.
+struct ClimateCustomPresetIcon {
+  const char *name;  ///< Preset name, compared case-insensitively
+  const char *icon;  ///< Icon shown for it
+};
+
+/**
+ * @brief Icons of common custom presets of Home Assistant climates, shown instead of the generic preset icon.
+ *
+ * Presets that integrations offer besides the standard ones, with the icon they use for them
+ * (e.g. `frost` of Versatile Thermostat, issue #875). Any other custom preset uses the generic icon.
+ */
+constexpr ClimateCustomPresetIcon climate_custom_preset_icons[] = {
+    {"Frost", Icons::MDI_SNOWFLAKE},  // Frost protection (Versatile Thermostat)
+};
 // =============================================================================
 // HVAC Mode Buttons
 // =============================================================================
@@ -167,6 +184,39 @@ constexpr ClimateModeButton CLIMATE_MODE_BUTTONS[] = {
     {"button07", "climate.button07", CLIMATE_MODE_OFF, "off", Colors::RGB565_BLUE_INDIGO, Colors::RGB565_GRAY,
      Icons::MDI_POWER},
 };
+
+/**
+ * @brief Font color of the active HVAC mode, also used for the active preset (issue #876).
+ *
+ * The active preset takes the color of the mode the climate is in (e.g. deep orange in `heat`), as its
+ * mode button does, so the selected preset stands out like the selected mode.
+ *
+ * @param mode The climate's mode.
+ * @return The mode's active color, or empty when it has no button (unknown or unavailable).
+ */
+inline optional<uint16_t> climate_mode_active_color(ClimateMode mode) {
+  for (const ClimateModeButton &button : CLIMATE_MODE_BUTTONS) {
+    if (button.mode == mode) {
+      return button.color_active;
+    }  // if (the climate's mode)
+  }  // for each mode button
+  return {};
+}
+
+/**
+ * @brief Font color of the active HVAC mode, as Home Assistant names it (see the overload above).
+ *
+ * @param hvac_mode The climate's state, e.g. `heat`.
+ * @return The mode's active color, or empty when it has no button (unknown or unavailable).
+ */
+inline optional<uint16_t> climate_mode_active_color(const std::string &hvac_mode) {
+  for (const ClimateModeButton &button : CLIMATE_MODE_BUTTONS) {
+    if (hvac_mode == button.hvac_mode) {
+      return button.color_active;
+    }  // if (the climate's mode)
+  }  // for each mode button
+  return {};
+}
 
 /// @brief Number of slots in the mode row of the climate page.
 constexpr uint8_t CLIMATE_SLOTS = sizeof(CLIMATE_MODE_BUTTONS) / sizeof(CLIMATE_MODE_BUTTONS[0]);
@@ -249,8 +299,9 @@ bool climate_presets_as_buttons();
 /**
  * @brief Keep the presets of a Home Assistant climate for the picker, and draw the preset button.
  *
- * The button is shown only when the climate supports presets; its icon shows the active standard
- * preset (generic icon for none or a custom preset), and its color whether a preset is active.
+ * The button is shown only when the climate supports presets; its icon shows the active standard or
+ * known custom preset (e.g. frost, see climate_custom_preset_icons; generic icon for none or another
+ * custom preset), and its color whether a preset is active.
  *
  * @param entity The climate, from the snapshot.
  */

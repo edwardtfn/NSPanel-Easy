@@ -15,6 +15,12 @@ however, your panel will only support the icons available on the
 
 For an easier overview, the menu items "Icon Color" and "Label Color" will not be described separately in the following documentation.
 
+To keep the list short, the settings of a chip, a custom button of the home page, a climate page button or a button of the button pages
+(its icon, name, colors, ...) appear only after its entity is selected. Clearing the entity hides them again, and they have no effect while hidden.
+The hold custom action of a climate page button stays visible, as it runs on a long press whatever the entity.
+The settings of the home page values, the climate, water heater and humidifier values and the entities pages stay visible,
+as their entities are also used to follow their changes; only the graph limits of a home page value appear when its graph is enabled.
+
 ## Basic settings
 
 ### NSPanel device (REQUIRED)
@@ -168,6 +174,7 @@ The graph is drawn from the 5-minute means that Home Assistant keeps in the reco
 
 Fixed lower and upper bounds of the graph, as numbers (e.g. `0` and `3000`). A comma is also accepted as decimal separator (e.g. `0,5`).
 Leave a field empty for an automatic bound, from the lowest or highest value of the last 24 hours. For example, set only the minimum to `0` for a power sensor.
+These fields appear only when the graph is enabled.
 
 ## Alarm Control Panel
 
@@ -206,12 +213,13 @@ On the blueprint settings, you will also find settings for sensors and custom bu
 > The panel follows the custom buttons' entities through [API subscriptions](api_subscribe.md), so changing which entity a custom button uses restarts the panel once.
 
 A climate entity with up to five presets (not counting `none`) shows them as buttons in the row of the HVAC mode buttons, when they fit there:
-the HVAC modes on the left and the presets on the right, with the active preset highlighted.
+the HVAC modes on the left and the presets on the right, with the active preset in the color of the active HVAC mode (e.g. orange in `heat`).
 One tap selects a preset, and a tap on the active preset leaves it (it selects `none`, when the entity has it).
 With more presets, or for the embedded thermostat, the page has a preset button instead, as described next.
 
 When a climate entity supports preset modes (like `eco`, `comfort` or `away`), its climate page shows a preset button that opens a list with the available presets.
-The button shows the icon of the active preset and is highlighted while a preset is active. Custom presets use the generic preset icon.
+The button shows the icon of the active preset and, while a preset is active, takes the color of the active HVAC mode.
+The standard presets and, for Home Assistant climates, `frost` (e.g. from Versatile Thermostat, a snowflake) have their own icon; any other custom preset uses the generic preset icon.
 
 When a climate entity supports fan modes (like `auto`, `low` or `high`), its climate page also shows a fan mode button, which opens a list with the available fan modes.
 The button shows an icon for the active fan mode (`auto`, `off`, `low`, `medium` and `high`), and a generic fan mode icon for any other mode.

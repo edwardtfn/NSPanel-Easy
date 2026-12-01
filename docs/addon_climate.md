@@ -122,6 +122,7 @@ The climate page and Home Assistant then use the same step, as long as Home Assi
 Both round the step to one decimal, but not the same way, so a step such as `0.25` becomes 0.3 on the climate page and 0.2 in Home Assistant.
 Home Assistant shows temperatures with the precision of `current_temperature` (whole degrees from `1`, half degrees from `0.5`, tenths below).
 Keep `current_temperature: 0.1` when the target step is not a multiple of `0.5`, so a target such as 20.2 is not shown rounded.
+The step only sets the decimals of the target temperature: the climate page shows the room temperature as the home page does, with one decimal in °C and none in °F.
 With a unit, newer ESPHome versions convert a step written in °F into °C, so on a °F panel `1 °F` becomes about 0.6, on the climate page and in Home Assistant.
 
 > [!NOTE]
@@ -162,6 +163,10 @@ The climate page shows only the HVAC modes supported by the thermostat, based on
 With the default configuration, the `heat` add-on offers `Heat` and `Off`, the `cool` add-on offers `Cool` and `Off`, and the `dual` add-on offers `Heat/Cool`, `Heat`, `Cool` and `Off`.
 If you customize `thermostat_embedded` to support more modes (e.g. `auto_mode`, `dry_action` or `fan_only_action`), the matching buttons are shown automatically.
 
+With two setpoints (`dual` and `pid_dual`), the climate page shows only the setpoints the current mode uses:
+the low (heating) setpoint in `Heat`, the high (cooling) setpoint in `Cool`, and both in the other modes.
+The `+` and `-` buttons change the setpoint shown; with both shown, they change the high setpoint.
+
 The icon on the climate page shows what the thermostat is doing: colored while it is heating, cooling, drying or running the fan,
 otherwise the mode in gray (e.g. a gray fire while idle in `Heat`), and no icon while off.
 The climate chip on the home page shows the same icon, depending on **Main Climate - Chip Visibility** in the Blueprint:
@@ -172,7 +177,7 @@ only while active (default), always, or never.
 The thermostat presets are available on the climate page through the preset button, which opens a list with the available presets.
 ESPHome's standard presets (`Home`, `Away`, `Boost`, `Comfort`, `Eco`, `Sleep`, `Activity`) come first, followed by your custom presets.
 This list is built by the panel itself, so presets can be changed even while Home Assistant is unavailable.
-The preset button shows the icon of the active standard preset and is highlighted while a preset is active. Custom presets use the generic preset icon.
+The preset button shows the icon of the active standard preset and, while a preset is active, takes the color of the active HVAC mode (e.g. orange in `heat`). Custom presets use the generic preset icon.
 
 By default, the add-on defines the presets `Off` and `Home`. See [Climate custom presets](customization.md#climate-custom-presets) to define your own.
 

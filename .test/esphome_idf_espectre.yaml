@@ -1,4 +1,7 @@
 ---
+substitutions:
+  espectre_quiet_boot_log: true  # Builds the quiet boot log path, which needs runtime tag levels
+
 packages:
   idf_common: !include esphome_idf_common.yaml
   basic_package: !include ../nspanel_esphome.yaml  # Basic package

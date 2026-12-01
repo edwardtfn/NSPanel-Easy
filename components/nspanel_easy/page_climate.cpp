@@ -157,13 +157,18 @@ static void climate_presets_update(const SnapshotEntity &entity) {
   climate_preset_mode = climate_unusable(entity.attribute("preset_mode")) ? "" : entity.attribute("preset_mode");
 }
 
-/// @brief Icon of a preset: the one Home Assistant uses for a standard preset, else the generic one.
+/// @brief Icon of a preset: the one Home Assistant uses for a standard or a known custom preset, else the generic one.
 static const char *climate_preset_icon(const std::string &preset) {
   for (uint8_t idx = 1; idx < CLIMATE_PRESET_NAMES_COUNT; ++idx) {
     if (str_equals_case_insensitive(preset, climate_preset_names[idx])) {
       return climate_preset_icons[idx];
     }  // if (standard preset)
   }  // for each standard preset
+  for (const ClimateCustomPresetIcon &custom : climate_custom_preset_icons) {
+    if (str_equals_case_insensitive(preset, custom.name)) {
+      return custom.icon;
+    }  // if (known custom preset)
+  }  // for each known custom preset
   return climate_preset_icons[0];
 }
 
@@ -262,9 +267,16 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
     } else if (entry.kind == ClimateSlotKind::PRESET) {
       const std::string &preset = climate_preset_modes[entry.index];
       nextion_display->set_component_text(button.name, climate_preset_icon(preset));
-      // Theme colors from the display, so the button follows the light and dark themes
-      nextion_display->send_command_printf("%s.pco=%s", button.font_color_path,
-                                           (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
+      if (preset == climate_preset_mode && mode_color.has_value()) {
+        // The active preset in the color of the active mode, so it stands out like it (#876)
+        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
+      } else {
+        // Theme colors from the display, so the button follows the light and dark themes
+        nextion_display->send_command_printf(
+            "%s.pco=%s", button.font_color_path,
+            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      }  // if (active preset with a known mode)
       nextion_display->show_component(button.name);
     } else {
       nextion_display->hide_component(button.name);
@@ -283,13 +295,20 @@ void climate_presets_render(const SnapshotEntity &entity) {
     return;
   }  // if (no preset picker)
 
-  // Standard presets get the icon Home Assistant uses for them; none or a custom preset, the generic one
+  // Standard and known custom presets (e.g. frost) get their own icon; none or another custom preset, the generic one
   const bool active = !climate_preset_mode.empty() && !climate_preset_is_none(climate_preset_mode);
   const char *icon = climate_preset_icon(climate_preset_mode);
   nextion_display->set_component_text(hmi::climate::PRESET_BUTTON.name, icon);
-  // Theme colors from the display, so the button follows the light and dark themes
-  nextion_display->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
-                                       active ? "color_pco_main" : "color_pco_secondary");
+  const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
+  if (active && mode_color.has_value()) {
+    // An active preset in the color of the active mode, as on the preset buttons (#876)
+    nextion_display->send_command_printf("climate.%s.pco=%" PRIu16, hmi::climate::PRESET_BUTTON.name,
+                                         mode_color.value());
+  } else {
+    // Theme colors from the display, so the button follows the light and dark themes
+    nextion_display->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
+                                         active ? "color_pco_main" : "color_pco_secondary");
+  }  // if (active preset with a known mode)
   nextion_display->show_component(hmi::climate::PRESET_BUTTON.name);
 }
 

@@ -313,6 +313,36 @@ script:
           // Set vars for set_climate
           ESP_LOGV("${TAG_ADDON_CLIMATE}", "Set vars for set_climate");
 
+          #ifdef NSPANEL_EASY_ADDON_CLIMATE_DUAL
+          // Only the setpoints the current mode regulates on are shown, so the +/- buttons act on the right one:
+          // heat uses the low setpoint and cool the high one. Other modes keep both setpoints.
+          // -999 hides a setpoint on the page (see set_climate).
+          bool show_target_low = true;
+          bool show_target_high = true;
+          switch (thermostat_embedded->mode) {
+            case climate::CLIMATE_MODE_HEAT:
+              show_target_high = false;
+              break;
+            case climate::CLIMATE_MODE_COOL:
+              show_target_low = false;
+              break;
+            case climate::CLIMATE_MODE_OFF:
+            case climate::CLIMATE_MODE_HEAT_COOL:
+            case climate::CLIMATE_MODE_AUTO:
+            case climate::CLIMATE_MODE_FAN_ONLY:
+            case climate::CLIMATE_MODE_DRY:
+              break;
+            default:
+              ESP_LOGW("${TAG_ADDON_CLIMATE}", "Unexpected climate mode: %u",
+                                                static_cast<uint8_t>(thermostat_embedded->mode));
+              break;
+          }  // switch (thermostat_embedded->mode)
+          const float target_low_shown = show_target_low ? temp_target_low : -999.0f;
+          const float target_high_shown = show_target_high ? temp_target_high : -999.0f;
+          ESP_LOGV("${TAG_ADDON_CLIMATE}", "  show_target_low: %s", YESNO(show_target_low));
+          ESP_LOGV("${TAG_ADDON_CLIMATE}", "  show_target_high: %s", YESNO(show_target_high));
+          #endif  // NSPANEL_EASY_ADDON_CLIMATE_DUAL
+
           if (current_page_id != get_page_id("climate")) return;
 
           // Execute set_climate
@@ -322,8 +352,8 @@ script:
             0,                            // supported_features
             #ifdef NSPANEL_EASY_ADDON_CLIMATE_DUAL
             -999.0f,                      // temp_target
-            temp_target_high,             // temp_target_high
-            temp_target_low,              // temp_target_low
+            target_high_shown,            // temp_target_high
+            target_low_shown,             // temp_target_low
             #else
             temp_target,                  // temp_target
             -999.0f,                      // temp_target_high
@@ -372,9 +402,17 @@ script:
             }  // if (thermostat_embedded->has_custom_preset())
             ESP_LOGV("${TAG_ADDON_CLIMATE}", "  preset_active: %s", YESNO(preset_active));
             disp1->set_component_text(hmi::climate::PRESET_BUTTON.name, preset_icon);
-            // Theme colors from the display, so the button follows the light and dark themes
-            disp1->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
-                                       preset_active ? "color_pco_main" : "color_pco_secondary");
+            const optional<uint16_t> mode_color = climate_mode_active_color(
+                static_cast<nspanel_easy::ClimateMode>(thermostat_embedded->mode));
+            if (preset_active and mode_color.has_value()) {
+              // An active preset in the color of the active mode, as Home Assistant climates do (#876)
+              disp1->send_command_printf("climate.%s.pco=%" PRIu16, hmi::climate::PRESET_BUTTON.name,
+                                         mode_color.value());
+            } else {
+              // Theme colors from the display, so the button follows the light and dark themes
+              disp1->send_command_printf("climate.%s.pco=%s", hmi::climate::PRESET_BUTTON.name,
+                                         preset_active ? "color_pco_main" : "color_pco_secondary");
+            }  // if (active preset with a known mode)
             disp1->show_component(hmi::climate::PRESET_BUTTON.name);
           } else {
             disp1->hide_component(hmi::climate::PRESET_BUTTON.name);
