@@ -221,12 +221,14 @@ static uint32_t sub_stats_received = 0;
 static uint32_t sub_stats_changed = 0;
 
 /**
- * @brief Count one update received for a binding.
+ * @brief Count one update delivered to a binding.
+ *
+ * An update of a subscription shared by several bindings is delivered to each of them, but counted once in
+ * sub_stats_received (see sub_subscribe_all()).
  *
  * @param idx Binding index.
  */
 static void sub_stats_count(uint16_t idx) {
-  ++sub_stats_received;
   SubRuntime &rt = sub_runtime[idx];
   if (rt.received < UINT16_MAX) {
     ++rt.received;
@@ -714,22 +716,127 @@ uint16_t sub_load() {
   return sub_count;
 }
 
-void sub_subscribe_all() {
 #ifdef USE_API_HOMEASSISTANT_STATES
-  if (sub_count == 0) {
-    return;
-  }
-  const size_t heap_before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+/// @brief End of a chain of bindings sharing a subscription.
+static constexpr uint16_t SUB_CHAIN_END = UINT16_MAX;
 
+/// @brief What a subscription reads from an entity.
+enum class SubKind : uint8_t {
+  STATE,        ///< The state, or the binding's own attribute
+  HVAC_ACTION,  ///< The hvac_action attribute of a climate
+  CAL_START,    ///< The start_time attribute of a calendar chip
+};
+
+/**
+ * @brief Whether a binding needs a subscription of a kind.
+ *
+ * @param binding The binding.
+ * @param kind The kind of subscription.
+ * @return True when the binding needs it.
+ */
+static bool sub_needs(const SubBinding &binding, SubKind kind) {
+  if (binding.entity[0] == '\0') {
+    return false;
+  }  // if (no entity)
+  if (kind == SubKind::STATE) {
+    return true;
+  } else if (kind == SubKind::HVAC_ACTION) {
+    // Climate visibility follows hvac_action when available
+    return binding.domain == SUB_DOMAIN_CLIMATE && binding.attribute[0] == '\0';
+  } else if (kind == SubKind::CAL_START) {
+    // A calendar chip can be shown before its next event (only chips use it)
+    return binding.domain == SUB_DOMAIN_CALENDAR && binding.attribute[0] == '\0' && strcmp(binding.page, "chips") == 0;
+  }  // if (kind)
+  return false;
+}
+
+/**
+ * @brief Whether two bindings can share a subscription of a kind: same entity, and for the state, same attribute.
+ *
+ * @param a A binding.
+ * @param b Another binding.
+ * @param kind The kind of subscription.
+ * @return True when one subscription serves both.
+ */
+static bool sub_same_source(const SubBinding &a, const SubBinding &b, SubKind kind) {
+  if (strcmp(a.entity, b.entity) != 0) {
+    return false;
+  }  // if (other entity)
+  return kind != SubKind::STATE || strcmp(a.attribute, b.attribute) == 0;
+}
+
+/**
+ * @brief The field of a binding's runtime that a kind of subscription updates.
+ *
+ * @param rt The binding's runtime.
+ * @param kind The kind of subscription.
+ * @param size Set to the size of the field.
+ * @return The field.
+ */
+static char *sub_kind_field(SubRuntime &rt, SubKind kind, size_t &size) {
+  if (kind == SubKind::HVAC_ACTION) {
+    size = sizeof(rt.action);
+    return rt.action;
+  } else if (kind == SubKind::CAL_START) {
+    size = sizeof(rt.start_time);
+    return rt.start_time;
+  }  // if (kind)
+  size = sizeof(rt.state);
+  return rt.state;
+}
+
+/**
+ * @brief Subscribe once to each entity (and attribute) a kind of subscription needs, for all its bindings.
+ *
+ * Bindings that show the same entity (e.g. on a button page, a chip and the home page) share one subscription:
+ * the panel asks Home Assistant once, which then sends each update once, and the update is delivered to every
+ * binding in the chain. Without this, Home Assistant would track the entity once per binding and send each
+ * update as many times, and each copy would reach every one of those bindings.
+ *
+ * @param kind The kind of subscription.
+ * @param next Scratch of sub_count entries, set to the next binding in each chain.
+ * @return Number of subscriptions made.
+ */
+static uint16_t sub_subscribe_kind(SubKind kind, uint16_t *next) {
+  uint16_t subscriptions = 0;
   for (uint16_t idx = 0; idx < sub_count; ++idx) {
-    SubBinding &binding = sub_bindings[idx];
-    if (binding.entity[0] == '\0') {
+    next[idx] = SUB_CHAIN_END;
+  }  // for each binding
+  for (uint16_t idx = 0; idx < sub_count; ++idx) {
+    const SubBinding &binding = sub_bindings[idx];
+    if (!sub_needs(binding, kind)) {
       continue;
-    }
+    }  // if (not needed)
+
+    // Only the first binding of a source subscribes; it links the later ones that share it
+    bool first = true;
+    for (uint16_t prev = 0; prev < idx; ++prev) {
+      if (sub_needs(sub_bindings[prev], kind) && sub_same_source(sub_bindings[prev], binding, kind)) {
+        first = false;
+        break;
+      }  // if (shared with an earlier binding)
+    }  // for each earlier binding
+    if (!first) {
+      continue;
+    }  // if (already subscribed)
+    uint16_t tail = idx;
+    for (uint16_t later = idx + 1; later < sub_count; ++later) {
+      if (sub_needs(sub_bindings[later], kind) && sub_same_source(sub_bindings[later], binding, kind)) {
+        next[tail] = later;
+        tail = later;
+      }  // if (shares this source)
+    }  // for each later binding
 
     // A binding may name an attribute to read in place of the state; it lands
     // in rt.state and reaches the renderer through the usual path.
-    const char *attribute = (binding.attribute[0] != '\0') ? binding.attribute : nullptr;
+    const char *attribute = nullptr;
+    if (kind == SubKind::HVAC_ACTION) {
+      attribute = SUB_HVAC_ACTION;
+    } else if (kind == SubKind::CAL_START) {
+      attribute = SUB_CALENDAR_START;
+    } else if (binding.attribute[0] != '\0') {
+      attribute = binding.attribute;
+    }  // if (kind)
 
     ESP_LOGV(TAG, "Subscribing %s.%s to %s attr='%s'", binding.page, binding.component, binding.entity,
              attribute != nullptr ? attribute : "(state)");
@@ -737,52 +844,58 @@ void sub_subscribe_all() {
     // The const char* overload stores the pointer without copying, so
     // binding.entity must outlive the subscription. It does: sub_bindings is
     // allocated once here and never resized, and a binding change restarts.
+    // The chain is captured by its first binding; next is copied into each
+    // binding's runtime below, so the scratch can be reused.
     api::global_api_server->subscribe_home_assistant_state(
-        binding.entity, attribute, std::function<void(StringRef)>([idx](StringRef state) {
-          sub_stats_count(idx);
-          SubRuntime &rt = sub_runtime[idx];
-          if (strncmp(rt.state, state.c_str(), sizeof(rt.state)) == 0) {
-            return;  // Unchanged; nothing to recompute
-          }
-          ++sub_stats_changed;
-          sub_copy(rt.state, sizeof(rt.state), state.c_str());
-          sub_apply(idx);
+        binding.entity, attribute, std::function<void(StringRef)>([idx, kind](StringRef value) {
+          ++sub_stats_received;
+          bool changed = false;
+          for (uint16_t cur = idx; cur != SUB_CHAIN_END; cur = sub_runtime[cur].next[static_cast<uint8_t>(kind)]) {
+            sub_stats_count(cur);
+            SubRuntime &rt = sub_runtime[cur];
+            size_t size = 0;
+            char *field = sub_kind_field(rt, kind, size);
+            if (strncmp(field, value.c_str(), size) == 0) {
+              continue;  // Unchanged; nothing to recompute
+            }  // if (unchanged)
+            changed = true;
+            sub_copy(field, size, value.c_str());
+            sub_apply(cur);
+          }  // for each binding sharing the subscription
+          if (changed) {
+            ++sub_stats_changed;
+          }  // if (changed)
         }));
-
-    // Climate visibility follows hvac_action when available, so the attribute
-    // needs a subscription of its own.
-    if (binding.domain == SUB_DOMAIN_CLIMATE && attribute == nullptr) {
-      api::global_api_server->subscribe_home_assistant_state(
-          binding.entity, SUB_HVAC_ACTION, std::function<void(StringRef)>([idx](StringRef action) {
-            sub_stats_count(idx);
-            SubRuntime &rt = sub_runtime[idx];
-            if (strncmp(rt.action, action.c_str(), sizeof(rt.action)) == 0) {
-              return;  // Unchanged; nothing to recompute
-            }
-            ++sub_stats_changed;
-            sub_copy(rt.action, sizeof(rt.action), action.c_str());
-            sub_apply(idx);
-          }));
-    }
-
-    // A calendar chip can be shown before its next event, so the start of that
-    // event needs a subscription of its own (only chips use it).
-    if (binding.domain == SUB_DOMAIN_CALENDAR && attribute == nullptr && strcmp(binding.page, "chips") == 0) {
-      api::global_api_server->subscribe_home_assistant_state(
-          binding.entity, SUB_CALENDAR_START, std::function<void(StringRef)>([idx](StringRef start_time) {
-            sub_stats_count(idx);
-            SubRuntime &rt = sub_runtime[idx];
-            if (strncmp(rt.start_time, start_time.c_str(), sizeof(rt.start_time)) == 0) {
-              return;  // Unchanged; nothing to recompute
-            }
-            ++sub_stats_changed;
-            sub_copy(rt.start_time, sizeof(rt.start_time), start_time.c_str());
-            sub_apply(idx);
-          }));
-    }
+    ++subscriptions;
   }  // for each binding
 
-  ESP_LOGI(TAG, "%" PRIu16 " binding(s) subscribed | heap cost=%d B", sub_count,
+  // Keep the chains in the runtime, as the callbacks follow them
+  for (uint16_t idx = 0; idx < sub_count; ++idx) {
+    sub_runtime[idx].next[static_cast<uint8_t>(kind)] = next[idx];
+  }  // for each binding
+  return subscriptions;
+}
+#endif  // USE_API_HOMEASSISTANT_STATES
+
+void sub_subscribe_all() {
+#ifdef USE_API_HOMEASSISTANT_STATES
+  if (sub_count == 0) {
+    return;
+  }
+  const size_t heap_before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+
+  auto *next = static_cast<uint16_t *>(sub_alloc(sizeof(uint16_t) * sub_count));
+  if (next == nullptr) {
+    ESP_LOGE(TAG, "No memory to subscribe the bindings");
+    return;
+  }  // if (no memory)
+  const uint16_t states = sub_subscribe_kind(SubKind::STATE, next);
+  const uint16_t actions = sub_subscribe_kind(SubKind::HVAC_ACTION, next);
+  const uint16_t starts = sub_subscribe_kind(SubKind::CAL_START, next);
+  free(next);
+
+  ESP_LOGI(TAG, "%" PRIu16 " binding(s) subscribed with %" PRIu16 " subscription(s) | heap cost=%d B", sub_count,
+           static_cast<uint16_t>(states + actions + starts),
            static_cast<int>(heap_before - heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
 #else   // USE_API_HOMEASSISTANT_STATES
   ESP_LOGE(TAG, "api: homeassistant_states is not enabled; no subscription is possible");
