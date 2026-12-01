@@ -223,15 +223,10 @@ async def run_test(args: argparse.Namespace) -> bool:
             # 3. Stability until the end of the run time
             while time.monotonic() - start < args.run_time and not reader.done():
                 await asyncio.sleep(1)
-            alive = process.returncode is None
-            stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
-            results.append((
-                "Stability",
-                stable,
-                f"{args.run_time} s run, {monitor.resets} reset(s), {len(monitor.fatal_lines)} fatal line(s)"
-                + ("" if alive else ", QEMU exited"),
-            ))
         finally:
+            # Sampled at the last moment before QEMU is stopped; a crash just before would also show in the serial log
+            await asyncio.sleep(0)  # Let a pending end of output or exit notification be processed first
+            stopping = process.returncode is None and not reader.done()
             if process.returncode is None:
                 process.terminate()
                 try:
@@ -240,6 +235,18 @@ async def run_test(args: argparse.Namespace) -> bool:
                     process.kill()
                     await process.wait()
             await reader
+            # QEMU was still running at the end only if it was still running, with its output open, when stopped here.
+            # Its exit code cannot tell: QEMU handles SIGTERM and exits with 0, as when it stops by itself.
+            alive = stopping
+
+        # After the serial reader is drained, so a reset or a fatal line printed just before the end is counted
+        stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
+        results.append((
+            "Stability",
+            stable,
+            f"{args.run_time} s run, {monitor.resets} reset(s), {len(monitor.fatal_lines)} fatal line(s)"
+            + ("" if alive else ", QEMU exited"),
+        ))
 
     passed = all(ok for _, ok, _ in results)
     report(results, monitor, passed, decode_backtraces(monitor.backtraces, args.elf, args.addr2line))

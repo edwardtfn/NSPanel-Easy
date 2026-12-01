@@ -17,6 +17,9 @@ substitutions:
   espectre_traffic_generator_mode: "wifi_raw"    # ping, dns, dns_tcp, wifi_raw or external
   espectre_detection_algorithm: "high_accuracy"  # high_accuracy or lightweight
   espectre_quiet_boot_log: false                 # Holds back the runtime's status line until the boot completes
+  espectre_wake_on_motion: true                  # Wakes the display on motion; false keeps it as a motion sensor only
+  # Internal: espectre_wake_on_motion as a C++ bool, whether it was set as a YAML boolean or as a string
+  ESPECTRE_WAKE_ON_MOTION: "${ 'true' if (espectre_wake_on_motion | string | lower) in ['true', 'yes', 'on', '1'] else 'false' }"
 
 esphome:
   build_flags:
@@ -36,10 +39,14 @@ binary_sensor:
       id: espectre_motion
       name: "ESPectre Motion"
       on_press:
-        # wake the screen
-        - script.execute:
-            id: wakeup
-            reset_timer: true
+        # Wake the display, unless turned off with espectre_wake_on_motion
+        - if:
+            condition:
+              lambda: return ${ESPECTRE_WAKE_ON_MOTION};
+            then:
+              - script.execute:
+                  id: wakeup
+                  reset_timer: true
       # display or hide the motion sensor icon, also when the state becomes unknown, as when sensing is turned off
       on_state_change:
         - script.execute:
@@ -125,6 +132,7 @@ script:
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "ESPectre motion detection (built into ESPHome)");
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Configured traffic source: %s", "${espectre_traffic_generator_mode}");
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Configured detector: %s", "${espectre_detection_algorithm}");
+          ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Wake on motion: %s", YESNO(${ESPECTRE_WAKE_ON_MOTION}));
 
   # Stops the component at once, without the switch, so the switch keeps the user's choice. Used for the uploads,
   # as their transfer blocks the main loop, where a change of the switch would be applied.

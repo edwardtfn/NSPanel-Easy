@@ -404,11 +404,13 @@ jobs:
       actions: read
       contents: write
     steps:
+      # Full history without file contents, to tell whether the sizes already saved are from a newer commit
       - name: Check out dev
         uses: actions/checkout@v7
         with:
           ref: dev
-          fetch-depth: '1'
+          fetch-depth: '0'
+          filter: 'blob:none'
 
       - name: Download build sizes
         uses: actions/download-artifact@v8
@@ -425,7 +427,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           mkdir -p "$RUNNER_TEMP/sizes"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+          # filter=all: after "Re-run failed jobs", the builds that passed in the first attempt are listed too
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100&filter=all" \
             --jq '.jobs[] | select(.name | endswith("(latest)")) | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
           cat "$RUNNER_TEMP/jobs.tsv"
 
@@ -440,7 +443,7 @@ jobs:
         run: |
           .github/scripts/metrics_branch_update.sh esphome_build_sizes/dev.json \
             "chore: Update the ESPHome build sizes of dev (${BUILT_SHA:0:7})" \
-            bash -c 'python3 .github/scripts/esphome_size_baseline.py "$JOBS_FILE" "$SIZES_DIR" "$1" "$BUILT_SHA"' save
+            .github/scripts/metrics_save_dev_sizes.sh
 
   # ===========================================================================
   # Gate — required status check for branch protection
