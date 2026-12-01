@@ -425,7 +425,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           mkdir -p "$RUNNER_TEMP/sizes"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+          # filter=all: after "Re-run failed jobs", the builds that passed in the first attempt are listed too
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100&filter=all" \
             --jq '.jobs[] | select(.name | endswith("(latest)")) | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
           cat "$RUNNER_TEMP/jobs.tsv"
 

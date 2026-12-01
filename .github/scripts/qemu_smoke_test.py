@@ -223,14 +223,8 @@ async def run_test(args: argparse.Namespace) -> bool:
             # 3. Stability until the end of the run time
             while time.monotonic() - start < args.run_time and not reader.done():
                 await asyncio.sleep(1)
-            alive = process.returncode is None
-            stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
-            results.append((
-                "Stability",
-                stable,
-                f"{args.run_time} s run, {monitor.resets} reset(s), {len(monitor.fatal_lines)} fatal line(s)"
-                + ("" if alive else ", QEMU exited"),
-            ))
+            # The serial output ending before the run time means QEMU stopped, even if its exit is not reported yet
+            alive = process.returncode is None and not reader.done()
         finally:
             if process.returncode is None:
                 process.terminate()
@@ -240,6 +234,15 @@ async def run_test(args: argparse.Namespace) -> bool:
                     process.kill()
                     await process.wait()
             await reader
+
+        # After the serial reader is drained, so a reset or a fatal line printed just before the end is counted
+        stable = alive and monitor.resets <= 1 and not monitor.fatal_lines
+        results.append((
+            "Stability",
+            stable,
+            f"{args.run_time} s run, {monitor.resets} reset(s), {len(monitor.fatal_lines)} fatal line(s)"
+            + ("" if alive else ", QEMU exited"),
+        ))
 
     passed = all(ok for _, ok, _ in results)
     report(results, monitor, passed, decode_backtraces(monitor.backtraces, args.elf, args.addr2line))
