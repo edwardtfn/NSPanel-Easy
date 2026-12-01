@@ -28,6 +28,7 @@ rmdir "$worktree"
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+# $1: attempt number, so a branch created in a failed attempt does not clash with the next one
 checkout_branch() {
   git worktree remove --force "$worktree" 2>/dev/null || true
   if git fetch --no-tags --depth=1 origin "$branch" 2>/dev/null; then
@@ -35,13 +36,13 @@ checkout_branch() {
   else
     echo "No ${branch} branch yet: creating it"
     git worktree add --force --detach "$worktree"
-    git -C "$worktree" checkout --orphan "${branch}-new"
+    git -C "$worktree" checkout --orphan "${branch}-new-$1"
     git -C "$worktree" rm -rf --quiet . 2>/dev/null || true
   fi  # if the branch exists
 }
 
 for attempt in 1 2 3; do
-  checkout_branch
+  checkout_branch "$attempt"
   mkdir -p "$(dirname "$worktree/$file")"
   "$@" "$worktree/$file"
   if [ -z "$(git -C "$worktree" status --porcelain -- "$file")" ]; then
