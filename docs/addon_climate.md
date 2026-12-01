@@ -191,6 +191,11 @@ so it has no effect while Home Assistant is connected.
 When Home Assistant has been unavailable for longer than `climate_backup_delay`, the backup relays start to follow the embedded thermostat.
 When Home Assistant is back, the backup relays are turned off and control returns to Home Assistant.
 
+While the backup is active, the climate chip on the home page and the screensaver shows it, so you can tell the panel is in control:
+an orange flame while heating, a blue snowflake while cooling, and a gray thermostat otherwise.
+Together with the Wi-Fi icon showing Home Assistant as unavailable, this tells that the panel is running the backup.
+When Home Assistant is back, the chip returns to what it showed before.
+
 Home Assistant counts as connected when its ESPHome integration is connected to the panel and receiving its states, as it normally is.
 Other connections to the panel's API that do not receive states (for example, viewing the logs) do not count:
 with only those, Home Assistant is considered unavailable.
