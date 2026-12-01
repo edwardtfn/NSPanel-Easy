@@ -913,7 +913,10 @@ jobs:
   # comment of PRs targeting main (see pr_metrics_comment.yml). The released
   # main is dev at the release PR's merge, whose sizes esphome_build.yml keeps
   # in esphome_build_sizes/dev.json on the metrics branch: they are copied to
-  # main.json there. Without sizes of dev yet, nothing is copied.
+  # main.json there, only when they were measured on a commit of the release
+  # with the same firmware (no firmware file changed since, apart from the
+  # version bump). Otherwise (dev's build of the last firmware change still
+  # running, or no sizes of dev yet), main.json is left as it is.
   # ---------------------------------------------------------------------------
   sizes-main:
     name: Save build sizes of main
@@ -924,11 +927,13 @@ jobs:
       contents: write
 
     steps:
+      # Full history without file contents, to compare the release with the commit the sizes were measured on
       - name: Checkout released main
         uses: actions/checkout@v7
         with:
           ref: main
-          fetch-depth: '1'
+          fetch-depth: '0'
+          filter: 'blob:none'
 
       - name: Copy the sizes of dev to main
         env:
@@ -936,7 +941,7 @@ jobs:
         run: |
           .github/scripts/metrics_branch_update.sh esphome_build_sizes/main.json \
             "chore: Update the ESPHome build sizes of main (v${VERSION})" \
-            bash -c 'src="$(dirname "$1")/dev.json"; if [ -f "$src" ]; then cp "$src" "$1"; else echo "No sizes of dev yet"; fi' copy
+            .github/scripts/metrics_copy_release_sizes.sh
 
   # ---------------------------------------------------------------------------
   # Bring dev up to date with the released main, so the version bump and the
