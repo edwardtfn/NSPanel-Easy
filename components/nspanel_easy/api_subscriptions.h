@@ -215,6 +215,7 @@ struct SubRuntime {
   SubEntityState last_state;                ///< Classification of the effective state
   bool has_appearance;                      ///< Blueprint has pushed appearance in this session
   uint16_t received;                        ///< Updates received in the current statistics window (see sub_log_stats())
+  uint16_t next[3];                         ///< Next binding sharing each subscription (see sub_subscribe_all())
 };
 
 /**
