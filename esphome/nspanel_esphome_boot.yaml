@@ -411,6 +411,12 @@ script:
   - id: !extend watchdog_round
     then:
       - lambda: |-
+          // The wait for this panel's slot at boot is the only code that sends a request deferred to it. It is stopped by
+          // stop_all (an OTA or a TFT upload): start it again once that is over, if the panel did not restart.
+          if (id(boot_settings_slot_pending) and !boot_settings_slot->is_running() and !system_flags.ota_in_progress and
+              !system_flags.tft_upload_active) {
+            boot_settings_slot->execute();
+          }  // if (the wait for the slot was stopped)
           if (system_flags.boot_completed) {
             // The boot completed without the Blueprint (#516), or a request did not reach Home Assistant: ask for
             // the settings as soon as Home Assistant is connected. Not while a request after stale settings waits
