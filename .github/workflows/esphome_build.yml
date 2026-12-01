@@ -55,18 +55,19 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
           filter: ${{ github.event_name == 'push' && 'blob:none' || '' }}
 
-      # The commit the sizes of dev were measured on, from the file on the pushed commit (none when missing)
+      # The commit the sizes of dev were measured on, from the metrics branch (none when missing)
       - name: Read the commit of the sizes of dev
         id: sizes_commit
         if: github.event_name == 'push'
         env:
-          SIZES_FILE: .github/metrics/esphome_build_sizes.json
+          SIZES_FILE: esphome_build_sizes/dev.json
         run: |
           commit=""
-          if [ -f "$SIZES_FILE" ]; then
-            commit="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("commit", ""))' \
-              "$SIZES_FILE" 2>/dev/null | tr -cd '0-9a-f' | head -c 40)"
-          fi  # if the file exists
+          if git fetch --no-tags --depth=1 origin metrics 2>/dev/null; then
+            commit="$(git show "FETCH_HEAD:${SIZES_FILE}" 2>/dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit", ""))' 2>/dev/null \
+              | tr -cd '0-9a-f' | head -c 40)"
+          fi  # if the metrics branch exists
           if [ "${#commit}" -eq 40 ] && git cat-file -e "${commit}^{commit}" 2>/dev/null; then
             echo "Sizes of dev measured on ${commit}"
             echo "commit=${commit}" >> "$GITHUB_OUTPUT"
@@ -191,7 +192,7 @@ jobs:
           python3 .github/scripts/esphome_size_guard.py --name "$BUILD_NAME" \
             --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY" \
             --output "$RUNNER_TEMP/build_size/size.json"
-      # The sizes of this build, for the PR comment posted by pr_metrics_comment.yml and for the sizes kept on dev
+      # The sizes of this build, for the PR comment posted by pr_metrics_comment.yml and for the sizes of dev (metrics branch)
       # (also when the check above fails)
       - name: Upload build size
         if: ${{ !cancelled() }}
@@ -282,7 +283,7 @@ jobs:
           python3 .github/scripts/esphome_size_guard.py --name "$BUILD_NAME" \
             --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY" \
             --output "$RUNNER_TEMP/build_size/size.json"
-      # The sizes of this build, for the PR comment posted by pr_metrics_comment.yml and for the sizes kept on dev
+      # The sizes of this build, for the PR comment posted by pr_metrics_comment.yml and for the sizes of dev (metrics branch)
       # (also when the check above fails)
       - name: Upload build size
         if: ${{ !cancelled() }}
@@ -383,12 +384,13 @@ jobs:
   # Build sizes of dev
   # ===========================================================================
   # After a push to dev (or a manual run on dev), the sizes of the builds with ESPHome latest are kept in
-  # .github/metrics/esphome_build_sizes.json on dev (see esphome_size_baseline.py). The file reaches main with each
-  # release, so the PR comment shows the changes of a PR against its target branch. It runs only on dev, never on
-  # pull request code, so it may hold write access. A push with the GITHUB_TOKEN starts no workflow, so this commit
-  # does not start this workflow again.
+  # esphome_build_sizes/dev.json on the metrics branch (see esphome_size_baseline.py and metrics_branch_update.sh);
+  # versioning.yml copies them to main.json at each release, so the PR comment shows the changes of a PR against its
+  # target branch. The metrics branch is never merged, so dev and main get no commits from this job, and a pull
+  # request's newest commit always has its checks. It runs only on dev, never on pull request code, so it may hold
+  # write access.
   commit_sizes:
-    name: Commit build sizes
+    name: Save build sizes
     runs-on: ubuntu-latest
     needs:
       - build_latest
@@ -427,34 +429,18 @@ jobs:
             --jq '.jobs[] | select(.name | endswith("(latest)")) | [.conclusion, .name] | @tsv' > "$RUNNER_TEMP/jobs.tsv"
           cat "$RUNNER_TEMP/jobs.tsv"
 
-      # dev may have moved since the checkout (the HMI build's commit, or a merge): on a rejected push, the file is
-      # updated again on top of the new dev. Runs on dev do not overlap (concurrency), and a newer push that changes
-      # the firmware builds again in its own run, comparing with the commit written here.
-      - name: Commit the sizes
+      # The metrics branch may have moved since it was read: on a rejected push, the file is written again on top of
+      # it. Runs on dev do not overlap (concurrency), and a newer push that changes the firmware builds again in its
+      # own run, comparing with the commit written here.
+      - name: Save the sizes
         env:
           BUILT_SHA: ${{ github.sha }}
-          SIZES_FILE: .github/metrics/esphome_build_sizes.json
+          JOBS_FILE: ${{ runner.temp }}/jobs.tsv
+          SIZES_DIR: ${{ runner.temp }}/sizes
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            python3 .github/scripts/esphome_size_baseline.py "$RUNNER_TEMP/jobs.tsv" "$RUNNER_TEMP/sizes" \
-              "$SIZES_FILE" "$BUILT_SHA"
-            if git diff --quiet -- "$SIZES_FILE" && [ -z "$(git status --porcelain -- "$SIZES_FILE")" ]; then
-              echo "Nothing to commit"
-              exit 0
-            fi  # if unchanged
-            git add -- "$SIZES_FILE"
-            git commit -m "chore: Update the ESPHome build sizes"
-            if git push origin HEAD:dev; then
-              exit 0
-            fi  # if pushed
-            echo "::notice::dev moved; updating the sizes on top of it (attempt ${attempt})"
-            git fetch --no-tags --depth=1 origin dev
-            git reset --hard FETCH_HEAD
-          done
-          echo "::error::Could not push the build sizes to dev"
-          exit 1
+          .github/scripts/metrics_branch_update.sh esphome_build_sizes/dev.json \
+            "chore: Update the ESPHome build sizes of dev (${BUILT_SHA:0:7})" \
+            bash -c 'python3 .github/scripts/esphome_size_baseline.py "$JOBS_FILE" "$SIZES_DIR" "$1" "$BUILT_SHA"' save
 
   # ===========================================================================
   # Gate — required status check for branch protection

@@ -2,9 +2,11 @@
 """Update the file with the sizes of the ESPHome builds of dev.
 
 Run by esphome_build.yml after a push to dev (or a manual run on dev), once the
-builds with ESPHome latest are done. The file is committed to dev, and reaches
-main with each release, so the PR comment (esphome_size_report.py --baseline)
-can show the changes of a PR against the sizes of its target branch:
+builds with ESPHome latest are done. The file is kept on the metrics branch
+(esphome_build_sizes/dev.json, see metrics_branch_update.sh), and copied to
+main.json by versioning.yml at each release, so the PR comment
+(esphome_size_report.py --baseline) can show the changes of a PR against the
+sizes of its target branch:
 
   {"commit": "<sha>", "builds": {"Basic (IDF)": {"flash_used": 1066089, "flash_total": 1835008, "ram_used": 40308}}}
 

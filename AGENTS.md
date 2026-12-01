@@ -32,6 +32,7 @@ Supported display models: EU (landscape), US portrait, and US landscape.
 - `.github/` - Workflows, issue templates, CI scripts and pinned Python tooling (`requirements*.txt`: `requirements.txt` for the
   validation scripts, and one file per tool installed by a single workflow, such as clang-format and esp-idf-size).
 - `.rules/` - Linter configurations (yamllint, markdownlint, markdown link check).
+- `metrics` branch - Data CI keeps between runs (the ESPHome build sizes of dev and main, for the PR comments). Never merged; do not edit it by hand.
 
 ## Build and validation
 

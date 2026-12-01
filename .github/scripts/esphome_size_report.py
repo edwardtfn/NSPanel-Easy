@@ -10,8 +10,8 @@ The list of builds comes from the jobs of the run, so a build that failed
 before it wrote its sizes is reported as failed, and one without sizes as n/a.
 
 With --baseline, each size also shows its change against the sizes of the PR's
-target branch, from the file that esphome_size_baseline.py keeps on dev
-(.github/metrics/esphome_build_sizes.json):
+target branch, from the file that esphome_size_baseline.py keeps on the metrics
+branch (esphome_build_sizes/<branch>.json):
 
   {"commit": "<sha>", "builds": {"Basic (IDF)": {"flash_used": 1066089, "flash_total": 1835008, "ram_used": 40308}}}
 

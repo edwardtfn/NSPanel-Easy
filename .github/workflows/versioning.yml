@@ -909,6 +909,36 @@ jobs:
             "$DISCORD_WEBHOOK"
 
   # ---------------------------------------------------------------------------
+  # Keep the ESPHome build sizes of the release as those of main, for the PR
+  # comment of PRs targeting main (see pr_metrics_comment.yml). The released
+  # main is dev at the release PR's merge, whose sizes esphome_build.yml keeps
+  # in esphome_build_sizes/dev.json on the metrics branch: they are copied to
+  # main.json there. Without sizes of dev yet, nothing is copied.
+  # ---------------------------------------------------------------------------
+  sizes-main:
+    name: Save build sizes of main
+    needs: [commit-and-release]
+    if: needs.commit-and-release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout released main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: '1'
+
+      - name: Copy the sizes of dev to main
+        env:
+          VERSION: ${{ needs.commit-and-release.outputs.version }}
+        run: |
+          .github/scripts/metrics_branch_update.sh esphome_build_sizes/main.json \
+            "chore: Update the ESPHome build sizes of main (v${VERSION})" \
+            bash -c 'src="$(dirname "$1")/dev.json"; if [ -f "$src" ]; then cp "$src" "$1"; else echo "No sizes of dev yet"; fi' copy
+
+  # ---------------------------------------------------------------------------
   # Bring dev up to date with the released main, so the version bump and the
   # pre-built firmware commits do not leave dev behind main.
   # Runs in parallel with notify-discord, so a failure here never blocks the
