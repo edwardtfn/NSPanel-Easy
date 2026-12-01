@@ -1,0 +1,100 @@
+{
+  "commit": "01d1a01576a7a35dcb285448e3b6c653f851ee2d",
+  "builds": {
+    "Basic (Arduino)": {
+      "flash_used": 1197856,
+      "flash_total": 1835008,
+      "ram_used": 63845
+    },
+    "Basic (IDF)": {
+      "flash_used": 1197856,
+      "flash_total": 1835008,
+      "ram_used": 63845
+    },
+    "BLE Tracker": {
+      "flash_used": 1570288,
+      "flash_total": 1835008,
+      "ram_used": 85513
+    },
+    "Bluetooth Proxy": {
+      "flash_used": 1626368,
+      "flash_total": 1835008,
+      "ram_used": 87577
+    },
+    "Climate Cool": {
+      "flash_used": 1230464,
+      "flash_total": 1835008,
+      "ram_used": 64877
+    },
+    "Climate Cool + Bluetooth Proxy": {
+      "flash_used": 1658288,
+      "flash_total": 1835008,
+      "ram_used": 88545
+    },
+    "Climate Dual": {
+      "flash_used": 1230896,
+      "flash_total": 1835008,
+      "ram_used": 64893
+    },
+    "Climate Heat": {
+      "flash_used": 1230464,
+      "flash_total": 1835008,
+      "ram_used": 64877
+    },
+    "Climate Heat + Backup": {
+      "flash_used": 1231136,
+      "flash_total": 1835008,
+      "ram_used": 64981
+    },
+    "Climate PID Dual": {
+      "flash_used": 1243680,
+      "flash_total": 1835008,
+      "ram_used": 66821
+    },
+    "Climate PID Single": {
+      "flash_used": 1249824,
+      "flash_total": 1835008,
+      "ram_used": 67933
+    },
+    "Core": {
+      "flash_used": 979680,
+      "flash_total": 1835008,
+      "ram_used": 56921
+    },
+    "Cover": {
+      "flash_used": 1208416,
+      "flash_total": 1835008,
+      "ram_used": 64845
+    },
+    "Customizations": {
+      "flash_used": 1334624,
+      "flash_total": 1835008,
+      "ram_used": 66645
+    },
+    "Display as a Light": {
+      "flash_used": 1213984,
+      "flash_total": 1835008,
+      "ram_used": 64117
+    },
+    "ESPectre": {
+      "flash_used": 1304880,
+      "flash_total": 1835008,
+      "ram_used": 65349
+    },
+    "NSPanel Easy - Pre-built": {
+      "flash_used": 1580816,
+      "flash_total": 1835008,
+      "ram_used": 84189
+    },
+    "Standard": {
+      "flash_used": 1133456,
+      "flash_total": 1835008,
+      "ram_used": 61317
+    },
+    "Wall Display - Pre-built": {
+      "flash_used": 1604384,
+      "flash_total": 1835008,
+      "ram_used": 85189
+    }
+  }
+}
