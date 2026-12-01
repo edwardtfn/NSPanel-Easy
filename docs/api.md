@@ -539,6 +539,57 @@ data:
 >
 > Utilize `\r` within the message for custom line breaks, offering precise formatting control.
 
+#### Alert options
+
+For notifications that need attention, such as a smoke or water leak alarm, three options change how the next notifications are shown.
+Set them with [`component_val`](#component-value-action-component_val), using `page: mem`, before calling `notification_show`.
+All are in seconds, and `0` (the default) turns the option off.
+The panel keeps the values, also after a restart, so they can be set once or before each notification.
+
+<!-- markdownlint-disable MD013 -->
+| `id` | What it does |
+| :- | :- |
+| `notification_timeout` | The notification is cleared on its own after this time, as with `notification_clear`. |
+| `notification_keep_on` | The display stays on at its regular brightness, without dimming or going to sleep, for this time after the notification is shown. It dims and sleeps again as usual when the time ends or the notification page is closed. |
+| `notification_sound_repeat` | The notification sound plays again at this interval while the notification is unread and its page is open. It needs **Sound - Notification** to be on. It stops when the notification is read (the clear button), closed, or cleared. |
+<!-- markdownlint-enable MD013 -->
+
+```yaml
+# Smoke alarm: stays 5 minutes, keeps the display on for 1 minute and beeps every 5 seconds until acknowledged
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_timeout, val: 300 }
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_keep_on, val: 60 }
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_sound_repeat, val: 5 }
+- action: esphome.<your_panel_name>_notification_show
+  data:
+    label: "Smoke alarm"
+    message: "Smoke detected in the kitchen"
+```
+
+For a different melody, or a longer sound, use [`rtttl_play`](#rtttl-play-action-rtttl_play) in your automation.
+
+#### Acting on the notification buttons
+
+The notification page has two buttons: accept (the check mark), which closes the notification, and clear (the cross), which marks it as read and goes back to the home page.
+Each one sends an `esphome.nspanel_easy` event to Home Assistant, so an automation can do something when it is pressed, e.g. open the door when the doorbell notification is accepted:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.nspanel_easy
+    event_data:
+      device_name: <your_panel_name>  # The panel's ESPHome name
+      type: button_click
+      page: notification
+      component: bt_accept  # Or bt_clear
+actions:
+  - action: lock.unlock
+    target:
+      entity_id: lock.front_door
+```
+
 ### Alarm Settings Page Action: `page_alarm`
 
 Populates the alarm settings page with the current configuration and state information,

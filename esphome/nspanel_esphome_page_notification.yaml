@@ -45,6 +45,7 @@ api:
             #ifdef NSPANEL_EASY_HW_BUZZER
             notification_play_sound->execute();
             #endif
+            notification_alert_start->execute();
 
 binary_sensor:
   - id: notification_unread
@@ -77,7 +78,41 @@ esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_NOTIFICATION
 
+globals:
+  # Alert options for the notifications (#189), set with `component_val` (`page: mem`) and applied to every
+  # notification shown afterwards. All are in seconds, and 0 (the default) turns the option off.
+  - id: notification_timeout  # Time a notification stays before it is cleared on its own
+    type: uint16_t
+    restore_value: true
+    initial_value: '0'
+  - id: notification_keep_on  # Time the display stays on, without dimming or going to sleep, after a notification is shown
+    type: uint16_t
+    restore_value: true
+    initial_value: '0'
+  - id: notification_sound_repeat  # Interval to play the notification sound again, while unread and on the notification page
+    type: uint16_t
+    restore_value: true
+    initial_value: '0'
+
 script:
+  - id: !extend action_component_val
+    then:
+      - lambda: |-
+          if (page != "mem") return;
+          uint16_t *option = nullptr;
+          if (component == "notification_timeout") {
+            option = &id(notification_timeout);
+          } else if (component == "notification_keep_on") {
+            option = &id(notification_keep_on);
+          } else if (component == "notification_sound_repeat") {
+            option = &id(notification_sound_repeat);
+          } else {
+            return;
+          }  // if (component)
+          const uint16_t seconds = static_cast<uint16_t>(std::clamp<int32_t>(val, 0, UINT16_MAX));
+          ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "%s: %" PRIu16 "s", component.c_str(), seconds);
+          *option = seconds;
+
   - id: !extend action_component_color
     then:
       - lambda: |-
@@ -97,10 +132,81 @@ script:
       - lambda: |-
           notification_clear->execute();
 
+  # Applies the alert options to a notification that was just shown
+  - id: notification_alert_start
+    mode: single
+    then:
+      - lambda: |-
+          if (id(notification_timeout) > 0) {
+            notification_timeout_run->execute();
+          } else {
+            notification_timeout_run->stop();
+          }  // if (id(notification_timeout) > 0)
+          if (id(notification_keep_on) > 0) {
+            notification_keep_on_run->execute();
+          } else {
+            notification_keep_on_release->execute();
+          }  // if (id(notification_keep_on) > 0)
+          if (id(notification_sound_repeat) > 0) {
+            notification_sound_repeat_run->execute();
+          } else {
+            notification_sound_repeat_run->stop();
+          }  // if (id(notification_sound_repeat) > 0)
+
+  # Clears the notification once `notification_timeout` has passed. Restarted by every notification shown.
+  # Not stopped when a notification is closed: clearing again then changes nothing.
+  - id: notification_timeout_run
+    mode: restart
+    then:
+      - delay: !lambda return static_cast<uint32_t>(id(notification_timeout)) * 1000;
+      - lambda: |-
+          if (notification_text.empty()) return;  // Already closed
+          ESP_LOGI("${TAG_PAGE_NOTIFICATION}", "Notification timed out");
+          notification_clear->execute();
+
+  # Keeps the display on for `notification_keep_on`: at the regular brightness, without dimming or going to sleep
+  - id: notification_keep_on_run
+    mode: restart
+    then:
+      - lambda: |-
+          display_keep_on = true;
+          brightness_user_action();  // A notification asking for attention shows at the regular brightness
+          timer_reset_all->execute();
+      - delay: !lambda return static_cast<uint32_t>(id(notification_keep_on)) * 1000;
+      - lambda: |-
+          display_keep_on = false;
+          timer_reset_all->execute();  // Dims and sleeps again from now
+
+  # Ends `notification_keep_on` early, e.g. when the notification is closed
+  - id: notification_keep_on_release
+    mode: single
+    then:
+      - lambda: |-
+          notification_keep_on_run->stop();
+          if (!display_keep_on) return;
+          display_keep_on = false;
+          timer_reset_all->execute();  // Dims and sleeps again from now
+
+  # Plays the notification sound again every `notification_sound_repeat`, while the notification is unread.
+  # Stopped when the notification page is closed, or when the notification is read or cleared.
+  - id: notification_sound_repeat_run
+    mode: restart
+    then:
+      - while:
+          condition:
+            - lambda: |-
+                return id(notification_sound_repeat) > 0 and notification_unread->state and !notification_text.empty();
+          then:
+            - delay: !lambda return static_cast<uint32_t>(id(notification_sound_repeat)) * 1000;
+            - lambda: |-
+                if (notification_unread->state and !notification_text.empty()) notification_play_sound->execute();
+
   - id: notification_clear
     mode: single
     then:
       - lambda: |-
+          notification_keep_on_release->execute();
+          notification_sound_repeat_run->stop();
           notification_label = "";
           notification_text = "";
           // Refresh before leaving the page: goto_page sends the page command right away, and home's
@@ -138,7 +244,12 @@ script:
   - id: !extend page_change
     then:
       - lambda: |-
-          if (new_page_id != get_page_id("notification")) return;
+          if (new_page_id != get_page_id("notification")) {
+            // Leaving the notification page ends its alert: no more sound, and the display dims and sleeps again
+            notification_sound_repeat_run->stop();
+            notification_keep_on_release->execute();
+            return;
+          }  // if (new_page_id != get_page_id("notification"))
           page_notification->execute();
 
   - id: page_notification
@@ -162,6 +273,11 @@ script:
           notification_clear->stop();
           notification_play_sound->stop();
           notification_refresh->stop();
+          notification_alert_start->stop();
+          notification_timeout_run->stop();
+          notification_keep_on_run->stop();
+          notification_keep_on_release->stop();
+          notification_sound_repeat_run->stop();
 
   - id: !extend stop_page_constructors
     then:
