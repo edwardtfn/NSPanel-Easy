@@ -15,8 +15,11 @@ however, your panel will only support the icons available on the
 
 For an easier overview, the menu items "Icon Color" and "Label Color" will not be described separately in the following documentation.
 
-To keep the list short, the settings of a chip, button or value (its icon, name, colors, ...) appear only after its entity is selected.
-Clearing the entity hides them again, and they have no effect while hidden.
+To keep the list short, the settings of a chip, a custom button of the home page, a climate page button or a button of the button pages
+(its icon, name, colors, ...) appear only after its entity is selected. Clearing the entity hides them again, and they have no effect while hidden.
+The hold custom action of a climate page button stays visible, as it runs on a long press whatever the entity.
+The settings of the home page values, the climate, water heater and humidifier values and the entities pages stay visible,
+as their entities are also used to follow their changes; only the graph limits of a home page value appear when its graph is enabled.
 
 ## Basic settings
 
