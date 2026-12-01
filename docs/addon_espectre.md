@@ -91,15 +91,12 @@ A failed or aborted OTA does not restart the panel by itself, so the panel resta
 
 In General Settings make sure that `relay 2` has a visible colour and icon - `cyan` and `mdi:motion-sensor` for example.
 
-## ESPectre Manager app for Home Assistant
+## Traffic sources and several devices
 
-Head over to [ESPectre.dev](https://espectre.dev) for details.
-Getting the balance right between traffic modes may take a bit of work.
-
-> [!NOTE]
-> If you have more than a few panels or other devices running ESPectre with default settings you will want to
-> install **ESPectre Manager app for Home Assistant** and use it to make necessary adjustments, setting traffic mode to External to use its multicast traffic generator for example.
-> Properly configured, there is no problem using a dozen or more panels in combination with **ESPectre Manager**.
+> [!IMPORTANT]
+> How ESPectre gets the traffic it measures, and how to set it up with several panels or other ESPectre devices, is covered by the
+> [ESPHome ESPectre component documentation](https://esphome.io/components/espectre/#traffic-sources) and by [ESPectre.dev](https://espectre.dev).
+> Read them before changing `espectre_traffic_generator_mode`, for example to `"external"`, to share one traffic stream between several devices.
 
 ## Bluetooth coexistence
 
