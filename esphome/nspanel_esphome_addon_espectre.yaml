@@ -5,7 +5,8 @@
 ##### PLEASE only make changes if it is necessary and also the required knowledge is available. #####
 ##### For normal use with the Blueprint, no changes are necessary.                              #####
 #####################################################################################################
-##### Include ESPHome's built-in ESPectre component as a wake-up-the-screen add-on.             #####
+##### Include ESPHome's built-in ESPectre component as a motion sensor, optionally waking       #####
+##### the screen.                                                                               #####
 #####################################################################################################
 ---
 substitutions:
@@ -17,7 +18,7 @@ substitutions:
   espectre_traffic_generator_mode: "wifi_raw"    # ping, dns, dns_tcp, wifi_raw or external
   espectre_detection_algorithm: "high_accuracy"  # high_accuracy or lightweight
   espectre_quiet_boot_log: false                 # Holds back the runtime's status line until the boot completes
-  espectre_wake_on_motion: true                  # Wakes the display on motion; false keeps it as a motion sensor only
+  espectre_wake_on_motion: false                 # true wakes the display on motion; false keeps it as a motion sensor only
   # Internal: espectre_quiet_boot_log as a C++ bool, whether it was set as a YAML boolean or as a string
   ESPECTRE_QUIET_BOOT_LOG: "${ 'true' if (espectre_quiet_boot_log | string | lower) in ['true', 'yes', 'on', '1'] else 'false' }"
   # Internal: espectre_wake_on_motion as a C++ bool, whether it was set as a YAML boolean or as a string
@@ -48,7 +49,7 @@ binary_sensor:
       id: espectre_motion
       name: "ESPectre Motion"
       on_press:
-        # Wake the display, unless turned off with espectre_wake_on_motion
+        # Wake the display, only when turned on with espectre_wake_on_motion (off by default)
         - if:
             condition:
               lambda: return ${ESPECTRE_WAKE_ON_MOTION};
