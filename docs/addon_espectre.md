@@ -100,6 +100,13 @@ In General Settings make sure that `relay 2` has a visible colour and icon - `cy
 > [ESPHome ESPectre component documentation](https://esphome.io/components/espectre/#traffic-sources) and by [ESPectre.dev](https://espectre.dev).
 > Read them before changing `espectre_traffic_generator_mode`, for example to `"external"`, to share one traffic stream between several devices.
 
+### Placement
+
+By default, each panel measures the link to your router or access point, so the router's position affects where motion is detected.
+With [two-device sensing](https://esphome.io/components/espectre/#two-device-sensing), one panel sends its traffic directly to another one,
+so you choose both ends of the link independently of the router's position.
+See the [ESPectre placement guide](https://espectre.dev/guides/placement/) for how to place the devices and test the result.
+
 ### Network load
 
 > [!WARNING]
