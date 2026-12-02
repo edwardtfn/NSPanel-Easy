@@ -6586,12 +6586,62 @@ triggers:
           seconds: 1
 
   - triggers:  # Climate page
-      - alias: Climate entity
+      # Only the state and the attributes the panel shows start a run (#636). An event trigger would also start one
+      # for every other attribute update, and some integrations (e.g. Versatile Thermostat) update their attributes
+      # very often. The other attributes sent to the climate page (modes, limits, steps) are read when it opens.
+      - alias: Climate entity - State
         id: climate_state
-        trigger: event
-        event_type: state_changed
-        event_data:
-          entity_id: !input climate
+        trigger: state
+        entity_id: !input climate
+        to: ~  # Any state change, but not attribute-only changes
+
+      - alias: Climate entity - HVAC action
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: hvac_action
+
+      - alias: Climate entity - Icon
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: icon
+
+      - alias: Climate entity - Current temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: current_temperature
+
+      - alias: Climate entity - Target temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: temperature
+
+      - alias: Climate entity - Target temperature high
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: target_temp_high
+
+      - alias: Climate entity - Target temperature low
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: target_temp_low
+
+      - alias: Climate entity - Preset
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: preset_mode
+
+      - alias: Climate entity - Fan mode
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: fan_mode
 
       - alias: Value 01
         id: trigger_climatepage_value_state
@@ -6939,22 +6989,21 @@ conditions:
       trigger.id not in ["trigger_climatepage_value_state"]
     }}
   - >  # Climate entity: run only when something shown on the panel changed (#641)
-    {#- The trigger fires on every change of the entity, including attribute-only updates
-        (e.g. internal values of Better Thermostat, or a new current_temperature). While the
-        climate page is not visible, only the climate chip is updated, and it shows only the
-        state, hvac_action, icon and color. The embedded thermostat has no chip from the Blueprint
-        (the firmware handles it), so it needs the climate page. A removed entity (no new state)
-        has nothing to show. #}
+    {#- The triggers fire on a state change or a change of one of the attributes shown on the panel
+        (#636). While the climate page is not visible, only the climate chip is updated, and it shows
+        only the state, hvac_action, icon and color. The embedded thermostat has no chip from the
+        Blueprint (the firmware handles it), so it needs the climate page. A removed entity (no new
+        state) has nothing to show. #}
     {%- if trigger.id != "climate_state" -%}
       true
     {%- else -%}
-      {%- set old_state = trigger.event.data.get("old_state") -%}
-      {%- set new_state = trigger.event.data.get("new_state") -%}
+      {%- set old_state = trigger.from_state -%}
+      {%- set new_state = trigger.to_state -%}
       {%- if new_state is none -%}
         false
       {%- elif pages.current == pages.climate -%}
         true
-      {%- elif trigger.event.data.get("entity_id") == thermostat_embedded -%}
+      {%- elif trigger.entity_id == thermostat_embedded -%}
         false
       {%- elif old_state is none -%}
         true
@@ -13113,10 +13162,10 @@ actions:
           - if:
               - >-
                 {{
-                  trigger.event.data.new_state.state not in enum.states.unknown and
+                  trigger.to_state.state not in enum.states.unknown and
                   pages.current == pages.climate and
                   detailed_entity | length > 0 and
-                  trigger.event.data.entity_id == states(detailed_entity)
+                  trigger.entity_id == states(detailed_entity)
                 }}
             then:
               # The page opened from the home page has no entity of its own, so the refresh loop does not follow it
