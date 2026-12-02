@@ -14,6 +14,40 @@ extern std::string notification_text;
 extern uint16_t notification_icon_color_normal;
 extern uint16_t notification_icon_color_unread;
 
+/**
+ * @brief Options of an actionable notification (#189).
+ *
+ * All off by default, which is a plain notification. Times are in seconds, and 0 turns the option off.
+ */
+struct NotificationOptions {
+  uint16_t timeout{0};       ///< Time before the notification clears itself
+  uint16_t keep_on{0};       ///< Time the display stays on at the regular brightness, without dimming or sleeping
+  uint16_t sound_repeat{0};  ///< Interval to play the sound again while the notification is unread
+  bool sound_force{false};   ///< Play the sound even with the notification sound switch off
+  uint16_t tag{0};           ///< Reported in the button events, so the sender knows which notification was answered
+};
+
+/**
+ * @brief One-shot options for the next notification.
+ *
+ * Set with `component_val` (`page: mem`) right before `notification_show`, which moves them to
+ * `notification_options` and resets these. Nothing is kept for later notifications, nor across restarts.
+ */
+extern NotificationOptions notification_options_next;
+
+/// Options of the notification currently shown. Reset when it is cleared.
+extern NotificationOptions notification_options;
+
+/**
+ * @brief Set one of the one-shot options for the next notification.
+ *
+ * @param id Option name, as sent with `component_val` (`page: mem`): `notification_timeout`,
+ *           `notification_keep_on`, `notification_sound_repeat`, `notification_sound_force` or `notification_tag`.
+ * @param val New value, clamped to the option's range.
+ * @return true when `id` is a notification option, false otherwise.
+ */
+bool notification_option_set(const std::string &id, int32_t val);
+
 }  // namespace esphome::nspanel_easy
 
 #endif  // NSPANEL_EASY_PAGE_NOTIFICATION

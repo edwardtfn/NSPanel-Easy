@@ -5612,6 +5612,9 @@ blueprint:
     notifications:
       name: Notifications
       icon: mdi:email
+      description: >-
+        Notification icon on the home page, and actionable notifications: alerts shown on the panel when an entity changes,
+        with optional actions to run when they are accepted or dismissed on the panel.
       collapsed: true
       input:
         home_button04_icon:
@@ -5629,6 +5632,355 @@ blueprint:
           description: *description_icon_color
           default: [248, 0, 0]  # 63488 Red
           selector: *color_selector
+        actionable_notification01_entity:
+          name: Actionable notification 1 - Entity
+          description: &description_actionable_notification_entity >-
+            The notification is shown on the panel when this entity changes to the state set below,
+            for example a smoke detector, a water leak sensor or a doorbell.
+            Leave empty to disable this notification.
+
+
+            Notifications can also be shown from your own automations, with the `notification_show` action.
+            See the [API documentation](https://github.com/edwardtfn/NSPanel-Easy/blob/main/docs/api.md#notification_show).
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification01_state:
+          name: Actionable notification 1 - Show on state
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_state >-
+            The state that shows the notification, e.g. `on` for a smoke detector.
+            Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity, whose state is the time of the last press.
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification01_label:
+          name: Actionable notification 1 - Title
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_label >-
+            Title of the notification. Templates are accepted, e.g. `{{ state_attr('binary_sensor.kitchen_smoke', 'friendly_name') }}`.
+          default: ""
+          selector:
+            text: {}
+        actionable_notification01_message:
+          name: Actionable notification 1 - Message
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_message >-
+            Text of the notification. Templates are accepted, e.g. `{{ states('sensor.cellar_water_level') }}`.
+            The notification is not shown when the message is empty.
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification01_sound:
+          name: Actionable notification 1 - Sound
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_sound >-
+            The sound played when the notification is shown.
+
+
+            *The panel setting is the `Sound - Notification` switch of the panel, off by default.
+            The other options play the sound even with that switch off.
+            A repeated sound stops when the notification is read, answered or cleared, or when the notification page is closed.*
+          default: panel
+          selector: &selector_actionable_notification_sound
+            select:
+              mode: dropdown
+              options:
+                - label: Panel setting
+                  value: panel
+                - label: Play once
+                  value: once
+                - label: Repeat every 5 seconds until read
+                  value: repeat
+        actionable_notification01_timeout:
+          name: Actionable notification 1 - Close after
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_timeout >-
+            The notification is cleared on its own after this time, without running any action.
+            Set 0 to keep it until it is answered.
+          default: 0
+          selector: &selector_actionable_notification_seconds
+            number:
+              min: 0
+              max: 3600
+              step: 1
+              unit_of_measurement: s
+              mode: box
+        actionable_notification01_keep_on:
+          name: Actionable notification 1 - Keep the display on
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_keep_on >-
+            The display stays on at its regular brightness, without dimming or going to sleep, for this time after the notification is shown,
+            or until the notification is closed. Set 0 to follow the usual display timeouts.
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification01_accept_action:
+          name: Actionable notification 1 - Accept action
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_accept_action >-
+            The action(s) to run when the notification is accepted on the panel (check mark button), e.g. unlock the door.
+            The notification is then cleared.
+          default: []
+          selector:
+            action:
+        actionable_notification01_dismiss_action:
+          name: Actionable notification 1 - Dismiss action
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_dismiss_action >-
+            The action(s) to run when the notification is dismissed on the panel (cross button).
+            The notification is then cleared, so an accept action cannot run later from it.
+          default: []
+          selector:
+            action:
+        actionable_notification02_entity:
+          name: Actionable notification 2 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification02_state:
+          name: Actionable notification 2 - Show on state
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification02_label:
+          name: Actionable notification 2 - Title
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification02_message:
+          name: Actionable notification 2 - Message
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification02_sound:
+          name: Actionable notification 2 - Sound
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification02_timeout:
+          name: Actionable notification 2 - Close after
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification02_keep_on:
+          name: Actionable notification 2 - Keep the display on
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification02_accept_action:
+          name: Actionable notification 2 - Accept action
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification02_dismiss_action:
+          name: Actionable notification 2 - Dismiss action
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
+        actionable_notification03_entity:
+          name: Actionable notification 3 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification03_state:
+          name: Actionable notification 3 - Show on state
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification03_label:
+          name: Actionable notification 3 - Title
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification03_message:
+          name: Actionable notification 3 - Message
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification03_sound:
+          name: Actionable notification 3 - Sound
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification03_timeout:
+          name: Actionable notification 3 - Close after
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification03_keep_on:
+          name: Actionable notification 3 - Keep the display on
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification03_accept_action:
+          name: Actionable notification 3 - Accept action
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification03_dismiss_action:
+          name: Actionable notification 3 - Dismiss action
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
+        actionable_notification04_entity:
+          name: Actionable notification 4 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification04_state:
+          name: Actionable notification 4 - Show on state
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification04_label:
+          name: Actionable notification 4 - Title
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification04_message:
+          name: Actionable notification 4 - Message
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification04_sound:
+          name: Actionable notification 4 - Sound
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification04_timeout:
+          name: Actionable notification 4 - Close after
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification04_keep_on:
+          name: Actionable notification 4 - Keep the display on
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification04_accept_action:
+          name: Actionable notification 4 - Accept action
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification04_dismiss_action:
+          name: Actionable notification 4 - Dismiss action
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
     screensaver_settings:
       name: Screensaver
       icon: mdi:sleep
@@ -6204,7 +6556,7 @@ variables:
   # action or a new field in an existing one. The versioning workflow replaces 'next' by the version
   # being released. Releases that keep the contract leave it unchanged, so older firmware keeps working.
   # While it is 'next' (development builds), the minimum firmware check is skipped.
-  min_esphome_version: 2026.11.18
+  min_esphome_version: next
 
   # API version [MAJOR, MINOR] this Blueprint uses, matching api_version in
   # esphome/nspanel_esphome_version.yaml. Raise MINOR when the Blueprint starts calling a new API action,
@@ -6317,6 +6669,16 @@ variables:
   # Effective gate: the run is only blocked when the versions are incompatible
   # and the user has not opted out.
   esphome_gate_ok: '{{ esphome_compatible or esphome_version_check_bypass }}'
+  # When each actionable notification is shown (#189): plain input values, also used by the conditions
+  actionable_notifications_when:
+    - entity: !input actionable_notification01_entity
+      state: !input actionable_notification01_state
+    - entity: !input actionable_notification02_entity
+      state: !input actionable_notification02_state
+    - entity: !input actionable_notification03_entity
+      state: !input actionable_notification03_state
+    - entity: !input actionable_notification04_entity
+      state: !input actionable_notification04_state
 
   pages:
     current: '{{ states(currentpage) }}'
@@ -6410,6 +6772,35 @@ triggers:
         id: ha_started
         trigger: homeassistant
         event: start
+
+  - triggers:  # Actionable notifications (#189)
+      - alias: Actionable notification 1
+        id: actionable_notification
+        trigger: state
+        entity_id: !input actionable_notification01_entity
+        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 2
+        id: actionable_notification
+        trigger: state
+        entity_id: !input actionable_notification02_entity
+        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 3
+        id: actionable_notification
+        trigger: state
+        entity_id: !input actionable_notification03_entity
+        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 4
+        id: actionable_notification
+        trigger: state
+        entity_id: !input actionable_notification04_entity
+        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_to: ["unknown", "unavailable"]
 
   - triggers:  # Entities page 01
       - alias: Entity 01
@@ -7010,6 +7401,14 @@ conditions:
     }}
   - >  # The panel draws the home page values itself: their triggers are only needed for the graph page
     {{ trigger.id not in ["home_values_state"] or pages.current == pages.graph }}
+  - >  # Actionable notifications: only the state set for a notification shows it (#189)
+    {{
+      trigger.id != "actionable_notification" or
+      actionable_notifications_when
+        | selectattr("entity", "eq", trigger.entity_id)
+        | selectattr("state", "in", ["", trigger.to_state.state])
+        | list | count > 0
+    }}
   - >  # Do not update values when page utilities is not visible
     {{ trigger.id != "utilities_page" or pages.current == pages.utilities }}
   - >  # Do not update values when page entities is not visible
@@ -12672,6 +13071,55 @@ actions:
                                       entity_id: '{{ nspanel_event.entity }}'
                                     continue_on_error: true
 
+                      - alias: Actionable notification answered  # (#189)
+                        conditions:
+                          - '{{ nspanel_event.page == pages.notification }}'
+                          - '{{ nspanel_event.tag is defined and nspanel_event.component is defined }}'
+                        sequence:
+                          - variables:
+                              actionable_notification_answer: '{{ [nspanel_event.tag | string, nspanel_event.component] }}'
+                          - choose:
+                              - alias: Actionable notification 1 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["1", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification01_accept_action
+                              - alias: Actionable notification 1 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["1", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification01_dismiss_action
+                              - alias: Actionable notification 2 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["2", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification02_accept_action
+                              - alias: Actionable notification 2 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["2", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification02_dismiss_action
+                              - alias: Actionable notification 3 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["3", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification03_accept_action
+                              - alias: Actionable notification 3 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["3", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification03_dismiss_action
+                              - alias: Actionable notification 4 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["4", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification04_accept_action
+                              - alias: Actionable notification 4 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["4", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification04_dismiss_action
+
                       - alias: Home page custom buttons
                         conditions:
                           - '{{ nspanel_event.page == pages.home }}'
@@ -13356,6 +13804,73 @@ actions:
                       else ""
                     }}
               - *graph_value_now
+
+      - alias: Show actionable notification  # (#189)
+        conditions:
+          - condition: trigger
+            id: actionable_notification
+        sequence:
+          - variables:
+              # First notification set for this entity and state; tags 1 to 4 are the notification numbers
+              actionable_notification_tag: >-
+                {%- set ns = namespace(tag=0) -%}
+                {%- for item in actionable_notifications_when -%}
+                  {%- if ns.tag == 0 and item.entity == trigger.entity_id and item.state in ["", trigger.to_state.state] -%}
+                    {%- set ns.tag = loop.index -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                {{ ns.tag }}
+          - condition: '{{ actionable_notification_tag | int(0) > 0 }}'
+          - variables:
+              # Rendered only here, so templates in the title and message read the states of this moment
+              actionable_notifications:
+                - label: !input actionable_notification01_label
+                  message: !input actionable_notification01_message
+                  sound: !input actionable_notification01_sound
+                  timeout: !input actionable_notification01_timeout
+                  keep_on: !input actionable_notification01_keep_on
+                - label: !input actionable_notification02_label
+                  message: !input actionable_notification02_message
+                  sound: !input actionable_notification02_sound
+                  timeout: !input actionable_notification02_timeout
+                  keep_on: !input actionable_notification02_keep_on
+                - label: !input actionable_notification03_label
+                  message: !input actionable_notification03_message
+                  sound: !input actionable_notification03_sound
+                  timeout: !input actionable_notification03_timeout
+                  keep_on: !input actionable_notification03_keep_on
+                - label: !input actionable_notification04_label
+                  message: !input actionable_notification04_message
+                  sound: !input actionable_notification04_sound
+                  timeout: !input actionable_notification04_timeout
+                  keep_on: !input actionable_notification04_keep_on
+          - variables:
+              actionable_notification: '{{ actionable_notifications[actionable_notification_tag | int - 1] }}'
+          # Templates can render as numbers, so the title and message are taken as strings
+          - condition: '{{ actionable_notification.message is not none and actionable_notification.message | string | length > 0 }}'
+          # One-shot options, applied by the panel to the next notification only
+          - repeat:
+              for_each:
+                - id: notification_timeout
+                  val: '{{ actionable_notification.timeout | int(0) }}'
+                - id: notification_keep_on
+                  val: '{{ actionable_notification.keep_on | int(0) }}'
+                - id: notification_sound_force
+                  val: '{{ 0 if actionable_notification.sound == "panel" else 1 }}'
+                - id: notification_sound_repeat
+                  val: '{{ 5 if actionable_notification.sound == "repeat" else 0 }}'
+                - id: notification_tag
+                  val: '{{ actionable_notification_tag | int }}'
+              sequence:
+                - action: 'esphome.{{ action_prefix }}_component_val'
+                  data:
+                    page: mem
+                    id: '{{ repeat.item.id }}'
+                    val: '{{ repeat.item.val }}'
+          - action: 'esphome.{{ action_prefix }}_notification_show'
+            data:
+              label: '{{ actionable_notification.label | string if actionable_notification.label is not none else "" }}'
+              message: '{{ actionable_notification.message | string }}'
 
       - alias: Update QR code
         conditions:

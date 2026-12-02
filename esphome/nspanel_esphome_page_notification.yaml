@@ -35,6 +35,9 @@ api:
             }
             notification_label = label.c_str();
             notification_text = message.c_str();
+            // The one-shot options sent right before apply to this notification only (#189)
+            notification_options = notification_options_next;
+            notification_options_next = NotificationOptions{};
             notification_refresh->execute(true);
             if (current_page_id == get_page_id("notification")) {
               page_notification->execute();
@@ -62,56 +65,48 @@ display:
         - lambda: |-
             if (page_id != get_page_id("notification")) return;
             if (touch_event) return;  // Only act with release
+            // The tag tells the sender which notification was answered (#189). Read before the notification
+            // is cleared, which resets it
+            const uint16_t tag = notification_options.tag;
+            const std::string tag_str = (tag > 0) ? std::to_string(tag) : std::string();
             switch (component_id) {
               case 7:  // bt_accept
-                ha_button->execute("notification", "bt_accept", "released");
+                fire_ha_event("button_click", {
+                  {"page", "notification"},
+                  {"component", "bt_accept"},
+                  {"command", "released"},
+                  {"tag", (tag > 0) ? tag_str.c_str() : nullptr}
+                });
                 notification_clear->execute();
                 break;
               case 8:  // bt_clear
-                ha_button->execute("notification", "bt_clear", "released");
-                notification_refresh->execute(false);
-                goto_page->execute(home_page_id);
+                fire_ha_event("button_click", {
+                  {"page", "notification"},
+                  {"component", "bt_clear"},
+                  {"command", "released"},
+                  {"tag", (tag > 0) ? tag_str.c_str() : nullptr}
+                });
+                if (tag > 0) {
+                  // An actionable notification is answered by either button: nothing left to act on later
+                  notification_clear->execute();
+                } else {
+                  // A plain notification stays available on the home page, marked as read
+                  notification_refresh->execute(false);
+                  goto_page->execute(home_page_id);
+                }  // if (tag > 0)
                 break;
-            }
+            }  // switch (component_id)
 
 esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_NOTIFICATION
-
-globals:
-  # Alert options for the notifications (#189), set with `component_val` (`page: mem`) and applied to every
-  # notification shown afterwards. All are in seconds, and 0 (the default) turns the option off.
-  - id: notification_timeout  # Time a notification stays before it is cleared on its own
-    type: uint16_t
-    restore_value: true
-    initial_value: '0'
-  - id: notification_keep_on  # Time the display stays on, without dimming or going to sleep, after a notification is shown
-    type: uint16_t
-    restore_value: true
-    initial_value: '0'
-  - id: notification_sound_repeat  # Interval to play the notification sound again, while unread and on the notification page
-    type: uint16_t
-    restore_value: true
-    initial_value: '0'
 
 script:
   - id: !extend action_component_val
     then:
       - lambda: |-
           if (page != "mem") return;
-          uint16_t *option = nullptr;
-          if (component == "notification_timeout") {
-            option = &id(notification_timeout);
-          } else if (component == "notification_keep_on") {
-            option = &id(notification_keep_on);
-          } else if (component == "notification_sound_repeat") {
-            option = &id(notification_sound_repeat);
-          } else {
-            return;
-          }  // if (component)
-          const uint16_t seconds = static_cast<uint16_t>(std::clamp<int32_t>(val, 0, UINT16_MAX));
-          ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "%s: %" PRIu16 "s", component.c_str(), seconds);
-          *option = seconds;
+          notification_option_set(component, val);  // One-shot options for the next notification (#189)
 
   - id: !extend action_component_color
     then:
@@ -132,39 +127,39 @@ script:
       - lambda: |-
           notification_clear->execute();
 
-  # Applies the alert options to a notification that was just shown
+  # Applies the options of a notification that was just shown (#189)
   - id: notification_alert_start
     mode: single
     then:
       - lambda: |-
-          if (id(notification_timeout) > 0) {
+          if (notification_options.timeout > 0) {
             notification_timeout_run->execute();
           } else {
             notification_timeout_run->stop();
-          }  // if (id(notification_timeout) > 0)
-          if (id(notification_keep_on) > 0) {
+          }  // if (notification_options.timeout > 0)
+          if (notification_options.keep_on > 0) {
             notification_keep_on_run->execute();
           } else {
             notification_keep_on_release->execute();
-          }  // if (id(notification_keep_on) > 0)
-          if (id(notification_sound_repeat) > 0) {
+          }  // if (notification_options.keep_on > 0)
+          if (notification_options.sound_repeat > 0) {
             notification_sound_repeat_run->execute();
           } else {
             notification_sound_repeat_run->stop();
-          }  // if (id(notification_sound_repeat) > 0)
+          }  // if (notification_options.sound_repeat > 0)
 
-  # Clears the notification once `notification_timeout` has passed. Restarted by every notification shown.
+  # Clears the notification once its timeout has passed. Restarted by every notification shown.
   # Not stopped when a notification is closed: clearing again then changes nothing.
   - id: notification_timeout_run
     mode: restart
     then:
-      - delay: !lambda return static_cast<uint32_t>(id(notification_timeout)) * 1000;
+      - delay: !lambda return static_cast<uint32_t>(notification_options.timeout) * 1000;
       - lambda: |-
           if (notification_text.empty()) return;  // Already closed
           ESP_LOGI("${TAG_PAGE_NOTIFICATION}", "Notification timed out");
           notification_clear->execute();
 
-  # Keeps the display on for `notification_keep_on`: at the regular brightness, without dimming or going to sleep
+  # Keeps the display on for the notification's keep-on time: at the regular brightness, without dimming or sleeping
   - id: notification_keep_on_run
     mode: restart
     then:
@@ -172,12 +167,12 @@ script:
           display_keep_on = true;
           brightness_user_action();  // A notification asking for attention shows at the regular brightness
           timer_reset_all->execute();
-      - delay: !lambda return static_cast<uint32_t>(id(notification_keep_on)) * 1000;
+      - delay: !lambda return static_cast<uint32_t>(notification_options.keep_on) * 1000;
       - lambda: |-
           display_keep_on = false;
           timer_reset_all->execute();  // Dims and sleeps again from now
 
-  # Ends `notification_keep_on` early, e.g. when the notification is closed
+  # Ends the keep-on time early, e.g. when the notification is closed
   - id: notification_keep_on_release
     mode: single
     then:
@@ -187,7 +182,7 @@ script:
           display_keep_on = false;
           timer_reset_all->execute();  // Dims and sleeps again from now
 
-  # Plays the notification sound again every `notification_sound_repeat`, while the notification is unread.
+  # Plays the notification sound again at the notification's repeat interval, while it is unread.
   # Stopped when the notification page is closed, or when the notification is read or cleared.
   - id: notification_sound_repeat_run
     mode: restart
@@ -195,9 +190,9 @@ script:
       - while:
           condition:
             - lambda: |-
-                return id(notification_sound_repeat) > 0 and notification_unread->state and !notification_text.empty();
+                return notification_options.sound_repeat > 0 and notification_unread->state and !notification_text.empty();
           then:
-            - delay: !lambda return static_cast<uint32_t>(id(notification_sound_repeat)) * 1000;
+            - delay: !lambda return static_cast<uint32_t>(notification_options.sound_repeat) * 1000;
             - lambda: |-
                 if (notification_unread->state and !notification_text.empty()) notification_play_sound->execute();
 
@@ -209,6 +204,7 @@ script:
           notification_sound_repeat_run->stop();
           notification_label = "";
           notification_text = "";
+          notification_options = NotificationOptions{};
           // Refresh before leaving the page: goto_page sends the page command right away, and home's
           // Preinitialize applies vis_home on entry, so the mask must already hold the cleared state
           notification_refresh->execute(false);
@@ -221,7 +217,8 @@ script:
       - lambda: |-
           // Only when buzzer is available
           #ifdef NSPANEL_EASY_HW_BUZZER
-          if (notification_sound->state)
+          // Plays when enabled on the panel, or when the notification asks for it (#189)
+          if (notification_sound->state or notification_options.sound_force)
             buzzer->play("${tone_notification}");
           #endif
 
