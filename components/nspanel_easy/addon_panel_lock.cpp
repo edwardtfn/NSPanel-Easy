@@ -67,6 +67,16 @@ PanelLockPinResult panel_lock_check_pin(const std::string &stored, const std::st
   return PanelLockPinResult::REJECTED;
 }
 
+uint32_t panel_lock_auto_lock_delay_ms(const optional<size_t> &index) {
+  static constexpr size_t COUNT = sizeof(PANEL_LOCK_AUTO_LOCK_DELAYS_S) / sizeof(PANEL_LOCK_AUTO_LOCK_DELAYS_S[0]);
+  if (!index.has_value() or *index >= COUNT)
+    return UINT32_MAX;
+  const uint32_t delay_s = PANEL_LOCK_AUTO_LOCK_DELAYS_S[*index];
+  if (delay_s == UINT32_MAX)
+    return UINT32_MAX;
+  return delay_s * 1000UL;
+}
+
 void panel_lock_reset_attempts() {
   panel_lock_failed_attempts = 0;
   panel_lock_lockout_active = false;

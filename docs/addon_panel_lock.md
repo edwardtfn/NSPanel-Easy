@@ -39,6 +39,7 @@ The add-on creates these entities in the panel's device in Home Assistant:
 | :- | :- | :- |
 | **Panel lock** | Lock | Locks and unlocks the panel. The state is kept when the panel restarts. |
 | **Panel lock PIN** | Text (configuration) | PIN to unlock the panel on its keypad: 4 to 8 digits. Empty for no PIN. |
+| **Panel lock auto-lock** | Select (configuration) | Locks the panel after it has been on the screensaver for this long: Off (default), Immediately, 1, 5, 15, 30 or 60 min. Only with a PIN set. |
 | **Hardware buttons when locked** | Switch (configuration) | On: the hardware buttons keep working while the panel is locked. Off (default): they do nothing. |
 <!-- markdownlint-enable MD013 -->
 
@@ -85,6 +86,16 @@ When a PIN is set:
 
 Both work also without Home Assistant or Wi-Fi.
 
+### Auto-lock
+
+With **Panel lock auto-lock** set and a PIN set, the panel locks itself after it has been on the screensaver for the selected time.
+Waking the panel before then cancels it, so a quick look does not ask for the PIN; the time counts again from the next screensaver.
+The auto-lock also works without Home Assistant or Wi-Fi.
+
+- Without a PIN, the auto-lock does nothing, so the panel is never locked with no way to unlock it on the panel.
+- If the panel never goes to the screensaver (its timeout disabled), the auto-lock never starts.
+- Unlocking from Home Assistant while the panel is on the screensaver does not start the auto-lock again: it starts the next time the panel goes to the screensaver.
+
 Without a PIN, a touch on the locked panel does nothing.
 
 ### Wrong PINs
@@ -105,6 +116,7 @@ The `event` field tells what happened:
 | `event` | Other fields | When |
 | :- | :- | :- |
 | `locked` | | The panel was locked on the panel (the settings page). |
+| `auto_locked` | | The panel was locked by the auto-lock. |
 | `unlocked` | | The panel was unlocked on the panel, with the right PIN. |
 | `wrong_pin` | `attempts` | A wrong PIN was entered. `attempts` counts the wrong PINs in a row. |
 | `lockout` | `attempts`, `duration` | Too many wrong PINs: the keypad is blocked for `duration` seconds. |
