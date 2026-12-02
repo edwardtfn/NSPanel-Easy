@@ -32,6 +32,12 @@ script:
 
             ESP_LOGV("${TAG_PAGE_KEYB_NUM}", "base_domain=%s, key=%s", base_domain.c_str(), key.c_str());
 
+            #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+            // While locked, the keypad unlocks the panel: the PIN is checked by the panel lock add-on,
+            // and never reaches Home Assistant
+            if (panel_locked or base_domain == "lock") return;
+            #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+
             if (base_domain == "alarm") {
               ESP_LOGV("${TAG_PAGE_KEYB_NUM}", "Executing alarm action");
 
