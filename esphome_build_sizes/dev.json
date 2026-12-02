@@ -1,5 +1,5 @@
 {
-  "commit": "688eea760f9c2e1eb7453c74d4cf356eed4a0cdd",
+  "commit": "2f99024aad8e1d79310c9d6e73fbede01861a28d",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1198144,
@@ -42,9 +42,9 @@
       "ram_used": 64885
     },
     "Climate Heat + Backup": {
-      "flash_used": 1231392,
+      "flash_used": 1231984,
       "flash_total": 1835008,
-      "ram_used": 64981
+      "ram_used": 65045
     },
     "Climate PID Dual": {
       "flash_used": 1244000,
