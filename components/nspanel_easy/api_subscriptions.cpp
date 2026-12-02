@@ -171,6 +171,12 @@ static SubBinding *sub_staging = nullptr;
 /// @brief Bindings received in the push currently in progress.
 static uint16_t sub_staged = 0;
 
+/// @brief Subscriptions made by the last sub_subscribe_all(), shared by the bindings (see sub_dump_config()).
+static uint16_t sub_subscriptions = 0;
+
+/// @brief Internal heap used by the last sub_subscribe_all(), in bytes (see sub_dump_config()).
+static int sub_subscriptions_heap = 0;
+
 /// @brief Bindings of the push in progress dropped for exceeding SUB_MAX. Counted
 ///        against the end marker, so the bindings that fit are still committed.
 static uint16_t sub_dropped = 0;
@@ -894,9 +900,11 @@ void sub_subscribe_all() {
   const uint16_t starts = sub_subscribe_kind(SubKind::CAL_START, next);
   free(next);
 
+  // Kept for the config dump, as this runs before the API connects and its log line is only seen on serial
+  sub_subscriptions = static_cast<uint16_t>(states + actions + starts);
+  sub_subscriptions_heap = static_cast<int>(heap_before - heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   ESP_LOGI(TAG, "%" PRIu16 " binding(s) subscribed with %" PRIu16 " subscription(s) | heap cost=%d B", sub_count,
-           static_cast<uint16_t>(states + actions + starts),
-           static_cast<int>(heap_before - heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+           sub_subscriptions, sub_subscriptions_heap);
 #else   // USE_API_HOMEASSISTANT_STATES
   ESP_LOGE(TAG, "api: homeassistant_states is not enabled; no subscription is possible");
 #endif  // USE_API_HOMEASSISTANT_STATES
@@ -1743,6 +1751,7 @@ void sub_log_stats(uint32_t window_s) {
 void sub_dump_config() {
   ESP_LOGCONFIG(TAG, "Subscriptions");
   ESP_LOGCONFIG(TAG, "  Bindings: %" PRIu16 " of %" PRIu16, sub_count, SUB_MAX);
+  ESP_LOGCONFIG(TAG, "  Subscriptions: %" PRIu16 " (heap cost: %d B)", sub_subscriptions, sub_subscriptions_heap);
   ESP_LOGCONFIG(TAG, "  Entity length: %" PRIu8 " chars", static_cast<uint8_t>(SUB_ENTITY_LEN - 1));
   ESP_LOGCONFIG(TAG, "  Icon names: %" PRIu16 " of %" PRIu16 "%s", sub_icon_names_count, sub_icon_names_total,
                 sub_icon_names_given_up ? " (given up)" : "");
