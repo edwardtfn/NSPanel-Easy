@@ -236,11 +236,11 @@ globals:
     restore_value: true
     initial_value: '${COLOR_GRAY_LIGHT}'
 
-  # Labels drawn with the large fonts (#314), set by the Blueprint
-  - id: buttons_labels_large
-    type: bool
+  # Size of the labels (#314), set by the Blueprint: 0 = normal, 1 = large (see LABEL_STYLES)
+  - id: buttons_labels_size
+    type: uint8_t
     restore_value: true
-    initial_value: 'false'
+    initial_value: '0'
 
   # Bitmask of the pages (by page id) where the labels are drawn - home page by default
   - id: buttons_labels_pages
@@ -404,9 +404,14 @@ script:
               id(hardware_settings).button_left_enabled = (val != 0);
             } else if (component == "button_right") {
               id(hardware_settings).button_right_enabled = (val != 0);
-            } else if (component == "buttons_labels_large") {
-              if (id(buttons_labels_large) == (val != 0)) return;
-              id(buttons_labels_large) = (val != 0);
+            } else if (component == "buttons_labels_size") {
+              // Sizes known by refresh_hardware_buttons_labels: 0 = normal, 1 = large
+              if (val != 0 and val != 1) {
+                ESP_LOGW("${TAG_HW_BUTTONS}", "Invalid labels size: %" PRId32, val);
+                return;
+              }  // if (unknown size)
+              if (id(buttons_labels_size) == static_cast<uint8_t>(val)) return;
+              id(buttons_labels_size) = static_cast<uint8_t>(val);
               refresh_hardware_buttons_labels->execute(false);
             }
           }
@@ -613,37 +618,45 @@ script:
             }  // if (right button depends on Home Assistant)
           }  // if (!api_server->is_connected_with_state_subscription())
 
+          // Fonts and height of each labels size, indexed by `buttons_labels_size` (the Blueprint sends the index,
+          // so the font ids stay internal to the firmware and the TFT). Each size needs a text and an icons font.
+          struct LabelStyle {
+            uint16_t height;       ///< Area height: fits the icons font and clears a previous icon
+            uint8_t text_font_id;  ///< Text font (no icons)
+            uint8_t icon_font_id;  ///< Icons font (icons and Latin-1 only)
+          };
+          static constexpr LabelStyle LABEL_STYLES[] = {
+              {24, 1, 7},  ///< 0: Normal - text 18 px, icons 24 px
+              {32, 3, 8},  ///< 1: Large (#314) - text 26 px, icons 32 px
+          };
+          static constexpr size_t LABEL_STYLES_COUNT = sizeof(LABEL_STYLES) / sizeof(LABEL_STYLES[0]);
           static constexpr uint16_t LABEL_WIDTH = 120;
-          static constexpr uint16_t LABEL_HEIGHT = 24;             // Fits the icon font and clears a previous icon
-          static constexpr uint8_t LABEL_FONT_ID = 1;              // Text font (no icons), 18 px
-          static constexpr uint8_t LABEL_ICON_FONT_ID = 7;         // Icons font (icons and Latin-1 only), 24 px
-          // Large labels (#314) grow upwards from the same bottom line, up to what fits above it on the home page
-          static constexpr uint16_t LABEL_HEIGHT_LARGE = 32;       // Fits the large icon font
-          static constexpr uint8_t LABEL_FONT_ID_LARGE = 3;        // Text font (no icons), 26 px
-          static constexpr uint8_t LABEL_ICON_FONT_ID_LARGE = 8;   // Icons font (icons and Latin-1 only), 32 px
-          static constexpr uint32_t ICON_CODE_POINT_MIN = 0xE000;  // First MDI code point (see all_icons.h)
-          static constexpr uint32_t ICON_CODE_POINT_MAX = 0xFD16;  // Last MDI code point (see all_icons.h)
-          const bool large = id(buttons_labels_large);
-          const uint16_t label_height = large ? LABEL_HEIGHT_LARGE : LABEL_HEIGHT;
-          // The positions are those of the normal labels: the large ones end on the same bottom line
-          const uint16_t label_y_offset = label_height - LABEL_HEIGHT;
-          // Switching back to the normal size leaves the top of the large labels: clear that area once
-          static bool drawn_large = false;
-          const bool clear_large_area = drawn_large and not large;
-          drawn_large = large and show;
+          static constexpr uint16_t LABEL_HEIGHT = LABEL_STYLES[0].height;  // Height the label positions refer to
+          static constexpr uint16_t LABEL_HEIGHT_MAX = 32;                  // Tallest size, cleared when it shrinks
+          static constexpr uint32_t ICON_CODE_POINT_MIN = 0xE000;           // First MDI code point (see all_icons.h)
+          static constexpr uint32_t ICON_CODE_POINT_MAX = 0xFD16;           // Last MDI code point (see all_icons.h)
+          // An unknown (e.g. restored) size falls back to the normal one
+          const uint8_t size = id(buttons_labels_size);
+          const LabelStyle &style = LABEL_STYLES[size < LABEL_STYLES_COUNT ? size : 0];
+          // The positions are those of the normal labels: larger ones grow upwards and end on the same bottom line
+          const uint16_t label_y_offset = style.height - LABEL_HEIGHT;
+          // Shrinking the labels leaves the top of the previous ones: clear the tallest area once
+          static uint16_t drawn_height = LABEL_HEIGHT;
+          const bool clear_taller_area = drawn_height > style.height;
+          drawn_height = show ? style.height : LABEL_HEIGHT;
           auto draw_label = [&](const LabelPosition &position, const std::string &label, uint16_t color) {
-            if (clear_large_area) {
+            if (clear_taller_area) {
               disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",0,%s,1,1,%" PRIu8
                                          ",\"\"",
-                                         position.x, static_cast<uint16_t>(position.y - (LABEL_HEIGHT_LARGE - LABEL_HEIGHT)),
-                                         LABEL_WIDTH, LABEL_HEIGHT_LARGE, LABEL_FONT_ID, background, fill);
-            }  // if (clear_large_area)
+                                         position.x, static_cast<uint16_t>(position.y - (LABEL_HEIGHT_MAX - LABEL_HEIGHT)),
+                                         LABEL_WIDTH, LABEL_HEIGHT_MAX, LABEL_STYLES[0].text_font_id, background, fill);
+            }  // if (clear_taller_area)
             // A label made of a single icon (3-byte UTF-8 sequence) is drawn with the icons font
-            uint8_t font_id = large ? LABEL_FONT_ID_LARGE : LABEL_FONT_ID;
+            uint8_t font_id = style.text_font_id;
             if (label.size() == 3) {
               const uint32_t code_point = nspanel_easy::decode_nextion_icon_utf8(label.c_str(), label.size());
               if (code_point >= ICON_CODE_POINT_MIN and code_point <= ICON_CODE_POINT_MAX) {
-                font_id = large ? LABEL_ICON_FONT_ID_LARGE : LABEL_ICON_FONT_ID;
+                font_id = style.icon_font_id;
               }  // if (code_point in icons range)
             }  // if (label.size() == 3)
             std::string escaped = label;
@@ -657,8 +670,7 @@ script:
             disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",%" PRIu16
                                        ",%s,1,1,%" PRIu8 ",\"%s\"",
                                        position.x, static_cast<uint16_t>(position.y - label_y_offset), LABEL_WIDTH,
-                                       label_height, font_id, color,
-                                       background, fill, escaped.c_str());
+                                       style.height, font_id, color, background, fill, escaped.c_str());
           };
           // An empty text only repaints the background, clearing the labels
           static const std::string NO_LABEL;

@@ -9501,8 +9501,8 @@ actions:
                           - action: 'esphome.{{ action_prefix }}_component_val'
                             data:
                               page: mem
-                              id: buttons_labels_large
-                              val: '{{ 1 if hw_buttons_labels_size == "large" else 0 }}'
+                              id: buttons_labels_size
+                              val: '{{ {"normal": 0, "large": 1}[hw_buttons_labels_size] | default(0) }}'
                             continue_on_error: true
                           - *delay_boot
                           ### LABELS Font Color ###
