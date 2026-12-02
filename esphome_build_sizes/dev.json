@@ -1,5 +1,5 @@
 {
-  "commit": "c4b419c3a3ebeeb9ade1b80b381f6fe16f542c24",
+  "commit": "688eea760f9c2e1eb7453c74d4cf356eed4a0cdd",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1198144,
@@ -77,7 +77,7 @@
       "ram_used": 64117
     },
     "ESPectre": {
-      "flash_used": 1306064,
+      "flash_used": 1306048,
       "flash_total": 1835008,
       "ram_used": 65397
     },
