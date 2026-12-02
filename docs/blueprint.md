@@ -303,7 +303,7 @@ Members must support `turn_on`/`turn_off` (e.g. lights, switches, fans or covers
 Label on the screen above the corresponding hardware button, shown on the pages selected in [Labels Pages](#labels-pages).
 It can show a text or an icon:
 
-- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon.
+- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon. Only the input of the selected type is shown.
 - **Label text:** text shown when the label type is `Text` (10 characters are supported).
 - **Label icon:** icon shown when the label type is `Icon`, from the [icon cheatsheet](https://edwardtfn.github.io/NSPanel-Easy/icons/cheatsheet.html).
   If not set, the icon of the state indicator entity is used (or of the controlled entity, when no state indicator entity is set), falling back to its device class and domain icons.

@@ -1835,7 +1835,7 @@ blueprint:
         left_button_label_type:
           name: Left hardware button - Label type
           description: >
-            Select whether the label shows the text or the icon set below.
+            Select whether the label shows a text or an icon. Only the input of the selected type is shown below.
 
             ***Note:** This label is not visible on the US landscape model.*
           default: Text
@@ -1846,6 +1846,10 @@ blueprint:
                 - Icon
         left_button_name:
           name: Left hardware button - Label text
+          visible:
+            field: left_button_label_type
+            operator: eq
+            value: Text
           description: >
             Text displayed as label when the label type is `Text` (10 characters are supported).
           default: ""
@@ -1853,6 +1857,10 @@ blueprint:
             text:
         left_button_icon:
           name: Left hardware button - Label icon
+          visible:
+            field: left_button_label_type
+            operator: eq
+            value: Icon
           description: >
             Icon displayed as label when the label type is `Icon`.
             If not set, the icon of the state indicator entity (or of the controlled entity, when no state indicator
@@ -1959,13 +1967,17 @@ blueprint:
         right_button_label_type:
           name: Right hardware button - Label type
           description: >
-            Select whether the label shows the text or the icon set below.
+            Select whether the label shows a text or an icon. Only the input of the selected type is shown below.
 
             ***Note:** This label is not visible on the US landscape model.*
           default: Text
           selector: *hardware-button-label-type-selector
         right_button_name:
           name: Right hardware button - Label text
+          visible:
+            field: right_button_label_type
+            operator: eq
+            value: Text
           description: >
             Text displayed as label when the label type is `Text` (10 characters are supported).
           default: ""
@@ -1973,6 +1985,10 @@ blueprint:
             text:
         right_button_icon:
           name: Right hardware button - Label icon
+          visible:
+            field: right_button_label_type
+            operator: eq
+            value: Icon
           description: >
             Icon displayed as label when the label type is `Icon`.
             If not set, the icon of the state indicator entity (or of the controlled entity, when no state indicator
