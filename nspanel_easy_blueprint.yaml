@@ -1730,6 +1730,21 @@ blueprint:
                   value: 'home'
                 - label: "Screen saver (sleep) page"
                   value: 'screensaver'
+        hw_buttons_labels_size:
+          name: Hardware Buttons - Labels Size
+          description: >
+            Size of the labels of the hardware buttons, text or icon.
+            The large size is easier to read from a distance, but fits fewer characters.
+
+            ***Note:** The labels are not visible on the US landscape model.*
+          default: normal
+          selector:
+            select:
+              options:
+                - label: "Normal (default)"
+                  value: normal
+                - label: "Large"
+                  value: large
         hw_buttons_bar_color_on:
           name: Hardware Buttons - Bar color when `On`
           description: "Choose a color for the button's bars when the controlled entity is `On`."
@@ -9401,6 +9416,7 @@ actions:
                         sequence:
                           - variables:
                               hw_buttons_labels_pages: !input hw_buttons_labels_pages
+                              hw_buttons_labels_size: !input hw_buttons_labels_size
                           # Left button label: when the label type is `Icon`, the icon is resolved like elsewhere,
                           # the selected icon first, then the state indicator (or controlled) entity's icon, device class or domain
                           - variables:
@@ -9479,6 +9495,14 @@ actions:
                                   if hw_buttons_labels_pages | count > 0
                                   else ['']
                                 }}
+                            continue_on_error: true
+                          - *delay_boot
+                          ### LABELS Size ###
+                          - action: 'esphome.{{ action_prefix }}_component_val'
+                            data:
+                              page: mem
+                              id: buttons_labels_size
+                              val: '{{ {"normal": 0, "large": 1}[hw_buttons_labels_size] | default(0) }}'
                             continue_on_error: true
                           - *delay_boot
                           ### LABELS Font Color ###
