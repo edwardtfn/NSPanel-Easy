@@ -8,8 +8,6 @@
 #include <cstdint>
 #include <string>
 
-#include "esphome/core/optional.h"  // For optional
-
 namespace esphome::nspanel_easy {
 
 /// Lock mode, also sent to the display's `panel_lock` variable (see `program.nx`)
@@ -33,17 +31,6 @@ static constexpr size_t PANEL_LOCK_PIN_MAX_LENGTH = 8;  ///< Longest PIN accepte
 
 /// Text reported to Home Assistant for the PIN entity when a PIN is set: the PIN itself never leaves the panel
 static constexpr const char *PANEL_LOCK_PIN_MASK = "********";
-
-/// Auto-lock delays, in the order of the `Panel lock auto-lock` select options (UINT32_MAX = off)
-static constexpr uint32_t PANEL_LOCK_AUTO_LOCK_DELAYS_S[] = {
-    UINT32_MAX,  ///< Off
-    0,           ///< Immediately
-    60,          ///< 1 min
-    300,         ///< 5 min
-    900,         ///< 15 min
-    1800,        ///< 30 min
-    3600,        ///< 60 min
-};
 
 extern bool panel_locked;                     ///< Whether the panel is locked (mirror of the lock entity state)
 extern uint8_t panel_lock_failed_attempts;    ///< Wrong PINs in a row since the last right PIN or lockout
@@ -94,12 +81,12 @@ PanelLockPinResult panel_lock_check_pin(const std::string &stored, const std::st
                                         uint8_t max_attempts, uint32_t lockout_ms);
 
 /**
- * @brief Auto-lock delay for the option selected in `Panel lock auto-lock`.
+ * @brief Auto-lock delay for the `Timeout Panel Lock` value.
  *
- * @param index Index of the selected option (empty when none).
- * @return Delay in milliseconds, or UINT32_MAX when the auto-lock is off (also for an unknown option).
+ * @param seconds Timeout in seconds (0 = disabled).
+ * @return Delay in milliseconds, or UINT32_MAX when the auto-lock is disabled (0, negative or not a number).
  */
-uint32_t panel_lock_auto_lock_delay_ms(const optional<size_t> &index);
+uint32_t panel_lock_auto_lock_delay_ms(float seconds);
 
 /**
  * @brief Clear the failed attempts and any lockout, e.g. when Home Assistant locks or unlocks the panel.

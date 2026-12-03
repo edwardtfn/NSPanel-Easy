@@ -4,6 +4,8 @@
 
 #include "addon_panel_lock.h"
 
+#include <cmath>  // For std::isnan
+
 namespace esphome::nspanel_easy {
 
 bool panel_locked = false;
@@ -67,14 +69,10 @@ PanelLockPinResult panel_lock_check_pin(const std::string &stored, const std::st
   return PanelLockPinResult::REJECTED;
 }
 
-uint32_t panel_lock_auto_lock_delay_ms(const optional<size_t> &index) {
-  static constexpr size_t COUNT = sizeof(PANEL_LOCK_AUTO_LOCK_DELAYS_S) / sizeof(PANEL_LOCK_AUTO_LOCK_DELAYS_S[0]);
-  if (!index.has_value() or *index >= COUNT)
+uint32_t panel_lock_auto_lock_delay_ms(float seconds) {
+  if (std::isnan(seconds) or seconds < 1.0f)  // 0 = disabled; the entity's step is 1 s
     return UINT32_MAX;
-  const uint32_t delay_s = PANEL_LOCK_AUTO_LOCK_DELAYS_S[*index];
-  if (delay_s == UINT32_MAX)
-    return UINT32_MAX;
-  return delay_s * 1000UL;
+  return static_cast<uint32_t>(seconds) * 1000UL;  // Up to 86400 s: fits in 32 bits
 }
 
 void panel_lock_reset_attempts() {

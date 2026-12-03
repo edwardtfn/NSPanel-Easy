@@ -39,7 +39,7 @@ The add-on creates these entities in the panel's device in Home Assistant:
 | :- | :- | :- |
 | **Panel lock** | Lock | Locks and unlocks the panel. The state is kept when the panel restarts. |
 | **Panel lock PIN** | Text (configuration) | PIN to unlock the panel on its keypad: 4 to 8 digits. Empty for no PIN. |
-| **Panel lock auto-lock** | Select (configuration) | Locks the panel after it has been on the screensaver for this long: Off (default), Immediately, 1, 5, 15, 30 or 60 min. Only with a PIN set. |
+| **Timeout Panel Lock** | Number (configuration) | Seconds on the screensaver before the panel locks itself (auto-lock). `0` (default) disables it. Only with a PIN set. |
 | **Hardware buttons when locked** | Switch (configuration) | On: the hardware buttons keep working while the panel is locked. Off (default): they do nothing. |
 <!-- markdownlint-enable MD013 -->
 
@@ -88,7 +88,8 @@ Both work also without Home Assistant or Wi-Fi.
 
 ### Auto-lock
 
-With **Panel lock auto-lock** set and a PIN set, the panel locks itself after it has been on the screensaver for the selected time.
+With **Timeout Panel Lock** above `0` and a PIN set, the panel locks itself after it has been on the screensaver for that many seconds (`1` locks it almost as soon as the screensaver opens).
+Like the other timeouts, it can be changed by your automations with the `number.set_value` action (for example, a shorter timeout at night).
 Waking the panel before then cancels it, so a quick look does not ask for the PIN; the time counts again from the next screensaver.
 The auto-lock also works without Home Assistant or Wi-Fi.
 

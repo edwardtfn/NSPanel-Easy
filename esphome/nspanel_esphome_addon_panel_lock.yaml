@@ -88,7 +88,7 @@ script:
           ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  PIN set: %s", YESNO(panel_lock_pin_valid(id(panel_lock_pin))));
           ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Hardware buttons when locked: %s",
                         ONOFF(id(panel_lock_hw_buttons).state));
-          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Auto-lock: %s", id(panel_lock_auto_lock).current_option().c_str());
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Timeout Panel Lock: %.0f s", id(panel_lock_auto_lock).state);
           ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Max attempts: %" PRIu8, static_cast<uint8_t>(${panel_lock_max_attempts}));
           ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Lockout time: %" PRIu32 " s",
                         static_cast<uint32_t>(${panel_lock_lockout_time}));
@@ -194,7 +194,7 @@ script:
             goto_page->execute(get_page_id("screensaver"));
           }  // if (mode == PIN)
 
-  # Auto-lock: locks the panel after the delay set in `Panel lock auto-lock`, counted from when the screensaver
+  # Auto-lock: locks the panel after `Timeout Panel Lock` (seconds, 0 = disabled), counted from when the screensaver
   # opens. Only with a PIN, so the panel can always be unlocked on its keypad, also without Home Assistant.
   - id: panel_lock_auto_lock_timer
     mode: restart
@@ -203,15 +203,15 @@ script:
           condition:
             lambda: |-
               return !panel_locked and panel_lock_pin_valid(id(panel_lock_pin)) and
-                     panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).active_index()) != UINT32_MAX and current_page_id == get_page_id("screensaver");
+                     panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state) != UINT32_MAX and current_page_id == get_page_id("screensaver");
           then:
-            - delay: !lambda return panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).active_index());
+            - delay: !lambda return panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state);
             - lambda: |-
-                // Checked again: the PIN, the option or the page may have changed meanwhile
+                // Checked again: the PIN, the timeout or the page may have changed meanwhile
                 if (panel_locked or !panel_lock_pin_valid(id(panel_lock_pin))) return;
-                if (panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).active_index()) == UINT32_MAX) return;
+                if (panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state) == UINT32_MAX) return;
                 if (current_page_id != get_page_id("screensaver")) return;
-                ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Auto-lock after %s", id(panel_lock_auto_lock).current_option().c_str());
+                ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Auto-lock after %.0f s on the screensaver", id(panel_lock_auto_lock).state);
                 fire_ha_event("panel_lock", {{"event", "auto_locked"}});
                 panel_lock_set->execute(true, false);
 
@@ -318,30 +318,26 @@ script:
           panel_lock_keypad_countdown->stop();
           panel_lock_wrong_pin->stop();
 
-select:
-  # Locks the panel after it has been on the screensaver for this long. Only with a PIN set.
-  # The options' order is used by `panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).active_index())` (see `globals` above).
+number:
+  # Locks the panel after it has been on the screensaver for this long (0 = disabled). Only with a PIN set.
   - id: panel_lock_auto_lock
-    name: Panel lock auto-lock
+    name: Timeout Panel Lock
     platform: template
     icon: mdi:lock-clock
     entity_category: config
-    optimistic: true
+    min_value: 0
+    max_value: 86400
+    initial_value: 0
+    step: 1
     restore_value: true
-    initial_option: "Off"
-    options:
-      - "Off"
-      - Immediately
-      - 1 min
-      - 5 min
-      - 15 min
-      - 30 min
-      - 60 min
+    optimistic: true
+    unit_of_measurement: "s"
+    update_interval: never
     on_value:
       then:
         - lambda: |-
-            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Auto-lock: %s", x.c_str());
-            panel_lock_auto_lock_timer->execute();  // Starts again with the new delay when on the screensaver
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Timeout Panel Lock: %.0f s", x);
+            panel_lock_auto_lock_timer->execute();  // Starts again with the new timeout when on the screensaver
 
 switch:
   # Whether the hardware buttons keep working (relays, Home Assistant actions) while the panel is locked
