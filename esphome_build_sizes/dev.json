@@ -1,5 +1,5 @@
 {
-  "commit": "85d1355f0e1b1600f9c02a4a39caa64b34faaba3",
+  "commit": "746427964c0d984e5d08f874bf7fcfa59705b3f8",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1198496,
@@ -12,27 +12,27 @@
       "ram_used": 63877
     },
     "BLE Tracker": {
-      "flash_used": 1570960,
+      "flash_used": 1570944,
       "flash_total": 1835008,
       "ram_used": 85545
     },
     "Bluetooth Proxy": {
-      "flash_used": 1627040,
+      "flash_used": 1627024,
       "flash_total": 1835008,
       "ram_used": 87609
     },
     "Climate Cool": {
-      "flash_used": 1231136,
+      "flash_used": 1231120,
       "flash_total": 1835008,
       "ram_used": 64917
     },
     "Climate Cool + Bluetooth Proxy": {
-      "flash_used": 1658960,
+      "flash_used": 1658944,
       "flash_total": 1835008,
       "ram_used": 88585
     },
     "Climate Dual": {
-      "flash_used": 1231488,
+      "flash_used": 1231472,
       "flash_total": 1835008,
       "ram_used": 64925
     },
@@ -42,7 +42,7 @@
       "ram_used": 64917
     },
     "Climate Heat + Backup": {
-      "flash_used": 1232368,
+      "flash_used": 1232352,
       "flash_total": 1835008,
       "ram_used": 65069
     },
@@ -72,12 +72,12 @@
       "ram_used": 66693
     },
     "Display as a Light": {
-      "flash_used": 1214624,
+      "flash_used": 1214608,
       "flash_total": 1835008,
       "ram_used": 64149
     },
     "ESPectre": {
-      "flash_used": 1306416,
+      "flash_used": 1306400,
       "flash_total": 1835008,
       "ram_used": 65437
     },
@@ -87,7 +87,7 @@
       "ram_used": 84213
     },
     "Standard": {
-      "flash_used": 1134144,
+      "flash_used": 1134128,
       "flash_total": 1835008,
       "ram_used": 61341
     },
