@@ -165,5 +165,6 @@ These are covered in the page of the feature they belong to:
 | Climate add-on, including the backup mode | [Add-on: Climate](addon_climate.md#configuration) |
 | `cover_device_class`, `interlock_wait_time` | [Add-on: Cover](addon_cover.md#substitutions) |
 | `espectre_*` | [Add-on: ESPectre](addon_espectre.md#configuration) |
+| `panel_lock_max_attempts`, `panel_lock_lockout_time` | [Add-on: Panel Lock](addon_panel_lock.md#configuration) |
 | TFT upload add-on, including `include_action_upload_tft` and `include_button_scan_baud_rate` | [Add-on: Upload TFT](addon_upload_tft.md#configuration) |
 <!-- markdownlint-enable MD013 -->

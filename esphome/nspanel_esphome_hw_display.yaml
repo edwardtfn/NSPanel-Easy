@@ -972,6 +972,14 @@ text_sensor:
               return;
             }
 
+            #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+            // While the panel is locked, only the keypad that unlocks it is handled: nothing reaches Home Assistant
+            if (!panel_lock_allows_display_event(params[0])) {
+              ESP_LOGD("${TAG_HW_DISPLAY}", "Panel locked: event from '%s' ignored", params[0].c_str());
+              return;
+            }  // if (!panel_lock_allows_display_event)
+            #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+
             // Call new CSV handler
             event_from_display->execute(params, static_cast<uint8_t>(params.size()));
 ...
