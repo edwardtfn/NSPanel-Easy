@@ -614,6 +614,7 @@ script:
           // Kept on while a wake-up sensor is active: the timers are reset once it is released
           if (wakeup_sensors_active()) return;
           #endif  // NSPANEL_EASY_SUBSCRIBE
+          if (display_keep_on) return;  // Kept on, e.g. by a notification: the timers are reset once it is released
           if (
                 timeout_dim->state >= 1 and
                 current_page_id != get_page_id("screensaver") and

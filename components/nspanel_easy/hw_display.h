@@ -81,6 +81,14 @@ extern bool brightness_auto_hold;
  * One-shot: consumed by the page change, or by `wakeup` when it does not change the page.
  */
 extern bool brightness_auto_hold_armed;
+/**
+ * @brief Keeps the display on: no dimming and no sleep while raised.
+ *
+ * Raised for a set time when a notification is shown with `notification_keep_on` (#189), and released when
+ * that time ends or the notification is closed. Whoever releases it resets the timers, so the display dims
+ * and sleeps again from that moment.
+ */
+extern bool display_keep_on;
 
 /**
  * @brief Announce an automatic page change or wake-up, right before starting it.

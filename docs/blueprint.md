@@ -395,6 +395,33 @@ Additionally there is the possibility to choose an icon of your choice for the E
 
 Of course there is also the possibility to enter a label for each of the 4 pages and the alignment for the values on the entities pages.
 
+## Actionable notifications
+
+In the **Notifications** section, up to 4 actionable notifications show an alert on the panel when an entity changes,
+for example a smoke detector, a water leak sensor or a doorbell, and run your actions when the alert is answered on the panel.
+Each notification's settings appear once its entity is selected.
+
+| Setting | What it does |
+| :- | :- |
+| Entity | The entity that shows the notification. Leave empty to disable the notification. |
+| Show on state | The state that shows the notification, `on` by default. Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity. |
+| Title and Message | The text shown. Templates are accepted. The notification is not shown when the message is empty. |
+| Sound | Panel setting (the **Sound - Notification** switch, off by default), play once, or repeat every 5 seconds until read. The last two play even with that switch off. |
+| Close after | The notification is cleared on its own after this time, without running any action. `0` keeps it until it is answered. |
+| Keep the display on | The display stays on at its regular brightness for this time, or until the notification is closed. `0` follows the usual display timeouts. |
+| Accept action | Runs when the check mark is pressed on the panel, e.g. unlock the door. |
+| Dismiss action | Runs when the cross is pressed on the panel. |
+
+Either button closes the notification, so an action cannot run later from an old notification.
+A state change from or to `unknown` or `unavailable` shows nothing, so a notification does not appear again when an entity comes back after a restart.
+When an entity is used by more than one notification, the first one set for the new state is shown.
+
+A new notification replaces the one on the screen, and its actions replace the previous ones.
+The buttons keep their icons (check mark and cross); custom button labels are not supported yet.
+
+To show notifications from your own automations instead, see the [`notification_show` action](api.md#notification-show-action-notification_show)
+and its [actionable notification options](api.md#actionable-notifications).
+
 ## Versioning
 
 ### Version check - Ignore older ESPHome firmware
