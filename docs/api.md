@@ -620,6 +620,13 @@ data:
 > ensuring the data is accessible on the panel even without Wi-Fi connectivity.
 > To update the QR Code information without immediately displaying it, call this action with `show: false`.
 > This allows for seamless updates to the QR Code content without disrupting the current user interface.
+
+> [!IMPORTANT]
+> The Blueprint sends its QR Code settings whenever the panel boots or the automation is reloaded,
+> also when they are empty: an empty QR code hides the QR Code button on the Home page.
+> A QR code sent with this action is therefore replaced at that point.
+> To keep a QR code of your own, set it through the Blueprint instead, for example with a text entity as the QR Code content entity.
+> An empty `qrcode` hides the QR Code button and leaves the QR Code page if it is open.
 <!-- markdownlint-enable MD028 -->
 
 ### RTTTL Play Action: `rtttl_play`
