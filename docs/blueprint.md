@@ -226,9 +226,9 @@ The button shows an icon for the active fan mode (`auto`, `off`, `low`, `medium`
 
 ## QR Code
 
-### Activate QR Code (Optional)
-
-Activates the QR Code page and shows the QR Code button on the Home page.
+The QR Code button on the Home page, which opens the QR Code page, shows by itself when a QR code is set:
+from the content entity, or from the fallback static value when no entity is selected or it is unavailable.
+When both are empty, the button is hidden.
 
 ### QR Code content (Optional)
 

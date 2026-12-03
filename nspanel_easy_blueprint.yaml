@@ -9586,16 +9586,15 @@ actions:
                                       else
                                         qrcode_fallback_value
                                     }}
+                              # Always sent, also when empty: the panel hides the QR code button when it gets an empty value
                               - alias: Call QR code action
-                                if: '{{ qrcode_value is string and qrcode_value | length > 0 }}'
-                                then:
-                                  - action: 'esphome.{{ action_prefix }}_qrcode'
-                                    data:
-                                      title: !input qrcode_label
-                                      qrcode: '{{ qrcode_value }}'
-                                      show: false
-                                    continue_on_error: true
-                                  - *delay_boot
+                                action: 'esphome.{{ action_prefix }}_qrcode'
+                                data:
+                                  title: !input qrcode_label
+                                  qrcode: '{{ qrcode_value if qrcode_value is string else "" }}'
+                                  show: false
+                                continue_on_error: true
+                              - *delay_boot
 
                       - alias: Relay settings
                         sequence:
