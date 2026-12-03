@@ -343,6 +343,7 @@ script:
               ESP_LOGV("${TAG_HW_DISPLAY}", "Event sent");
             } else if (page != "button" and
                         page != "home" and
+                        page != "keyb_num" and  // Carries a PIN: handled by its page package, never sent as is
                         page != "light" and
                         page != "switch") {
               // Generic event

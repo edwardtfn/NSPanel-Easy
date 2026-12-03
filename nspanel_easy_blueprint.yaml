@@ -5641,7 +5641,7 @@ blueprint:
 
 
             Notifications can also be shown from your own automations, with the `notification_show` action.
-            See the [API documentation](https://github.com/edwardtfn/NSPanel-Easy/blob/main/docs/api.md#notification_show).
+            See the [API documentation](https://github.com/edwardtfn/NSPanel-Easy/blob/main/docs/api.md#notification-show-action-notification_show).
           default: []
           selector:
             entity:
@@ -6775,28 +6775,28 @@ triggers:
 
   - triggers:  # Actionable notifications (#189)
       - alias: Actionable notification 1
-        id: actionable_notification
+        id: actionable_notification_1
         trigger: state
         entity_id: !input actionable_notification01_entity
         not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 2
-        id: actionable_notification
+        id: actionable_notification_2
         trigger: state
         entity_id: !input actionable_notification02_entity
         not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 3
-        id: actionable_notification
+        id: actionable_notification_3
         trigger: state
         entity_id: !input actionable_notification03_entity
         not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 4
-        id: actionable_notification
+        id: actionable_notification_4
         trigger: state
         entity_id: !input actionable_notification04_entity
         not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
@@ -7028,6 +7028,12 @@ triggers:
         trigger: state
         entity_id: !input climate
         attribute: icon
+
+      - alias: Climate entity - Color
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: color
 
       - alias: Climate entity - Current temperature
         id: climate_state
@@ -7402,13 +7408,19 @@ conditions:
   - >  # The panel draws the home page values itself: their triggers are only needed for the graph page
     {{ trigger.id not in ["home_values_state"] or pages.current == pages.graph }}
   - >  # Actionable notifications: only the state set for a notification shows it (#189)
-    {{
-      trigger.id != "actionable_notification" or
-      actionable_notifications_when
-        | selectattr("entity", "eq", trigger.entity_id)
-        | selectattr("state", "in", ["", trigger.to_state.state])
-        | list | count > 0
-    }}
+    {#- When several notifications use the same entity, each of their triggers fires for the same change:
+        only the trigger of the first notification set for this state goes on, so it is shown once. #}
+    {%- if trigger.id is not match "actionable_notification_" -%}
+      true
+    {%- else -%}
+      {%- set ns = namespace(tag=0) -%}
+      {%- for item in actionable_notifications_when -%}
+        {%- if ns.tag == 0 and item.entity == trigger.entity_id and item.state in ["", trigger.to_state.state] -%}
+          {%- set ns.tag = loop.index -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.tag > 0 and ns.tag == (trigger.id | replace("actionable_notification_", "") | int(0)) }}
+    {%- endif -%}
   - >  # Do not update values when page utilities is not visible
     {{ trigger.id != "utilities_page" or pages.current == pages.utilities }}
   - >  # Do not update values when page entities is not visible
@@ -13808,44 +13820,56 @@ actions:
       - alias: Show actionable notification  # (#189)
         conditions:
           - condition: trigger
-            id: actionable_notification
+            id:
+              - actionable_notification_1
+              - actionable_notification_2
+              - actionable_notification_3
+              - actionable_notification_4
         sequence:
           - variables:
-              # First notification set for this entity and state; tags 1 to 4 are the notification numbers
-              actionable_notification_tag: >-
-                {%- set ns = namespace(tag=0) -%}
-                {%- for item in actionable_notifications_when -%}
-                  {%- if ns.tag == 0 and item.entity == trigger.entity_id and item.state in ["", trigger.to_state.state] -%}
-                    {%- set ns.tag = loop.index -%}
-                  {%- endif -%}
-                {%- endfor -%}
-                {{ ns.tag }}
-          - condition: '{{ actionable_notification_tag | int(0) > 0 }}'
-          - variables:
-              # Rendered only here, so templates in the title and message read the states of this moment
-              actionable_notifications:
-                - label: !input actionable_notification01_label
-                  message: !input actionable_notification01_message
-                  sound: !input actionable_notification01_sound
-                  timeout: !input actionable_notification01_timeout
-                  keep_on: !input actionable_notification01_keep_on
-                - label: !input actionable_notification02_label
-                  message: !input actionable_notification02_message
-                  sound: !input actionable_notification02_sound
-                  timeout: !input actionable_notification02_timeout
-                  keep_on: !input actionable_notification02_keep_on
-                - label: !input actionable_notification03_label
-                  message: !input actionable_notification03_message
-                  sound: !input actionable_notification03_sound
-                  timeout: !input actionable_notification03_timeout
-                  keep_on: !input actionable_notification03_keep_on
-                - label: !input actionable_notification04_label
-                  message: !input actionable_notification04_message
-                  sound: !input actionable_notification04_sound
-                  timeout: !input actionable_notification04_timeout
-                  keep_on: !input actionable_notification04_keep_on
-          - variables:
-              actionable_notification: '{{ actionable_notifications[actionable_notification_tag | int - 1] }}'
+              # Tags 1 to 4 are the notification numbers. The trigger already went through only for the first
+              # notification set for this entity and state (see the conditions of the automation)
+              actionable_notification_tag: '{{ trigger.id | replace("actionable_notification_", "") | int(0) }}'
+              actionable_notification: {}
+          # Only the inputs of this notification are rendered, at this moment: a template in another notification
+          # (e.g. reading an attribute only its own entity has) cannot stop this one
+          - choose:
+              - conditions: '{{ actionable_notification_tag == 1 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification01_label
+                        message: !input actionable_notification01_message
+                        sound: !input actionable_notification01_sound
+                        timeout: !input actionable_notification01_timeout
+                        keep_on: !input actionable_notification01_keep_on
+              - conditions: '{{ actionable_notification_tag == 2 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification02_label
+                        message: !input actionable_notification02_message
+                        sound: !input actionable_notification02_sound
+                        timeout: !input actionable_notification02_timeout
+                        keep_on: !input actionable_notification02_keep_on
+              - conditions: '{{ actionable_notification_tag == 3 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification03_label
+                        message: !input actionable_notification03_message
+                        sound: !input actionable_notification03_sound
+                        timeout: !input actionable_notification03_timeout
+                        keep_on: !input actionable_notification03_keep_on
+              - conditions: '{{ actionable_notification_tag == 4 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification04_label
+                        message: !input actionable_notification04_message
+                        sound: !input actionable_notification04_sound
+                        timeout: !input actionable_notification04_timeout
+                        keep_on: !input actionable_notification04_keep_on
           # Templates can render as numbers, so the title and message are taken as strings
           - condition: '{{ actionable_notification.message is not none and actionable_notification.message | string | length > 0 }}'
           # One-shot options, applied by the panel to the next notification only

@@ -64,9 +64,21 @@ display:
       then:
         - lambda: |-
             if (page_id != get_page_id("notification")) return;
-            if (touch_event) return;  // Only act with release
-            // The tag tells the sender which notification was answered (#189). Read before the notification
-            // is cleared, which resets it
+            if (component_id != 7 and component_id != 8) return;  // Only bt_accept and bt_clear
+            // The tag tells the sender which notification was answered (#189). It is taken on the press, so a
+            // notification shown between the press and the release is not answered by it
+            static int32_t pressed_tag = -1;  // -1: no press seen on these buttons
+            if (touch_event) {
+              pressed_tag = notification_options.tag;
+              return;  // Only act with release
+            }  // if (touch_event)
+            const int32_t press_tag = pressed_tag;
+            pressed_tag = -1;
+            if (press_tag != static_cast<int32_t>(notification_options.tag)) {
+              ESP_LOGW("${TAG_PAGE_NOTIFICATION}", "Notification changed while pressed: ignored");
+              return;
+            }  // if (press_tag != tag)
+            // Read before the notification is cleared, which resets it
             const uint16_t tag = notification_options.tag;
             const std::string tag_str = (tag > 0) ? std::to_string(tag) : std::string();
             switch (component_id) {
@@ -273,7 +285,7 @@ script:
           notification_alert_start->stop();
           notification_timeout_run->stop();
           notification_keep_on_run->stop();
-          notification_keep_on_release->stop();
+          notification_keep_on_release->execute();  // Not only stopped: it also lowers `display_keep_on`
           notification_sound_repeat_run->stop();
 
   - id: !extend stop_page_constructors
