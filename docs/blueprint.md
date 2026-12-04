@@ -126,6 +126,8 @@ Calibration pauses and keeps the current correction when:
 
 The relays and the display backlight warm the panel, so its reading rises a while after a relay switches on or the display brightens,
 and falls again, with a delay, after it switches off or dims.
+The panel itself also warms up after each boot, from its processor, Wi-Fi and Bluetooth, and more with some add-ons such as ESPectre,
+until its reading settles at a steady offset, usually within an hour.
 The calibration above follows these changes only slowly, so the panel can also compensate them on its own, without Home Assistant.
 It is off by default: set how much each source warms the sensor with the `temp_self_heating_*` [substitutions](substitutions.md#advanced).
 
@@ -135,10 +137,12 @@ The panel subtracts the estimated heat from its reading, and the calibration the
 
 To find the values, compare the panel's reading with a reference sensor next to it, with nothing else changing:
 switch a relay on for an hour, then off, and note how far the reading moves and how fast; do the same with the display at full brightness and asleep.
+For the warm-up after a boot, restart a panel that has been off for a while, and note how far its reading rises above the reference and how fast.
+A Temperature Correction set for that offset alone is right once the panel has warmed up, but too low during the first hour after each boot.
 
 > [!NOTE]
 > The heat of a relay depends on the current of its load, so a relay's value only fits a load that draws about the same current.
-> The estimated heat starts from zero at boot, so after a quick restart the reading is too high at first and settles within a few time constants.
+> The estimated heat starts from zero at boot, so after a quick restart, with a panel that is still warm, the reading is too high at first and settles within a few time constants.
 
 ## Home page - Entities States
 
