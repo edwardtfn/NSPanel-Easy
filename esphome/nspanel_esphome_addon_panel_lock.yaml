@@ -296,6 +296,16 @@ script:
     then:
       - lambda: |-
           panel_lock_reset_attempts();  // A lock or unlock, also from Home Assistant, clears any lockout
+          // The lockout is over: stop its countdown now, as its cleanup would otherwise clear the PIN field of
+          // a keypad opened later (e.g. an alarm keypad). Restore the field when the lock keypad stays open.
+          if (panel_lock_keypad_countdown->is_running()) {
+            panel_lock_keypad_countdown->stop();
+            if (locked and current_page_id == get_page_id("keyb_num")) {
+              disp1->send_command("t0.borderc=7583");  // Frame color from the TFT (#18B2FF)
+              disp1->send_command("pin.pw=1");
+              disp1->set_component_text("pin", "");
+            }  // if (still on the lock keypad)
+          }  // if (panel_lock_keypad_countdown->is_running())
           const bool leave_keypad = panel_locked and !locked and system_flags.boot_completed and
                                     current_page_id == get_page_id("keyb_num");
           panel_locked = locked;

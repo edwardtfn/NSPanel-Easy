@@ -102,7 +102,7 @@ Without a PIN, a touch on the locked panel does nothing.
 ### Wrong PINs
 
 A wrong PIN clears the field and turns the keypad frame red for a moment.
-After 5 wrong PINs in a row, the keypad is blocked for 5 minutes: the PIN field shows the remaining time, and no PIN is checked until it ends.
+By default, after 5 wrong PINs in a row, the keypad is blocked for 5 minutes: the PIN field shows the remaining time, and no PIN is checked until it ends.
 Unlocking or locking from Home Assistant, or changing the PIN, ends the block right away.
 
 The limit and the time can be changed with substitutions (see [Configuration](#configuration)).
