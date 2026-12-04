@@ -311,6 +311,18 @@ extern int16_t panel_order_override;
 uint32_t panel_slot_wait_ms(uint32_t min_ms, uint32_t max_ms);
 
 /**
+ * @brief Position of this panel among the panels of the installation, as used by panel_slot_wait_ms().
+ *
+ * The position set by the user (`panel_order`) wins over the one found by the Blueprint, and a position
+ * beyond the panels found makes room for it.
+ *
+ * @param[out] index Position of this panel, from 0.
+ * @param[out] count Number of panels, at least index + 1.
+ * @return false while the number of panels is unknown (index is then the user's position, if any).
+ */
+bool panel_slot_position(uint16_t &index, uint16_t &count);
+
+/**
  * @brief Loop time at which the boot sequence started waiting for the Blueprint settings.
  *
  * @see blueprint_wait_start()
