@@ -414,6 +414,8 @@ Each notification's settings appear once its entity is selected.
 
 Either button closes the notification, so an action cannot run later from an old notification.
 A state change from or to `unknown` or `unavailable` shows nothing, so a notification does not appear again when an entity comes back after a restart.
+The exception is an `event` entity, such as a doorbell, changing from `unknown`: a new one has no previous event, so its first event comes from `unknown` and shows the notification.
+An `event` entity keeps its last event across restarts, so it does not show the notification again then.
 When an entity is used by more than one notification, the first one set for the new state is shown.
 
 A new notification replaces the one on the screen, and its actions replace the previous ones.
