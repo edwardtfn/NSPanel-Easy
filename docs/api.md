@@ -557,6 +557,7 @@ Times are in seconds, and `0` (the default) turns an option off.
 | `notification_keep_on` | The display stays on at its regular brightness, without dimming or going to sleep, for this time after the notification is shown. It dims and sleeps again as usual when the time ends or the notification page is closed. |
 | `notification_sound_force` | `1` plays the notification sound even when **Sound - Notification** is off. |
 | `notification_sound_repeat` | The notification sound plays again at this interval while the notification is unread and its page is open. It needs **Sound - Notification** to be on, or `notification_sound_force`. It stops when the notification is answered, closed, or cleared. |
+| `notification_sound_duration` | With `notification_sound_repeat`, the sound goes silent after this time since the notification was shown, while the notification stays until it is answered, closed or cleared. `0` repeats it until then. |
 | `notification_tag` | A number from `1` to `65535`, sent back in the button events (see below), so your automation knows which notification was answered. A notification with a tag is cleared by either button. Tags `1` to `4` are used by the Blueprint's actionable notifications. |
 <!-- markdownlint-enable MD013 -->
 

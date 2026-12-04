@@ -69,7 +69,11 @@ Below the checklist, the details known by the display:
 | `Thermostat` | 1 when the climate page shows the embedded thermostat. `recmod` is the serial mode of the display (0 is expected). |
 | `Home` | The number of home page elements shown. |
 | `buttons` / `entities` | The number of button pages and entity pages in use. |
-| `Panel` | The position of this panel among the NSPanel Easy panels found by the Blueprint (for example `2 of 5`), used to spread their requests to Home Assistant. `(set)` when the position comes from the `panel_order` [substitution](substitutions.md), `unknown` until the Blueprint settings are received. Shown with ESPHome connected. |
+| `Panel` | The position of this panel among the NSPanel Easy panels (for example `2 of 5`). See below. |
+
+The panel position is the one found by the Blueprint, used to spread the panels' requests to Home Assistant.
+It is marked `(set)` when it comes from the `panel_order` [substitution](substitutions.md), and shows `unknown` until the Blueprint settings are received.
+It is shown with ESPHome connected.
 
 This information is useful when asking for help, so please include a picture of this page.
 

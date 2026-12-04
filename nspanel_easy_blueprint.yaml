@@ -5690,7 +5690,8 @@ blueprint:
 
             *The panel setting is the `Sound - Notification` switch of the panel, off by default.
             The other options play the sound even with that switch off.
-            A repeated sound stops when the notification is read, answered or cleared, or when the notification page is closed.*
+            A repeated sound stops when the notification is read, answered or cleared, or when the notification page is closed.
+            With a time set, it also goes silent after that time, while the notification stays until it is answered.*
           default: panel
           selector: &selector_actionable_notification_sound
             select:
@@ -5702,6 +5703,10 @@ blueprint:
                   value: once
                 - label: Repeat every 5 seconds until read
                   value: repeat
+                - label: Repeat every 5 seconds for 1 minute
+                  value: repeat_1m
+                - label: Repeat every 5 seconds for 5 minutes
+                  value: repeat_5m
         actionable_notification01_timeout:
           name: Actionable notification 1 - Close after
           visible:
@@ -13889,7 +13894,9 @@ actions:
                 - id: notification_sound_force
                   val: '{{ 0 if actionable_notification.sound == "panel" else 1 }}'
                 - id: notification_sound_repeat
-                  val: '{{ 5 if actionable_notification.sound == "repeat" else 0 }}'
+                  val: '{{ 5 if actionable_notification.sound in ["repeat", "repeat_1m", "repeat_5m"] else 0 }}'
+                - id: notification_sound_duration
+                  val: '{{ {"repeat_1m": 60, "repeat_5m": 300}.get(actionable_notification.sound, 0) }}'
                 - id: notification_tag
                   val: '{{ actionable_notification_tag | int }}'
               sequence:
