@@ -37,6 +37,7 @@ api:
             notification_text = message.c_str();
             // The one-shot options sent right before apply to this notification only (#189)
             notification_options = notification_options_next;
+            notification_serial++;
             notification_options_next = NotificationOptions{};
             notification_refresh->execute(true);
             if (current_page_id == get_page_id("notification")) {
@@ -65,19 +66,22 @@ display:
         - lambda: |-
             if (page_id != get_page_id("notification")) return;
             if (component_id != 7 and component_id != 8) return;  // Only bt_accept and bt_clear
-            // The tag tells the sender which notification was answered (#189). It is taken on the press, so a
-            // notification shown between the press and the release is not answered by it
-            static int32_t pressed_tag = -1;  // -1: no press seen on these buttons
+            // The button answers the notification shown when it was pressed: a notification shown between the
+            // press and the release, even with the same tag, is not answered by it
+            static bool pressed = false;           // A press was seen on these buttons
+            static uint32_t pressed_serial = 0;    // `notification_serial` at the press
             if (touch_event) {
-              pressed_tag = notification_options.tag;
+              pressed = true;
+              pressed_serial = notification_serial;
               return;  // Only act with release
             }  // if (touch_event)
-            const int32_t press_tag = pressed_tag;
-            pressed_tag = -1;
-            if (press_tag != static_cast<int32_t>(notification_options.tag)) {
+            const bool press_matches = pressed and pressed_serial == notification_serial;
+            pressed = false;
+            if (!press_matches) {
               ESP_LOGW("${TAG_PAGE_NOTIFICATION}", "Notification changed while pressed: ignored");
               return;
-            }  // if (press_tag != tag)
+            }  // if (!press_matches)
+            // The tag tells the sender which notification was answered (#189)
             // Read before the notification is cleared, which resets it
             const uint16_t tag = notification_options.tag;
             const std::string tag_str = (tag > 0) ? std::to_string(tag) : std::string();
@@ -285,7 +289,9 @@ script:
           notification_alert_start->stop();
           notification_timeout_run->stop();
           notification_keep_on_run->stop();
-          notification_keep_on_release->execute();  // Not only stopped: it also lowers `display_keep_on`
+          notification_keep_on_release->stop();
+          // Lowered without resetting the timers, which `stop_all` keeps stopped (e.g. during an update)
+          display_keep_on = false;
           notification_sound_repeat_run->stop();
 
   - id: !extend stop_page_constructors

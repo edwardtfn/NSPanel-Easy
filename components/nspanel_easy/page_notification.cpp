@@ -20,6 +20,7 @@ uint16_t notification_icon_color_unread = 63488;
 
 NotificationOptions notification_options_next;
 NotificationOptions notification_options;
+uint32_t notification_serial = 0;
 
 bool notification_option_set(const std::string &id, int32_t val) {
   const uint16_t value = static_cast<uint16_t>(std::clamp<int32_t>(val, 0, UINT16_MAX));

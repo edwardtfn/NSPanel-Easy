@@ -38,6 +38,10 @@ extern NotificationOptions notification_options_next;
 /// Options of the notification currently shown. Reset when it is cleared.
 extern NotificationOptions notification_options;
 
+/// Counts the notifications shown, so a button press is matched to the notification it was made on, also when a
+/// later one has the same tag. Wraps around, which is harmless: only equality with the value at the press counts.
+extern uint32_t notification_serial;
+
 /**
  * @brief Set one of the one-shot options for the next notification.
  *
