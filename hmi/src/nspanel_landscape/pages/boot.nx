@@ -146,7 +146,7 @@ on tm_status.timer:
   {
     sys1++
   }
-  va1.txt+=" shown   Button pages "
+  va1.txt+=", buttons "
   covx sys1,va0.txt,0,0
   va1.txt+=va0.txt
   sys1=0
@@ -166,9 +166,14 @@ on tm_status.timer:
   {
     sys1++
   }
-  va1.txt+="   Entity pages "
+  va1.txt+=", entities "
   covx sys1,va0.txt,0,0
   va1.txt+=va0.txt
+  // Position of this panel among the panels of the installation, sent by ESPHome (#908)
+  if(panel_slot.txt!="")
+  {
+    va1.txt+="   Panel "+panel_slot.txt
+  }
   if(stat_body.txt!=va1.txt)
   {
     stat_body.txt=va1.txt

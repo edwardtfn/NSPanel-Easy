@@ -476,3 +476,10 @@ x = 18
 y = 250
 w = 288
 h = 26
+
+[[component]]
+name = "panel_slot"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 24

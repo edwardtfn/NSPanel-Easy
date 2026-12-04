@@ -398,9 +398,11 @@ script:
           // Rows 2 to 7, as last sent: the mark and the value
           static std::string shown[6];
           static std::string shown_name;
+          static std::string shown_slot;
           if (force) {
             for (auto &row : shown) row.clear();
             shown_name.clear();
+            shown_slot.clear();
           }
 
           // The panel's name in the title, to tell the panels apart on photos (#841). Without ESPHome, the
@@ -525,6 +527,28 @@ script:
           show(6, STATUS_NONE, "-");
           show(7, STATUS_NONE, "-");
           #endif  // NSPANEL_EASY_SUBSCRIBE
+
+          // Position of this panel among the panels of the installation (#908), as used to spread their requests
+          // to Home Assistant, marked "(set)" when given by `panel_order`. Shown by the display in the details,
+          // so only sent to a TFT that has the variable for it.
+          if (tft_ver_gte(version_tft->state, "${version}")) {
+            uint16_t index = 0;
+            uint16_t count = 0;
+            const bool known = panel_slot_position(index, count);
+            const char *set = (panel_order_override >= 0) ? " (set)" : "";
+            char slot[24];
+            if (known) {
+              snprintf(slot, sizeof(slot), "%u of %u%s", static_cast<unsigned>(index + 1), static_cast<unsigned>(count), set);
+            } else if (panel_order_override >= 0) {
+              snprintf(slot, sizeof(slot), "%u%s", static_cast<unsigned>(index + 1), set);
+            } else {
+              snprintf(slot, sizeof(slot), "unknown");
+            }  // if (known)
+            if (shown_slot != slot) {
+              shown_slot = slot;
+              disp1->send_command_printf("panel_slot.txt=\"%s\"", slot);
+            }  // if (slot changed)
+          }  // if (TFT with the panel position)
 
   - id: !extend page_change
     then:
