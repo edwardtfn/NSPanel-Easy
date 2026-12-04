@@ -12,8 +12,10 @@
  *
  * The relays and the display backlight warm the board around the temperature sensor, so the
  * reading rises after a relay switches on or the display brightens, and falls again, with some
- * delay, after it switches off or dims. Each source is modelled as a first-order lag: its level
- * (0 to 1: a relay off or on, the backlight from 0 to 100%) is filtered with its time constant,
+ * delay, after it switches off or dims. The panel itself (CPU, Wi-Fi, Bluetooth, and add-ons such
+ * as ESPectre) also warms up after each boot, to a steady offset. Each source is modelled as a
+ * first-order lag: its level (0 to 1: a relay off or on, the backlight from 0 to 100%, the panel
+ * itself always 1) is filtered with its time constant,
  * and the filtered level times the source's gain (the rise at the sensor once the source has been
  * at full level for a long time) is its share of the compensation. The compensation is the sum of
  * the shares, subtracted from the reading.
@@ -33,9 +35,10 @@ enum class SelfHeatingSource : uint8_t {
   RELAY_1 = 0,    ///< Relay 1 (coil and load current)
   RELAY_2 = 1,    ///< Relay 2 (coil and load current)
   BACKLIGHT = 2,  ///< Display backlight
+  BOOT = 3,       ///< The panel itself since boot (CPU, Wi-Fi, Bluetooth, add-ons): always at full level
 };
 
-static constexpr uint8_t SELF_HEATING_SOURCES = 3;  ///< Number of entries in SelfHeatingSource
+static constexpr uint8_t SELF_HEATING_SOURCES = 4;  ///< Number of entries in SelfHeatingSource
 
 /// @brief Thermal model of one heat source.
 struct SelfHeatingModel {

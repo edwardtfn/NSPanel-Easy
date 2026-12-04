@@ -105,6 +105,7 @@ substitutions:
   # Compensate the panel's own heat at its temperature sensor (experimental, off by default)
   temp_self_heating_relay_1: '0.8'
   temp_self_heating_backlight: '1.5'
+  temp_self_heating_boot: '1.6'
 
 switch:
   # Expose relay local control switch to Home Assistant
