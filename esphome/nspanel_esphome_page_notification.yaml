@@ -38,6 +38,7 @@ api:
             // The one-shot options sent right before apply to this notification only (#189)
             notification_options = notification_options_next;
             notification_serial++;
+            notification_shown_ms = millis();
             notification_options_next = NotificationOptions{};
             notification_refresh->execute(true);
             if (current_page_id == get_page_id("notification")) {
@@ -198,7 +199,8 @@ script:
           display_keep_on = false;
           timer_reset_all->execute();  // Dims and sleeps again from now
 
-  # Plays the notification sound again at the notification's repeat interval, while it is unread.
+  # Plays the notification sound again at the notification's repeat interval, while it is unread and,
+  # when the notification has a sound duration, until that time has passed since it was shown.
   # Stopped when the notification page is closed, or when the notification is read or cleared.
   - id: notification_sound_repeat_run
     mode: restart
@@ -206,11 +208,17 @@ script:
       - while:
           condition:
             - lambda: |-
-                return notification_options.sound_repeat > 0 and notification_unread->state and !notification_text.empty();
+                return notification_options.sound_repeat > 0 and notification_unread->state and
+                       !notification_text.empty() and !notification_sound_duration_reached();
           then:
             - delay: !lambda return static_cast<uint32_t>(notification_options.sound_repeat) * 1000;
             - lambda: |-
-                if (notification_unread->state and !notification_text.empty()) notification_play_sound->execute();
+                if (!notification_unread->state or notification_text.empty()) return;
+                if (notification_sound_duration_reached()) {
+                  ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Sound duration reached: silent");
+                  return;  // The loop ends at its next check
+                }  // if (notification_sound_duration_reached())
+                notification_play_sound->execute();
 
   - id: notification_clear
     mode: single

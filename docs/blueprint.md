@@ -406,11 +406,14 @@ Each notification's settings appear once its entity is selected.
 | Entity | The entity that shows the notification. Leave empty to disable the notification. |
 | Show on state | The state that shows the notification, `on` by default. Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity. |
 | Title and Message | The text shown. Templates are accepted. The notification is not shown when the message is empty. |
-| Sound | Panel setting (the **Sound - Notification** switch, off by default), play once, or repeat every 5 seconds until read. The last two play even with that switch off. |
+| Sound | Panel setting (the **Sound - Notification** switch, off by default), play once, or repeat every 5 seconds (until read, or for 1 or 5 minutes). See below. |
 | Close after | The notification is cleared on its own after this time, without running any action. `0` keeps it until it is answered. |
 | Keep the display on | The display stays on at its regular brightness for this time, or until the notification is closed. `0` follows the usual display timeouts. |
 | Accept action | Runs when the check mark is pressed on the panel, e.g. unlock the door. |
 | Dismiss action | Runs when the cross is pressed on the panel. |
+
+All sound options but the panel setting play even with the **Sound - Notification** switch off.
+A sound repeated for 1 or 5 minutes goes silent after that time, while the notification stays until it is answered.
 
 Either button closes the notification, so an action cannot run later from an old notification.
 A state change from or to `unknown` or `unavailable` shows nothing, so a notification does not appear again when an entity comes back after a restart.
