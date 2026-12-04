@@ -31,12 +31,21 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: '0'  # Must be quoted: ESPHome expects the C++ initializer as a string
+  - id: climate_backup_chip_shown  # True while the climate chip shows the backup instead of its own content
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: climate_backup_chip_saved  # The climate chip as it was when the backup engaged, restored when it disengages
+    type: nspanel_easy::ChipState
+    restore_value: false
+    initial_value: 'nspanel_easy::ChipState{}'
 
 climate:
   - id: !extend thermostat_embedded
     on_state:
       then:
         - script.execute: climate_backup_sync
+        - script.execute: climate_backup_chip
 
 switch:
   # While the backup is active, the thermostat owns the backup relays: revert any external change (e.g. hardware buttons)
@@ -62,6 +71,7 @@ script:
               ESP_LOGW("${TAG_ADDON_CLIMATE_BACKUP}", "Home Assistant is back. Backup climate disengaged");
               relay_${backup_heater_relay}->turn_off();
               relay_${backup_cooler_relay}->turn_off();
+              climate_backup_chip->execute();
             }  // if (id(climate_backup_active))
             return;
           }  // if (api_server->is_connected_with_state_subscription())
@@ -76,6 +86,52 @@ script:
           id(climate_backup_active) = true;
           ESP_LOGW("${TAG_ADDON_CLIMATE_BACKUP}", "Home Assistant unavailable. Backup climate engaged");
           climate_backup_sync->execute();
+          climate_backup_chip->execute();
+
+  # While the backup is active, the climate chip shows it (#517): the action in color while heating or cooling,
+  # and a gray thermostat otherwise. With the Wi-Fi icon showing Home Assistant as unavailable, this tells that the
+  # panel is in control. The chip shown before is kept and restored when the backup disengages, and Home Assistant
+  # updates it again once connected.
+  - id: climate_backup_chip
+    mode: single
+    then:
+      - lambda: |-
+          ChipState &the_chip = chip_states[CHIP_IDX_CLIMATE];
+          if (!id(climate_backup_active)) {
+            if (!id(climate_backup_chip_shown)) return;
+            id(climate_backup_chip_shown) = false;
+            the_chip = id(climate_backup_chip_saved);
+            ESP_LOGD("${TAG_ADDON_CLIMATE_BACKUP}", "Climate chip restored");
+            chip_render(CHIP_IDX_CLIMATE);
+            // The embedded thermostat owns the chip when it is the main climate: draw its current state
+            if (id(is_embedded_thermostat)) update_climate_chip->execute();
+            return;
+          }  // if (!id(climate_backup_active))
+
+          if (!id(climate_backup_chip_shown)) {
+            id(climate_backup_chip_saved) = the_chip;
+            id(climate_backup_chip_shown) = true;
+          }  // if (!id(climate_backup_chip_shown))
+
+          const climate::ClimateAction action = thermostat_embedded->action;
+          const char *icon = Icons::MDI_THERMOSTAT;
+          uint16_t color = Colors::RGB565_GRAY;
+          if (action == climate::CLIMATE_ACTION_HEATING) {
+            icon = climate_action_icons[nspanel_easy::CLIMATE_ACTION_HEATING].icon;
+            color = climate_action_icons[nspanel_easy::CLIMATE_ACTION_HEATING].color;
+          } else if (action == climate::CLIMATE_ACTION_COOLING) {
+            icon = climate_action_icons[nspanel_easy::CLIMATE_ACTION_COOLING].icon;
+            color = climate_action_icons[nspanel_easy::CLIMATE_ACTION_COOLING].color;
+          }  // if (action)
+
+          const bool changed = !the_chip.visible or the_chip.color != color or strcmp(the_chip.icon, icon) != 0;
+          if (!changed) return;
+          strncpy(the_chip.icon, icon, sizeof(the_chip.icon) - 1);
+          the_chip.icon[sizeof(the_chip.icon) - 1] = '\0';
+          the_chip.color = color;
+          the_chip.visible = true;
+          ESP_LOGD("${TAG_ADDON_CLIMATE_BACKUP}", "Climate chip shows the backup");
+          chip_render(CHIP_IDX_CLIMATE);
 
   # Mirrors the embedded thermostat action to the backup relays while the backup is active
   - id: climate_backup_sync

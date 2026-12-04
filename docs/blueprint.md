@@ -226,9 +226,9 @@ The button shows an icon for the active fan mode (`auto`, `off`, `low`, `medium`
 
 ## QR Code
 
-### Activate QR Code (Optional)
-
-Activates the QR Code page and shows the QR Code button on the Home page.
+The QR Code button on the Home page, which opens the QR Code page, shows by itself when a QR code is set:
+from the content entity, or from the fallback static value when no entity is selected or it is unavailable.
+When both are empty, the button is hidden.
 
 ### QR Code content (Optional)
 
@@ -268,6 +268,12 @@ Currently available: Home (default) and Screen saver (sleep) page.
 If none of the selected pages is valid, the labels are displayed on the home page.
 The labels are not visible on the US landscape model.
 
+### Labels Size
+
+Size of the labels of the hardware buttons: **Normal** (default) or **Large**.
+The large labels are easier to read from a distance, with a 26 px font for text and 32 px for icons (instead of 18 px and 24 px).
+They fit fewer characters in the same width, so keep the text short.
+
 ### Activate Relay x local Fallback (Optional)
 
 Normally, the internal relays of the NSPanels are triggered via HA.
@@ -303,7 +309,7 @@ Members must support `turn_on`/`turn_off` (e.g. lights, switches, fans or covers
 Label on the screen above the corresponding hardware button, shown on the pages selected in [Labels Pages](#labels-pages).
 It can show a text or an icon:
 
-- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon.
+- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon. Only the input of the selected type is shown.
 - **Label text:** text shown when the label type is `Text` (10 characters are supported).
 - **Label icon:** icon shown when the label type is `Icon`, from the [icon cheatsheet](https://edwardtfn.github.io/NSPanel-Easy/icons/cheatsheet.html).
   If not set, the icon of the state indicator entity is used (or of the controlled entity, when no state indicator entity is set), falling back to its device class and domain icons.
@@ -388,6 +394,38 @@ The entities are numbered as follows:
 Additionally there is the possibility to choose an icon of your choice for the Entities button on the Home page.
 
 Of course there is also the possibility to enter a label for each of the 4 pages and the alignment for the values on the entities pages.
+
+## Actionable notifications
+
+In the **Notifications** section, up to 4 actionable notifications show an alert on the panel when an entity changes,
+for example a smoke detector, a water leak sensor or a doorbell, and run your actions when the alert is answered on the panel.
+Each notification's settings appear once its entity is selected.
+
+| Setting | What it does |
+| :- | :- |
+| Entity | The entity that shows the notification. Leave empty to disable the notification. |
+| Show on state | The state that shows the notification, `on` by default. Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity. |
+| Title and Message | The text shown. Templates are accepted. The notification is not shown when the message is empty. |
+| Sound | Panel setting (the **Sound - Notification** switch, off by default), play once, or repeat every 5 seconds (until read, or for 1 or 5 minutes). See below. |
+| Close after | The notification is cleared on its own after this time, without running any action. `0` keeps it until it is answered. |
+| Keep the display on | The display stays on at its regular brightness for this time, or until the notification is closed. `0` follows the usual display timeouts. |
+| Accept action | Runs when the check mark is pressed on the panel, e.g. unlock the door. |
+| Dismiss action | Runs when the cross is pressed on the panel. |
+
+All sound options but the panel setting play even with the **Sound - Notification** switch off.
+A sound repeated for 1 or 5 minutes goes silent after that time, while the notification stays until it is answered.
+
+Either button closes the notification, so an action cannot run later from an old notification.
+A state change from or to `unknown` or `unavailable` shows nothing, so a notification does not appear again when an entity comes back after a restart.
+The exception is an `event` entity, such as a doorbell, changing from `unknown`: a new one has no previous event, so its first event comes from `unknown` and shows the notification.
+An `event` entity keeps its last event across restarts, so it does not show the notification again then.
+When an entity is used by more than one notification, the first one set for the new state is shown.
+
+A new notification replaces the one on the screen, and its actions replace the previous ones.
+The buttons keep their icons (check mark and cross); custom button labels are not supported yet.
+
+To show notifications from your own automations instead, see the [`notification_show` action](api.md#notification-show-action-notification_show)
+and its [actionable notification options](api.md#actionable-notifications).
 
 ## Versioning
 

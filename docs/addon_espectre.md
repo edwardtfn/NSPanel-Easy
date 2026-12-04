@@ -5,8 +5,8 @@
 This add-on enables the use of your panel's Wi-Fi traffic to act as a motion sensor using the
 ESPectre component built into ESPHome. See [ESPectre.dev](https://espectre.dev) for details on how the module works and for its license conditions.
 
-If the display is blank, and motion is detected, the display wakes up.
-To use ESPectre only as a motion sensor in Home Assistant, without waking the display, set `espectre_wake_on_motion` to `"false"`.
+By default, ESPectre works only as a motion sensor in Home Assistant, and motion does not wake the display.
+To wake the display when motion is detected, set `espectre_wake_on_motion` to `"true"`.
 
 For best results you will need to make adjustments in _Home Assistant > Settings > Devices > ESPHome_ for each panel and calibrate with no-one in the room.
 
@@ -67,7 +67,7 @@ The following keys are available to be used in your `substitutions`. All values 
 | espectre_detection_algorithm | no | "high_accuracy" or "lightweight" | "high_accuracy" | see ESPectre docs |
 | espectre_traffic_generator_mode | no | "ping", "dns", "dns_tcp", "wifi_raw" or "external" | "wifi_raw" | "external" if using ESPectre App as traffic generator |
 | espectre_quiet_boot_log | no | "false" or "true" | "false" | "true" holds back the status line of ESPectre in the log until the boot completes. Sensing itself is not delayed |
-| espectre_wake_on_motion | no | "true" or "false" | "true" | "false" keeps the display asleep on motion. The ESPectre Motion sensor and the relay 2 chip keep working |
+| espectre_wake_on_motion | no | "true" or "false" | "false" | "true" wakes the display on motion. With "false", the ESPectre Motion sensor and the relay 2 chip keep working |
 <!-- markdownlint-enable MD013 MD033 -->
 
 `espectre_ref` and `espectre_direct_api` are no longer used, and can be removed from your settings.
@@ -76,7 +76,7 @@ The following keys are available to be used in your `substitutions`. All values 
 
 | Entity | Type | Description |
 | :- | :- | :- |
-| ESPectre Motion | Binary sensor | Motion detected. Wakes up the display (unless `espectre_wake_on_motion` is `"false"`) and shows the relay 2 chip. |
+| ESPectre Motion | Binary sensor | Motion detected. Shows the relay 2 chip, and wakes up the display when `espectre_wake_on_motion` is `"true"`. |
 | Calibration Active | Binary sensor | On while ESPectre calibrates. |
 | Movement Score | Sensor | The current movement level. |
 | Motion Threshold, Motion On Hits, Motion Off Hits | Number | Detection tuning. |
@@ -99,6 +99,13 @@ In General Settings make sure that `relay 2` has a visible colour and icon - `cy
 > How ESPectre gets the traffic it measures, and how to set it up with several panels or other ESPectre devices, is covered by the
 > [ESPHome ESPectre component documentation](https://esphome.io/components/espectre/#traffic-sources) and by [ESPectre.dev](https://espectre.dev).
 > Read them before changing `espectre_traffic_generator_mode`, for example to `"external"`, to share one traffic stream between several devices.
+
+### Placement
+
+By default, each panel measures the link to your router or access point, so the router's position affects where motion is detected.
+With [two-device sensing](https://esphome.io/components/espectre/#two-device-sensing), one panel sends its traffic directly to another one,
+so you choose both ends of the link independently of the router's position.
+See the [ESPectre placement guide](https://espectre.dev/guides/placement/) for how to place the devices and test the result.
 
 ### Network load
 
