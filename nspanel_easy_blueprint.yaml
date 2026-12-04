@@ -6778,28 +6778,28 @@ triggers:
         id: actionable_notification_1
         trigger: state
         entity_id: !input actionable_notification01_entity
-        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 2
         id: actionable_notification_2
         trigger: state
         entity_id: !input actionable_notification02_entity
-        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 3
         id: actionable_notification_3
         trigger: state
         entity_id: !input actionable_notification03_entity
-        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
         not_to: ["unknown", "unavailable"]
 
       - alias: Actionable notification 4
         id: actionable_notification_4
         trigger: state
         entity_id: !input actionable_notification04_entity
-        not_from: ["unknown", "unavailable"]  # Not shown again when an entity comes back after a restart
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
         not_to: ["unknown", "unavailable"]
 
   - triggers:  # Entities page 01
@@ -7412,6 +7412,13 @@ conditions:
         only the trigger of the first notification set for this state goes on, so it is shown once. #}
     {%- if trigger.id is not match "actionable_notification_" -%}
       true
+    {%- elif
+          trigger.from_state is none or
+          (trigger.from_state.state == "unknown" and not trigger.entity_id.startswith("event."))
+        -%}
+      {#- A change from `unknown` is an entity starting after a restart, not shown again. Except for `event`
+          entities: a new one (e.g. a doorbell) has no restored timestamp, and its first event comes from `unknown`. #}
+      false
     {%- else -%}
       {%- set ns = namespace(tag=0) -%}
       {%- for item in actionable_notifications_when -%}
