@@ -131,6 +131,10 @@ substitutions:
   sntp_servers: 192.168.0.1;europe.pool.ntp.org;0.pool.ntp.org
   # Erase the stored preferences when the subscriptions cannot be stored (opt-in)
   api_subscribe_wipe_nvs_on_failure: 'true'
+  # Compensate the panel's own heat at its temperature sensor (experimental, off by default)
+  temp_self_heating_relay_1: '0.8'
+  temp_self_heating_backlight: '1.5'
+  temp_self_heating_boot: '1.6'
 
 switch:
   # Expose relay local control switch to Home Assistant

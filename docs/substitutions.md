@@ -135,6 +135,13 @@ The defaults suit almost every installation, so change them only to solve a spec
 | `temp_calibration_max_age` | `120` | Minutes without a change of the calibration reference before auto-calibration pauses, keeping the current correction. |
 | `temp_calibration_hysteresis` | `0.75` | Fraction of a Temperature Correction step (0.1 °C or 1 °F) the calibrated value must move before the correction changes. Lower values follow the reference more closely; values of 0.5 or less let the correction flip back and forth between two steps. |
 | `temp_reference_max_age` | `temp_calibration_max_age` | Minutes without a change of the [calibration reference](blueprint.md#nspanel-temperature-sensor---calibration-reference-optional) before an [embedded thermostat regulating on it](addon_climate.md#temperature-source) falls back to the panel's sensor. |
+| `temp_self_heating_relay_1` | `0` | [Self-heating compensation](blueprint.md#self-heating-compensation-experimental) (experimental): rise of the panel's reading, in `temp_units`, once relay 1 has been on for a long time. `0` disables it. |
+| `temp_self_heating_relay_2` | `0` | As `temp_self_heating_relay_1`, for relay 2. |
+| `temp_self_heating_relay_time_constant` | `20` | Minutes for the reading to cover about 63% of the rise or fall after a relay switches. |
+| `temp_self_heating_backlight` | `0` | Rise of the panel's reading, in `temp_units`, after a long time with the display at 100% brightness; proportional to the brightness below it. `0` disables it. |
+| `temp_self_heating_backlight_time_constant` | `10` | Minutes for the reading to cover about 63% of the rise or fall after the brightness changes. |
+| `temp_self_heating_boot` | `0` | Rise of the panel's reading, in `temp_units`, once the panel has warmed up after a boot, from its own heat (CPU, Wi-Fi, Bluetooth, add-ons such as ESPectre). `0` disables it. |
+| `temp_self_heating_boot_time_constant` | `20` | Minutes for the reading to cover about 63% of that warm-up after a boot. |
 | `qrcode_initial_value` | `''` | Text of the QR code until one is received. |
 | `qrcode_title_initial_value` | `''` | Title of the QR code page until one is received. |
 | `qrcode_icon_color_initial_value` | `Colors::RGB565_GRAY_LIGHT` | Colour of the QR code button on the home page until one is received. Accepts an RGB565 number. |
