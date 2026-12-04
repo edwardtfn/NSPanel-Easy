@@ -6778,6 +6778,15 @@ triggers:
         trigger: homeassistant
         event: start
 
+      # Fired by the automation of the panel before this one in the order, once its settings were sent: this
+      # panel may make its settings request now, instead of at the end of its slot.
+      - alias: Settings turn
+        id: settings_turn
+        trigger: event
+        event_type: nspanel_easy_settings_turn
+        event_data:
+          device_id: !input nspanel_name
+
   - triggers:  # Actionable notifications (#189)
       - alias: Actionable notification 1
         id: actionable_notification_1
@@ -10407,19 +10416,12 @@ actions:
                             continue_on_error: true
                           - *delay_boot
 
-                      # Must stay the last call: tells the panel that its settings arrived completely. Without it,
-                      # the panel requests them again (#664).
-                      # The value also carries the number of NSPanel Easy panels and this panel's position among
-                      # them (count << 8 | index), so each panel can make its requests in its own slot instead of
-                      # all panels at once (#636). The panels are the ESPHome devices whose model is NSPanel-Easy
-                      # (from the firmware's project name), sorted by device id so every panel finds the same order.
-                      # A panel not found is counted as one more. An older firmware ignores the value.
-                      - alias: End of settings
-                        action: 'esphome.{{ action_prefix }}_component_val'
-                        data:
-                          page: mem
-                          id: settings_end
-                          val: >-
+                      # The NSPanel Easy panels, for the end of the settings and the next panel's turn below. They
+                      # are the ESPHome devices whose model is NSPanel-Easy (from the firmware's project name),
+                      # sorted by device id so every panel finds the same order. A panel not found is counted as
+                      # one more.
+                      - variables:
+                          settings_panels: >-
                             {%- set ns = namespace(ids=[]) -%}
                             {%- for device in integration_entities('esphome') | map('device_id')
                                   | reject('none') | unique -%}
@@ -10427,11 +10429,41 @@ actions:
                                 {%- set ns.ids = ns.ids + [device] -%}
                               {%- endif -%}
                             {%- endfor -%}
-                            {%- set ids = ns.ids | sort -%}
-                            {%- set index = ids.index(nspanel_deviceid) if nspanel_deviceid in ids else ids | count -%}
-                            {%- set count = [ids | count, index + 1] | max -%}
-                            {{ ([count, 255] | min) * 256 + ([index, 254] | min) }}
+                            {{ ns.ids | sort }}
+                          settings_panel_index: >-
+                            {{
+                              settings_panels.index(nspanel_deviceid)
+                              if nspanel_deviceid in settings_panels
+                              else settings_panels | count
+                            }}
+
+                      # Must stay the last call to the panel: tells it that its settings arrived completely.
+                      # Without it, the panel requests them again (#664).
+                      # The value also carries the number of NSPanel Easy panels and this panel's position among
+                      # them (count << 8 | index), so each panel can make its requests in its own slot instead of
+                      # all panels at once (#636). An older firmware ignores the value.
+                      - alias: End of settings
+                        action: 'esphome.{{ action_prefix }}_component_val'
+                        data:
+                          page: mem
+                          id: settings_end
+                          val: >-
+                            {%- set count = [settings_panels | count, settings_panel_index + 1] | max -%}
+                            {{ ([count, 255] | min) * 256 + ([settings_panel_index, 254] | min) }}
                         continue_on_error: true
+
+                      # This panel's send is over: the next panel in the order may make its request now instead of
+                      # waiting for the end of its slot, so the sends follow each other without overlapping or
+                      # leaving the time between them unused. Only the next panel's automation hears it (its
+                      # device id); it passes the turn to its panel ("Settings turn"). A panel that is not waiting
+                      # for its slot ignores it, and the slot stays the deadline, so a missing or older panel only
+                      # brings the panels after it back to their slots.
+                      - alias: Settings - Next panel's turn
+                        if: '{{ settings_panel_index + 1 < settings_panels | count }}'
+                        then:
+                          - event: nspanel_easy_settings_turn
+                            event_data:
+                              device_id: '{{ settings_panels[settings_panel_index + 1] }}'
 
               # The panel asks for the icon names one block at a time, in codepoint order, so it resolves any icon
               # name itself. Each reply carries the total, so the panel knows when the list is complete; a block
@@ -13567,6 +13599,21 @@ actions:
                               id: graph_append
                               txt_list: '{{ graph_values }}'
                             continue_on_error: true
+
+      # The panel before this one in the order sent its settings: the panel may request its own now. A panel not
+      # waiting for its slot ignores it; an older firmware ignores the unknown memory value.
+      - alias: Settings turn
+        conditions:
+          - condition: trigger
+            id: settings_turn
+          - '{{ action_prefix_source != "entity_ids" }}'
+        sequence:
+          - action: 'esphome.{{ action_prefix }}_component_val'
+            data:
+              page: mem
+              id: settings_turn
+              val: 1
+            continue_on_error: true
 
       - alias: Automation reloaded
         conditions:
