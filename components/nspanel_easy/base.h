@@ -298,6 +298,14 @@ extern uint8_t blueprint_panel_index;
 extern int16_t panel_order_override;
 
 /**
+ * @brief The panel before this one in the order has sent its settings: this panel's turn has come.
+ *
+ * Set by the Blueprint (`settings_turn`) and cleared when a wait for this panel's slot starts, so only a turn given
+ * during that wait counts. It ends the wait early; the end of the slot stays the deadline when no turn comes.
+ */
+extern bool blueprint_settings_turn;
+
+/**
  * @brief Wait before a request that the panels of an installation tend to make at the same time.
  *
  * With the number of panels known, each panel gets its own slot in the window, by its position (or the one
