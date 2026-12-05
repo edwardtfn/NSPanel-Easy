@@ -154,6 +154,10 @@ Follow these steps to add a new device in the ESPHome Dashboard:
 
 9. Modify the **Settings** section with your device name (as noted in step 7) and Wi-Fi details.  
    ![Edit Settings](pics/ha_esphome_dashboard_new_device_06b.png)
+   > [!IMPORTANT]
+   > The device name must not start or end with `_` or `-`, nor have two of them in a row (e.g. `office_panel_` or `office__panel`).
+   > Home Assistant rejects the actions the Blueprint calls on a panel with such a name, so the panel never gets its settings.
+   > The firmware does not compile with such a name.
 
 10. For Wi-Fi credentials, use `!secret` for added security or input them directly.
 Learn about secrets in ESPHome: [Home Assistant Secrets in ESPHome](https://www.youtube.com/watch?v=eW4vKDeHh7Y).

@@ -68,6 +68,41 @@ CONFIG_SCHEMA = cv.Schema({
 })
 
 
+def _validate_device_name(config):
+    """Reject device names that Home Assistant cannot call actions on.
+
+    Home Assistant names the ESPHome actions ``esphome.<name>_<action>``, with every ``-`` in the
+    device name replaced by ``_``. When the action is called from a template, as the Blueprint does,
+    Home Assistant rejects names that start with ``_`` or contain ``__``. A device name that starts
+    or ends with ``_`` or ``-``, or has two of them in a row, therefore gets no settings from the
+    Blueprint, while its events still reach Home Assistant (issue #914).
+
+    Args:
+        config: Validated configuration of this component (returned unchanged).
+
+    Returns:
+        The configuration, unchanged.
+
+    Raises:
+        cv.Invalid: When the device name would produce an action name Home Assistant rejects.
+    """
+    name = CORE.name or ""
+    action_prefix = name.replace("-", "_")
+    if action_prefix.startswith("_") or action_prefix.endswith("_") or "__" in action_prefix:
+        suggested = "_".join(part for part in action_prefix.split("_") if part)
+        raise cv.Invalid(
+            f"The device name '{name}' cannot be used with the NSPanel Easy Blueprint: "
+            "it must not start or end with '_' or '-', nor have two of them in a row, "
+            "otherwise Home Assistant rejects the actions the Blueprint calls on the panel. "
+            f"Change 'device_name' in your substitutions (e.g. to '{suggested}'). "
+            "See https://edwardtfn.github.io/NSPanel-Easy/error_initializing.html#blueprint-is-not-detected"
+        )
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _validate_device_name
+
+
 @coroutine_with_priority(1.0)
 async def to_code(config):
     """Generate C++ code and sdkconfig options for the NSPanel Easy component.
