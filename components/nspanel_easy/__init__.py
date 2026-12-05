@@ -94,7 +94,7 @@ def _validate_device_name(config):
             f"The device name '{name}' cannot be used with the NSPanel Easy Blueprint: "
             "it must not start or end with '_' or '-', nor have two of them in a row, "
             "otherwise Home Assistant rejects the actions the Blueprint calls on the panel. "
-            f"Change 'device_name' in your substitutions (e.g. to '{suggested}'). "
+            f"Change 'device_name' in your substitutions (or 'name', if your configuration sets it) to e.g. '{suggested}'. "
             "See https://edwardtfn.github.io/NSPanel-Easy/error_initializing.html#blueprint-is-not-detected"
         )
     return config
