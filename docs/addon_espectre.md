@@ -20,6 +20,7 @@ For best results you will need to make adjustments in _Home Assistant > Settings
    The tweaks documented below make some necessary compromises to allow both to work together, but the combination is not recommended.
 2. Earlier versions of this add-on showed motion on the status icon (chip) of **relay 2**, instead of the relay state.
    The relay 2 chip now shows the relay state again. To show motion, use a home page chip (see above).
+   If you set a motion icon for relay 2 in the Blueprint for this add-on, change it back in the relay 2 settings.
 3. Do not select a relay for `espectre_motion_relay` that is used by another add-on, such as [Cover](addon_cover.md) or [Climate](addon_climate.md).
 
 ## Requirements
@@ -70,7 +71,7 @@ The following keys are available to be used in your `substitutions`. All values 
 | espectre_traffic_generator_mode | no | "ping", "dns", "dns_tcp", "wifi_raw" or "external" | "wifi_raw" | "external" if using ESPectre App as traffic generator |
 | espectre_quiet_boot_log | no | "false" or "true" | "false" | "true" holds back the status line of ESPectre in the log until the boot completes. Sensing itself is not delayed |
 | espectre_wake_on_motion | no | "true" or "false" | "false" | "true" wakes the display on motion. With "false", the ESPectre Motion sensor keeps working |
-| espectre_motion_relay | no | "0", "1" or "2" | "0" | Relay switched on when motion is detected, and off after `espectre_motion_relay_off_delay` once motion clears. "0" disables it |
+| espectre_motion_relay | no | "0", "1" or "2" | "0" | Relay switched on when motion is detected, and off after `espectre_motion_relay_off_delay` once motion clears. "0" disables it. The relay can still be switched by hand or from Home Assistant, until the next change of motion |
 | espectre_motion_relay_off_delay | no | ESPHome time, e.g. "30s" or "5min" | "1min" | How long the motion relay stays on after motion clears. New motion during this time keeps it on |
 <!-- markdownlint-enable MD013 MD033 -->
 
