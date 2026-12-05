@@ -38,7 +38,7 @@ globals:
   - id: espectre_motion_ha_entity
     type: std::string
     restore_value: true
-    max_restore_data_length: 96
+    max_restore_data_length: ${api_subscribe_entity_len}  # As long as the entity_id of a binding
     initial_value: '""'
   - id: espectre_runtime_log_level  # Level of espectre.runtime before the quiet boot log held it back
     type: uint8_t

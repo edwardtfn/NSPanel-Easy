@@ -101,6 +101,7 @@ To show motion on the display, select the panel's `ESPectre Motion` entity in on
 `mdi:motion-sensor` and `cyan` for example.
 
 The Blueprint recognizes the panel's own motion sensor (the binary sensor of the device with the `motion` device class) and tells the panel.
+If the panel has other motion sensors, it takes the one whose entity ID ends with `_espectre_motion`, and otherwise the chip stays driven by Home Assistant.
 From then on, the chip follows motion directly on the panel, also when Home Assistant is not available, and keeps its icon and colour over restarts.
 This needs a Blueprint run with the panel connected, after the chip is set.
 

@@ -1419,6 +1419,10 @@ static void sub_icon_names_settle() {
       }  // if (name resolved)
       name[0] = '\0';
       rt.has_appearance = true;
+      // A local binding keeps its appearance over restarts (see sub_local_look_store())
+      if (sub_binding_is_local(sub_bindings[idx])) {
+        sub_local_look_store(idx);
+      }  // if (local binding)
     }  // for each live binding
   }  // if (sub_icon_pending != nullptr)
   // Also the entities' own icons on the button pages, which wait for the list as well
