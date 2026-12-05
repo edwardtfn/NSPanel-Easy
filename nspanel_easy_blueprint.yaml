@@ -10093,6 +10093,30 @@ actions:
                             continue_on_error: true
                           - *delay_boot
 
+                      # The panel's own motion sensor (ESPectre add-on): a binding to it, such as a home page chip,
+                      # is then driven by the panel itself, also without Home Assistant
+                      - alias: Local motion entity
+                        sequence:
+                          - variables:
+                              local_motion_entity: >-
+                                {%- set ns = namespace(entity="") -%}
+                                {%- for e in nspanel_entities if ns.entity == "" and e is match("binary_sensor\\.")
+                                      and state_attr(e, "device_class") == "motion" -%}
+                                  {%- set ns.entity = e -%}
+                                {%- endfor -%}
+                                {{ ns.entity }}
+                          - if:
+                              - '{{ local_motion_entity | length > 0 }}'
+                            then:
+                              - action: 'esphome.{{ action_prefix }}_component_text_list'
+                                data:
+                                  page: mem
+                                  id: local_motion_entity
+                                  txt_list:
+                                    - '{{ local_motion_entity }}'
+                                continue_on_error: true
+                              - *delay_boot
+
                       - alias: Climate entity
                         sequence:
                           - variables:

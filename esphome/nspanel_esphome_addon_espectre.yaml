@@ -33,6 +33,13 @@ esphome:
     - -D NSPANEL_EASY_ESPECTRE_MOTION_RELAY=${espectre_motion_relay}  # Relay switched on by motion, 0 when disabled
 
 globals:
+  # The motion sensor's entity_id in Home Assistant, sent by the Blueprint (mem: local_motion_entity).
+  # Kept over restarts, so a chip showing it is driven by the panel also without Home Assistant.
+  - id: espectre_motion_ha_entity
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 96
+    initial_value: '""'
   - id: espectre_runtime_log_level  # Level of espectre.runtime before the quiet boot log held it back
     type: uint8_t
     restore_value: false
@@ -60,9 +67,13 @@ binary_sensor:
               - script.execute:
                   id: wakeup
                   reset_timer: true
-      # Drive the motion relay, also when the state becomes unknown, as when sensing is turned off
+      # Drive the motion relay and the chips showing motion, also when the state becomes unknown,
+      # as when sensing is turned off
       on_state_change:
         - script.execute: espectre_motion_relay_follow
+        - lambda: |-
+            // An unknown state, as when sensing is turned off, is no motion
+            sub_local_update(SUB_LOCAL_MOTION, espectre_motion->has_state() and espectre_motion->state);
     calibrating:
       name: "Calibration Active"
 
@@ -137,6 +148,16 @@ ota:
         - script.execute: espectre_restart_after_ota
 
 script:
+  # The Blueprint finds the panel's own motion entity (binary sensor of device class motion) and sends its entity_id.
+  # Bindings to it (e.g. a home page chip) are then driven by the panel itself (see sub_local_set_entity).
+  - id: !extend action_component_text
+    then:
+      - lambda: |-
+          if (page != "mem" or component != "local_motion_entity") return;
+          if (id(espectre_motion_ha_entity) == txt) return;
+          id(espectre_motion_ha_entity) = txt;
+          sub_local_set_entity(SUB_LOCAL_MOTION, txt.c_str());
+
   - id: !extend dump_config
     then:
       - lambda: |-
@@ -144,6 +165,8 @@ script:
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Configured traffic source: %s", "${espectre_traffic_generator_mode}");
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Configured detector: %s", "${espectre_detection_algorithm}");
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Wake on motion: %s", YESNO(${ESPECTRE_WAKE_ON_MOTION}));
+          ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Motion entity: %s",
+                        id(espectre_motion_ha_entity).empty() ? "(not received)" : id(espectre_motion_ha_entity).c_str());
           #if NSPANEL_EASY_ESPECTRE_MOTION_RELAY == 0
           ESP_LOGCONFIG("${TAG_ADDON_ESPECTRE}", "  Motion relay: none");
           #else   // NSPANEL_EASY_ESPECTRE_MOTION_RELAY == 0
@@ -218,6 +241,10 @@ script:
   - id: !extend boot_early_routines
     then:
       - lambda: |-
+          // Chips showing motion render from the panel, before Home Assistant connects
+          sub_local_update(SUB_LOCAL_MOTION, espectre_motion->has_state() and espectre_motion->state);
+          sub_local_set_entity(SUB_LOCAL_MOTION, id(espectre_motion_ha_entity).c_str());
+
           #ifdef USE_LOGGER_RUNTIME_TAG_LEVELS
           // The level in force for the tag (its own, or the logger's), restored when the boot completes. Saved once:
           // when the boot runs again (e.g. after a TFT upload), the tag may already be held back to WARN.

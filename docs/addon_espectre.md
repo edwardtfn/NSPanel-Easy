@@ -9,6 +9,7 @@ By default, ESPectre works only as a motion sensor in Home Assistant, and motion
 To wake the display when motion is detected, set `espectre_wake_on_motion` to `"true"`.
 To switch a relay with motion, set `espectre_motion_relay` to `"1"` or `"2"`. The panel controls it by itself, so it also works when Home Assistant is not available.
 To show motion on the display, select the panel's `ESPectre Motion` entity in one of the home page chips in the Blueprint.
+The panel recognizes its own motion sensor and drives that chip by itself, so it also works when Home Assistant is not available.
 
 For best results you will need to make adjustments in _Home Assistant > Settings > Devices > ESPHome_ for each panel and calibrate with no-one in the room.
 
@@ -97,6 +98,10 @@ A failed or aborted OTA does not restart the panel by itself, so the panel resta
 
 To show motion on the display, select the panel's `ESPectre Motion` entity in one of the home page chips, with a visible icon and colour,
 `mdi:motion-sensor` and `cyan` for example.
+
+The Blueprint recognizes the panel's own motion sensor (the binary sensor of the device with the `motion` device class) and tells the panel.
+From then on, the chip follows motion directly on the panel, also when Home Assistant is not available, and keeps its icon and colour over restarts.
+This needs a Blueprint run with the panel connected, after the chip is set.
 
 ## Traffic sources and several devices
 
