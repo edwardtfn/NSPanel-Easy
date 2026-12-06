@@ -3,7 +3,7 @@
 ## Introduction
 
 This guide provides instructions on how to switch between different versions for each component of this project:
-Blueprint, ESPHome, and Nextion TFT, allowing users to access development (`dev`), beta, or previous versions.
+Blueprint, ESPHome, and Nextion TFT, allowing users to access the development version (`dev`) or previous versions.
 
 <!-- markdownlint-disable MD028 -->
 > [!NOTE]
@@ -26,7 +26,7 @@ Blueprint, ESPHome, and Nextion TFT, allowing users to access development (`dev`
 ## Finding Available Versions
 
 For available versions and branches, visit: [NSPanel Easy Tags](https://github.com/edwardtfn/NSPanel-Easy/tags).
-Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it is published, as this is case-sensitive.
+Take note of the branch (`dev` or `main`) or version name exactly as it is published, as this is case-sensitive.
 
 > [!NOTE]
 > **Understanding Tags in GitHub**
@@ -35,12 +35,13 @@ Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it
 
 ### Special Versions
 
+- **latest**: The latest release. This is the version used by the [installation guide](install.md).
 - **dev**: The development version, containing the latest code but potentially unstable.
-- **beta**: The pre-release version, more stable than `dev` but still undergoing final testing.
+  It needs a few extra settings, described in [Using the development version (`dev`)](#using-the-development-version-dev).
 - **main**: The default branch, typically containing the latest intended code (may be ahead of the latest tagged release).
 
 > [!NOTE]
-> When using `dev` or `beta`, report findings in the [issues](https://github.com/edwardtfn/NSPanel-Easy/issues) section, clearly stating the version.
+> When using `dev`, report findings in the [issues](https://github.com/edwardtfn/NSPanel-Easy/issues) section, clearly stating the version.
 >
 > **Please do not report issues related to old released versions.**
 
@@ -52,7 +53,7 @@ Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it
 
     ![Image](pics/esphome_dashboard_yaml_ref_main.png)
 
-2. Change the value of `ref:` to the version you want to install, like `ref: dev` or `ref: v2026.9.12`:
+2. Change the value of `ref:` to the version you want to install, like `ref: v2026.9.12`:
 
     ```yaml
     packages:
@@ -60,6 +61,8 @@ Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it
         url: https://github.com/edwardtfn/NSPanel-Easy
         ref: v2026.9.12
     ```
+
+    For `dev`, also follow [Using the development version (`dev`)](#using-the-development-version-dev).
 
 3. Save your settings and then install it.
 
@@ -79,6 +82,7 @@ Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it
 
 > [!NOTE]
 > The TFT version is automatically matched to your ESPHome version—no manual version selection is required.
+> The development version is the exception: see [Using the development version (`dev`)](#using-the-development-version-dev).
 
 1. Go to your device's page under **Settings** > **Devices & services** > **ESPHome**.
 2. On the **Configuration** group, press **Update TFT display** and wait for the upload to complete. The system will automatically find the right TFT file for the ESPHome version you are running.
@@ -86,12 +90,64 @@ Take note of the branch (`dev`, `beta`, or `main`) or version name exactly as it
 ### For Blueprint Component
 
 1. Use your preferred code editor to edit the blueprint file under `/config/blueprints/automation/edwardtfn/nspanel_easy_blueprint.yaml`.
-2. Go to the GitHub repository and select the [branch (`main`, `beta` or `dev`)](https://github.com/edwardtfn/NSPanel-Easy/branches)
+2. Go to the GitHub repository and select the [branch (`main` or `dev`)](https://github.com/edwardtfn/NSPanel-Easy/branches)
 or the [tag](https://github.com/edwardtfn/NSPanel-Easy/tags) (for previous versions) you want to use.
 3. Find the file `nspanel_easy_blueprint.yaml` in the root of the branch/tag, then click on it to open the file content visualization.
 4. Click the button "**Copy raw file**" in the top right area of the code box. This will copy the entire code to the clipboard.
 5. Go back to your code editor in Home Assistant and replace the entire old code by the one in your clipboard (typically CTRL+A & CTRL+V).
 6. Go to **Developer Tools**, select the tab **YAML** and click the button to reload **AUTOMATIONS**.
+
+## Using the development version (`dev`)
+
+On `dev`, the version number is still the one of the latest release, as it only changes when a new version is released.
+Some parts of the project use that number to find their files, so changing `ref:` alone is not enough:
+
+- The C++ part of the firmware (the `nspanel_easy` external component) is downloaded from the release tag.
+  Code from `dev` that needs a newer C++ part fails to compile, with errors like `'...' was not declared in this scope`.
+- The TFT file is downloaded from the release tag, so the panel keeps the TFT of the latest release.
+
+### ESPHome
+
+Set `ref: dev` in your remote package and add `ref_name: dev` to your substitutions, so the external component comes from `dev` too:
+
+```yaml
+substitutions:
+  # Use the development version (dev) - remove when going back to a release
+  ref_name: dev
+  nextion_update_base_url: https://raw.githubusercontent.com/edwardtfn/NSPanel-Easy/dev/hmi
+
+packages:
+  remote_package:
+    url: https://github.com/edwardtfn/NSPanel-Easy
+    ref: dev
+    refresh: 300s
+    files:
+      - nspanel_esphome.yaml # Basic package
+      # Keep your optional add-on packages unchanged
+```
+
+- `dev` changes often. `refresh: 300s` makes ESPHome download the newest `dev` when you install after 5 minutes or more since the last download.
+- If you build from a fork, set `url:` to your fork, add `ref_url:` with your fork's URL to the substitutions, and keep your fork up to date with `dev`.
+  Otherwise, prefer `https://github.com/edwardtfn/NSPanel-Easy`, as a fork only has the changes you last synced.
+
+### TFT
+
+The `nextion_update_base_url` substitution above makes the panel download the TFT from `dev`.
+After installing the firmware, press **Update TFT display** (see [For Nextion TFT Component](#for-nextion-tft-component)), as the automatic update keeps the TFT of the release.
+
+The TFT from `dev` has the development version number `9999.99.9`, and the automatic TFT update never replaces it.
+Press **Update TFT display** again whenever you want the newest TFT from `dev`.
+
+### Blueprint
+
+Use the Blueprint from the `dev` branch, as described in [For Blueprint Component](#for-blueprint-component).
+
+### Going back to a release
+
+1. Remove the `ref_name`, `ref_url` (if added) and `nextion_update_base_url` substitutions.
+2. Set `ref:` back to `latest` (or the version you want) and install the firmware.
+3. Press **Update TFT display**, as the automatic update does not replace the development TFT.
+4. Install the Blueprint of the same release, as described in [For Blueprint Component](#for-blueprint-component).
 
 ## Additional Notes
 
