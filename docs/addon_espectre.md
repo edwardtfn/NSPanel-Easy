@@ -7,6 +7,8 @@ ESPectre component built into ESPHome. See [ESPectre.dev](https://espectre.dev) 
 
 By default, ESPectre works only as a motion sensor in Home Assistant, and motion does not wake the display.
 To wake the display when motion is detected, set `espectre_wake_on_motion` to `"true"`.
+To switch a relay with motion, set `espectre_motion_relay` to `"1"` or `"2"`. The panel controls it by itself, so it also works when Home Assistant is not available.
+To show motion on the display, select the panel's `ESPectre Motion` entity in one of the home page chips in the Blueprint.
 
 For best results you will need to make adjustments in _Home Assistant > Settings > Devices > ESPHome_ for each panel and calibrate with no-one in the room.
 
@@ -16,9 +18,10 @@ For best results you will need to make adjustments in _Home Assistant > Settings
    Be kind to it and keep an eye on the image size when building. If you have too many add-ons, you might need to choose.
    It is particularly demanding to use Bluetooth at the same time as Wi-Fi motion detection, as they share the same radio and airtime.
    The tweaks documented below make some necessary compromises to allow both to work together, but the combination is not recommended.
-2. This add-on repurposes the status icon (chip) normally used for **relay 2**: it shows motion instead of the relay state.
-   The relay itself keeps working, but its state is no longer shown on the display.
-   Consider this before combining it with add-ons that use relay 2, such as [Cover](addon_cover.md) or climate backup relay on relay 2 [Climate](addon_climate.md).
+2. Earlier versions of this add-on showed motion on the status icon (chip) of **relay 2**, instead of the relay state.
+   The relay 2 chip now shows the relay state again. To show motion, use a home page chip (see above).
+   If you set a motion icon for relay 2 in the Blueprint for this add-on, change it back in the relay 2 settings.
+3. Do not select a relay for `espectre_motion_relay` that is used by another add-on, such as [Cover](addon_cover.md) or [Climate](addon_climate.md).
 
 ## Requirements
 
@@ -67,7 +70,9 @@ The following keys are available to be used in your `substitutions`. All values 
 | espectre_detection_algorithm | no | "high_accuracy" or "lightweight" | "high_accuracy" | see ESPectre docs |
 | espectre_traffic_generator_mode | no | "ping", "dns", "dns_tcp", "wifi_raw" or "external" | "wifi_raw" | "external" if using ESPectre App as traffic generator |
 | espectre_quiet_boot_log | no | "false" or "true" | "false" | "true" holds back the status line of ESPectre in the log until the boot completes. Sensing itself is not delayed |
-| espectre_wake_on_motion | no | "true" or "false" | "false" | "true" wakes the display on motion. With "false", the ESPectre Motion sensor and the relay 2 chip keep working |
+| espectre_wake_on_motion | no | "true" or "false" | "false" | "true" wakes the display on motion. With "false", the ESPectre Motion sensor keeps working |
+| espectre_motion_relay | no | "0", "1" or "2" | "0" | Relay switched on when motion is detected, and off after `espectre_motion_relay_off_delay` once motion clears. "0" disables it. The relay can still be switched by hand or from Home Assistant, until the next change of motion |
+| espectre_motion_relay_off_delay | no | ESPHome time, e.g. "30s" or "5min" | "1min" | How long the motion relay stays on after motion clears. New motion during this time keeps it on |
 <!-- markdownlint-enable MD013 MD033 -->
 
 `espectre_ref` and `espectre_direct_api` are no longer used, and can be removed from your settings.
@@ -76,7 +81,7 @@ The following keys are available to be used in your `substitutions`. All values 
 
 | Entity | Type | Description |
 | :- | :- | :- |
-| ESPectre Motion | Binary sensor | Motion detected. Shows the relay 2 chip, and wakes up the display when `espectre_wake_on_motion` is `"true"`. |
+| ESPectre Motion | Binary sensor | Motion detected. Switches the relay selected with `espectre_motion_relay`, and wakes up the display when `espectre_wake_on_motion` is `"true"`. |
 | Calibration Active | Binary sensor | On while ESPectre calibrates. |
 | Movement Score | Sensor | The current movement level. |
 | Motion Threshold, Motion On Hits, Motion Off Hits | Number | Detection tuning. |
@@ -91,7 +96,8 @@ A failed or aborted OTA does not restart the panel by itself, so the panel resta
 
 ## Blueprint settings
 
-In General Settings make sure that `relay 2` has a visible colour and icon - `cyan` and `mdi:motion-sensor` for example.
+To show motion on the display, select the panel's `ESPectre Motion` entity in one of the home page chips, with a visible icon and colour,
+`mdi:motion-sensor` and `cyan` for example.
 
 ## Traffic sources and several devices
 
@@ -188,7 +194,7 @@ Image size: 1391455 bytes, RAM: 39.9%, Flash: 75.8%
 substitutions:
   wakeup_with_button_press: true
   backup_heater_relay: "1"
-  backup_cooler_relay: "0"  # Relay 2 status icon is used by ESPectre
+  backup_cooler_relay: "0"
   climate_backup_delay: "3"
 packages:
   remote_package:
@@ -209,7 +215,7 @@ Image size: 1413351 bytes, RAM: 40.5%, Flash: 77.0%
 substitutions:
   wakeup_with_button_press: true
   backup_heater_relay: "1"
-  backup_cooler_relay: "0"  # Relay 2 status icon is used by ESPectre
+  backup_cooler_relay: "0"
   climate_backup_delay: "3"
 esp32:
   framework:
