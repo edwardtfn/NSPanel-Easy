@@ -74,7 +74,7 @@ Optional packages that extend the base firmware:
   — searchable list of all Material Design Icons supported by the panel.
   Click any icon to copy its `mdi:` name.
 - [Using Different Versions](different_version.md) — switching between `main`,
-  `beta`, `dev`, or a tagged release for each component.
+  `dev`, or a tagged release for each component.
 - [Backing Up the Original Firmware](backup_stock_firmware.md) — save the
   original Sonoff firmware before the first flash, so the panel can be
   restored later.
