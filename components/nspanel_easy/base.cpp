@@ -54,6 +54,9 @@ uint8_t blueprint_panel_index = 0;
 // Position set by the user; see base.h.
 int16_t panel_order_override = -1;
 
+// This panel's turn for the settings request; see base.h.
+bool blueprint_settings_turn = false;
+
 bool panel_slot_position(uint16_t &index, uint16_t &count) {
   if (blueprint_panel_count == 0) {
     // Unknown: only the position set by the user, if any
