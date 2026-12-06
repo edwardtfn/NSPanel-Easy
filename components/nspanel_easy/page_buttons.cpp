@@ -556,21 +556,33 @@ void buttons_setup(const std::string &page, const std::string &page_label, const
     return;
   }
   ButtonPage &settings = pages[page_idx];
+  const uint8_t new_icon_font = (icon_font > 0 && icon_font < 256) ? static_cast<uint8_t>(icon_font) : 8;
+  const uint8_t new_bytes_per_char = (bytes_per_char > 0) ? bytes_per_char : 1;
+  // The Blueprint sends the settings again when a page opens, as labels can be templates (#919): a page already
+  // showing is rendered again only when something changed, so it doesn't flicker
+  bool changed = !settings.configured || settings.label != page_label || settings.confirm != confirm ||
+                 button_icon_font != new_icon_font || button_temperature_unit != temperature_unit ||
+                 button_bytes_per_char != new_bytes_per_char;
   settings.label = page_label;
   for (uint8_t idx = 0; idx < BUTTONS_PER_PAGE; ++idx) {
-    settings.labels[idx] = (idx < labels.size()) ? labels[idx] : "";
-    settings.state_values[idx] = (idx < state_values.size()) ? state_values[idx] : "";
+    const std::string label = (idx < labels.size()) ? labels[idx] : std::string();
+    const std::string state_value = (idx < state_values.size()) ? state_values[idx] : std::string();
+    if (settings.labels[idx] != label || settings.state_values[idx] != state_value) {
+      changed = true;
+      settings.labels[idx] = label;
+      settings.state_values[idx] = state_value;
+    }  // if (button changed)
   }  // for each button
   settings.confirm = confirm;
   settings.configured = true;
-  button_icon_font = (icon_font > 0 && icon_font < 256) ? static_cast<uint8_t>(icon_font) : 8;
+  button_icon_font = new_icon_font;
   button_temperature_unit = temperature_unit;
-  button_bytes_per_char = (bytes_per_char > 0) ? bytes_per_char : 1;
+  button_bytes_per_char = new_bytes_per_char;
 
   // A page already showing is rendered again, so new labels show without leaving it
-  if (button_page_index(current_page_id) == page_idx) {
+  if (changed && button_page_index(current_page_id) == page_idx) {
     buttons_page_open(current_page_id);
-  }
+  }  // if (changed && page showing)
 }
 
 void buttons_page_open(uint8_t page_id) {

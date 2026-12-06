@@ -9296,7 +9296,7 @@ actions:
                               - alias: Button pages settings
                                 repeat:
                                   for_each: '{{ pages.buttonpages }}'
-                                  sequence:
+                                  sequence: &button_page_settings_send  # For the page in `repeat.item`
                                     - variables:
                                         page_buttons_setup: >-
                                           {%- set ns = namespace(labels=[], state_values=[], confirm=0) -%}
@@ -10724,6 +10724,16 @@ actions:
                           }}
 
                   - choose:
+                      # The labels can be templates, such as an entity's state (#919): sent again with their current
+                      # values when the page opens, or is refreshed after a button press. The panel redraws only
+                      # the labels that changed.
+                      - alias: Button pages
+                        conditions: '{{ nspanel_event.page in pages.buttonpages }}'
+                        sequence:
+                          - repeat:
+                              for_each: '{{ [nspanel_event.page] }}'
+                              sequence: *button_page_settings_send
+
                       - alias: Home page
                         conditions: '{{ nspanel_event.page == pages.home }}'
                         sequence: &refresh_page_home
@@ -13024,6 +13034,15 @@ actions:
                                             }}
                                         sequence: !input entity32_custom_action
                                   - *short_press_action_call
+                                  # A label can show the state the press just changed (#919): render the page again,
+                                  # in a run of its own, so its labels are taken with the new state
+                                  - *delay_default
+                                  - event: nspanel_easy_page_refresh_request
+                                    event_data:
+                                      device_id: '{{ nspanel_deviceid }}'
+                                      device_name: '{{ action_prefix }}'  # Read by `action_prefix` in the run handling the request
+                                      type: page_changed
+                                      page: '{{ nspanel_event.page }}'
 
                       - alias: Climate page
                         conditions:
