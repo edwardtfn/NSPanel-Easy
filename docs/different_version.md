@@ -127,12 +127,16 @@ packages:
 ```
 
 - `dev` changes often. `refresh: 300s` makes ESPHome download the newest `dev` when you install after 5 minutes or more since the last download.
-- If you build from a fork, set `url:` to your fork, add `ref_url:` with your fork's URL to the substitutions, and keep your fork up to date with `dev`.
+- If you build from a fork, set `url:` to your fork, add `ref_url:` with your fork's URL to the substitutions,
+  point `nextion_update_base_url` to your fork's `hmi` folder (e.g. `https://raw.githubusercontent.com/<your-user>/NSPanel-Easy/dev/hmi`),
+  and keep your fork up to date with `dev`.
   Otherwise, prefer `https://github.com/edwardtfn/NSPanel-Easy`, as a fork only has the changes you last synced.
 
 ### TFT
 
 The `nextion_update_base_url` substitution above makes the panel download the TFT from `dev`.
+If your YAML sets `nextion_update_url`, remove it (or leave it empty), as it takes priority over `nextion_update_base_url`
+(see [Upload TFT add-on](addon_upload_tft.md#nextion_update_url-behaviour)).
 After installing the firmware, press **Update TFT display** (see [For Nextion TFT Component](#for-nextion-tft-component)), as the automatic update keeps the TFT of the release.
 
 The TFT from `dev` has the development version number `9999.99.9`, and the automatic TFT update never replaces it.
@@ -146,6 +150,7 @@ Use the Blueprint from the `dev` branch, as described in [For Blueprint Componen
 
 1. Remove the `ref_name`, `ref_url` (if added) and `nextion_update_base_url` substitutions.
 2. Set `ref:` back to `latest` (or the version you want) and install the firmware.
+   If you used a fork, also set `url:` back to `https://github.com/edwardtfn/NSPanel-Easy`.
 3. Press **Update TFT display**, as the automatic update does not replace the development TFT.
 4. Install the Blueprint of the same release, as described in [For Blueprint Component](#for-blueprint-component).
 
