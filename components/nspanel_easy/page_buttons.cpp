@@ -4,6 +4,7 @@
 
 #include "page_buttons.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -181,6 +182,8 @@ static uint8_t button_bytes_per_char = 1;
 
 /// @brief When the current page first had something to draw, for the queue drain timeout; 0 when nothing pending.
 static uint32_t button_pending_since = 0;
+
+static constexpr size_t BUTTON_VALUE_MAX_BYTES = 4;  ///< Bytes in a button's value field (`txt_maxl` in the TFTs)
 
 /// @brief States drawn as active by default, as in the Blueprint's enum.states.on.
 static constexpr const char *BUTTON_ON_STATES[] = {
@@ -380,7 +383,7 @@ static void button_mark_dirty(ButtonSlot &slot) {
 }
 
 /**
- * @brief Value shown next to the icon, as the Blueprint formatted it.
+ * @brief Value shown next to the icon, as the Blueprint formatted it, or the current option of a select.
  *
  * @param entity_id Entity of the button.
  * @param state State of the entity.
@@ -390,6 +393,22 @@ static void button_mark_dirty(ButtonSlot &slot) {
  */
 static void button_format_value(const char *entity_id, const char *state, const char *value, char *out, size_t size) {
   out[0] = '\0';
+  // A select shows its current option (#919), e.g. a set temperature chosen from a list. The value field holds
+  // only BUTTON_VALUE_MAX_BYTES (its `txt_maxl` in the TFT), so the option is cut there, at a character boundary.
+  // Checked before the unusable states, as `none` or `None` can be an option: only Home Assistant's own
+  // `unknown` and `unavailable` mean there is no option to show.
+  if (button_domain_is(entity_id, "select") || button_domain_is(entity_id, "input_select")) {
+    if (strcmp(state, "unknown") == 0 || strcmp(state, "unavailable") == 0) {
+      return;
+    }
+    size_t len = std::min(strlen(state), std::min(BUTTON_VALUE_MAX_BYTES, size - 1));
+    while (len > 0 && len < strlen(state) && (static_cast<uint8_t>(state[len]) & 0xC0) == 0x80) {
+      --len;  // Not in the middle of a UTF-8 character
+    }
+    memcpy(out, state, len);
+    out[len] = '\0';
+    return;
+  }  // if (select)
   float number = 0.0f;
   if (sub_state_in(state, SUB_UNUSABLE_STATES) || !button_parse_number(value, number)) {
     return;
