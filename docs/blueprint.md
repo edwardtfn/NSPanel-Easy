@@ -361,7 +361,7 @@ For 2 state buttons (where toggle is the default action), a long press in the bu
 
 Next to the icon, some buttons show a value: the brightness of a light, the percentage of a fan or a cover, the target temperature of a climate, the humidity of a humidifier,
 and the current option of a `select` or `input_select`.
-The value has room for 4 bytes, so a longer option is cut (e.g. `26.0°C` shows as `26.0`).
+A longer value, such as a select's option, is shown in a smaller font, on up to two lines of about 7 characters (fewer for wide characters, such as Chinese); the rest is not shown.
 Button labels are sent once, when the Blueprint starts, so a template in a label keeps that first value: to show the button's own state, use its value instead.
 
 The light page shows the active effect under its effect button, and the fan page shows the active preset mode under its mode button, so the current mode is visible without opening the list.

@@ -40,6 +40,15 @@ namespace esphome::nspanel_easy {
 
 static const char *const TAG = "nspanel.page.buttons";
 
+// Value field next to the icon (`buttonNNbri`): a short value uses its regular font, a longer one (e.g. a select's
+// option, #919) a smaller font, wrapped on up to two lines
+static constexpr uint8_t BUTTON_VALUE_FONT = 2;               ///< Regular font of the value field (font-02, 22 px)
+static constexpr uint8_t BUTTON_VALUE_FONT_SMALL = 0;         ///< Smaller font for a longer value (font-00, 16 px)
+static constexpr uint8_t BUTTON_VALUE_REGULAR_MAX_WIDTH = 4;  ///< Widest value, in digit widths, for the regular font
+static constexpr uint8_t BUTTON_VALUE_SMALL_LINE_CHARS = 7;   ///< Bytes per line (Latin), as `wrapText` counts them
+/// Characters narrower than a digit, as for the entities page values
+static constexpr const char *BUTTON_VALUE_HALF_WIDTH_CHARS = "iljtIf '-,;:!.°\"|()[]{}*^~\\/_";
+
 void button_draw(uint8_t page_id, const char *button_id, bool state, const char *icon, uint16_t icon_color,
                  uint8_t icon_font, const char *bri, const char *label, bool is_page_render, bool icon_only,
                  bool available, uint8_t bytes_per_char) {
@@ -132,7 +141,26 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
     return;
   }
   nextion_display->set_component_text(comp_icon, icon);
-  nextion_display->set_component_text(comp_bri, (strcmp(bri, "0") == 0) ? " " : bri);
+  if (adjusted_text_length(bri, BUTTON_VALUE_HALF_WIDTH_CHARS) > BUTTON_VALUE_REGULAR_MAX_WIDTH) {
+    // Wrapped by bytes, as the value's own text sets its width, not the display language: a line of 7 bytes is 7
+    // Latin characters or 2 wide ones. Only the lines the field shows are kept.
+    std::string wrapped = wrapText(bri, BUTTON_VALUE_SMALL_LINE_CHARS, 1);
+    size_t line_break = wrapped.find("\\r");
+    if (line_break != std::string::npos) {
+      line_break = wrapped.find("\\r", line_break + 2);
+      if (line_break != std::string::npos) {
+        wrapped.resize(line_break);  // Two lines, as many as the field holds
+      }  // if (third line)
+    }  // if (second line)
+    nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT_SMALL);
+    nextion_display->set_component_text(comp_bri, wrapped.c_str());
+  } else {
+    // The field may hold the small font from a longer value drawn before, also on this same page
+    if (bri[0] != '\0') {
+      nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT);
+    }  // if (value)
+    nextion_display->set_component_text(comp_bri, (strcmp(bri, "0") == 0) ? " " : bri);
+  }  // if (longer value)
 
   // Button text is set on page render only
   if (is_page_render) {
@@ -183,7 +211,9 @@ static uint8_t button_bytes_per_char = 1;
 /// @brief When the current page first had something to draw, for the queue drain timeout; 0 when nothing pending.
 static uint32_t button_pending_since = 0;
 
-static constexpr size_t BUTTON_VALUE_MAX_BYTES = 4;  ///< Bytes in a button's value field (`txt_maxl` in the TFTs)
+// Bytes of a select's option shown on its button, so it fits the value field (`txt_maxl` 30 in the TFTs) with the
+// line break `wrapText` may add
+static constexpr size_t BUTTON_VALUE_MAX_BYTES = 24;
 
 /// @brief States drawn as active by default, as in the Blueprint's enum.states.on.
 static constexpr const char *BUTTON_ON_STATES[] = {
@@ -393,8 +423,8 @@ static void button_mark_dirty(ButtonSlot &slot) {
  */
 static void button_format_value(const char *entity_id, const char *state, const char *value, char *out, size_t size) {
   out[0] = '\0';
-  // A select shows its current option (#919), e.g. a set temperature chosen from a list. The value field holds
-  // only BUTTON_VALUE_MAX_BYTES (its `txt_maxl` in the TFT), so the option is cut there, at a character boundary.
+  // A select shows its current option (#919), e.g. a set temperature chosen from a list, cut at
+  // BUTTON_VALUE_MAX_BYTES, at a character boundary. A longer option is drawn smaller, see `button_draw()`.
   // Checked before the unusable states, as `none` or `None` can be an option: only Home Assistant's own
   // `unknown` and `unavailable` mean there is no option to show.
   if (button_domain_is(entity_id, "select") || button_domain_is(entity_id, "input_select")) {
@@ -553,7 +583,7 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
     color = attribute_color;
   }
 
-  char bri[24];
+  char bri[BUTTON_VALUE_MAX_BYTES + 1];  // A select's option, the longest value, and its terminator
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
 
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
