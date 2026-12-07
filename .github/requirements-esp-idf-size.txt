@@ -11,4 +11,4 @@
 # Used by:
 #   - .github/scripts/esphome_size_breakdown.py (from .github/workflows/esphome_build.yml)
 
-esp-idf-size==2.3.2
+esp-idf-size==2.4.0
