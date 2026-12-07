@@ -142,13 +142,23 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
   }
   nextion_display->set_component_text(comp_icon, icon);
   if (adjusted_text_length(bri, BUTTON_VALUE_HALF_WIDTH_CHARS) > BUTTON_VALUE_REGULAR_MAX_WIDTH) {
+    // Wrapped by bytes, as the value's own text sets its width, not the display language: a line of 7 bytes is 7
+    // Latin characters or 2 wide ones. Only the lines the field shows are kept.
+    std::string wrapped = wrapText(bri, BUTTON_VALUE_SMALL_LINE_CHARS, 1);
+    size_t line_break = wrapped.find("\\r");
+    if (line_break != std::string::npos) {
+      line_break = wrapped.find("\\r", line_break + 2);
+      if (line_break != std::string::npos) {
+        wrapped.resize(line_break);  // Two lines, as many as the field holds
+      }  // if (third line)
+    }  // if (second line)
     nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT_SMALL);
-    nextion_display->set_component_text(comp_bri, wrapText(bri, BUTTON_VALUE_SMALL_LINE_CHARS, bytes_per_char).c_str());
+    nextion_display->set_component_text(comp_bri, wrapped.c_str());
   } else {
-    // A page render starts from the TFT's font; a single button may have had a longer value before
-    if (!is_page_render && bri[0] != '\0') {
+    // The field may hold the small font from a longer value drawn before, also on this same page
+    if (bri[0] != '\0') {
       nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT);
-    }  // if (!is_page_render && value)
+    }  // if (value)
     nextion_display->set_component_text(comp_bri, (strcmp(bri, "0") == 0) ? " " : bri);
   }  // if (longer value)
 
@@ -573,7 +583,7 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
     color = attribute_color;
   }
 
-  char bri[24];
+  char bri[BUTTON_VALUE_MAX_BYTES + 1];  // A select's option, the longest value, and its terminator
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
 
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
