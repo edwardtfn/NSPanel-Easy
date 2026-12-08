@@ -408,7 +408,7 @@ automation:
       step_x: 148  # Tile width plus the gap
       step_y: 88
       bg_off: 6339  # Darkest gray
-      bg_on: 10597  # Indigo
+      bg_on: 6705   # Dark blue
       icon_on: ""   # mdi:lightbulb
       icon_off: ""  # mdi:lightbulb-outline
     actions:
