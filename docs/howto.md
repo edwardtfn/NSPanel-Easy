@@ -459,6 +459,9 @@ Set **Timeout Sleep** to `0` so the panel does not go to the screensaver.
 
 A dimmed brightness of `0` takes effect at the next dim timeout: changing it while the display is lit does not darken
 it. A touch that lights up the display is still passed to the page, as with any dimmed brightness.
+With [`wakeup_with_button_press_dimmed`](customization.md#wake-up-with-hardware-buttons), a hardware button wakes the
+display at the dimmed brightness and keeps it there: at `0` the display stays dark, and further button presses only
+reset the timers. Touch the screen to light it up.
 
 To keep a dimmed display during the day and a dark one at night, change the setting from an automation:
 
