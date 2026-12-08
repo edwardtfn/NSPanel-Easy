@@ -200,7 +200,7 @@ number:
     platform: template
     entity_category: config
     unit_of_measurement: '%'
-    min_value: 1
+    min_value: 0  # 0 turns the backlight off while dimmed; the page stays and a touch lights it up again
     max_value: 100
     initial_value: 25
     step: 1
