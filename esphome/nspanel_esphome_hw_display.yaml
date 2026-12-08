@@ -866,6 +866,7 @@ select:
       - buttonpage02
       - buttonpage03
       - buttonpage04
+      - canvas
       - climate
       - entitypage01
       - entitypage02

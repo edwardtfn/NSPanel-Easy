@@ -91,6 +91,13 @@ script:
 > and the pages from `keyb_num` to `weather05` moved up by one.
 > If you use numeric IDs in your customizations, check them after updating the TFT.
 
+### Waking up to the canvas page (optional)
+
+To show your own drawing whenever the panel wakes up, select `canvas` as the device's **Wake-up page**.
+The page opens empty, so the automation of step 2 draws it, as it does whenever the page is opened.
+
+While Home Assistant is disconnected, the panel wakes up to the home page instead, as nothing could draw on the canvas.
+
 ## Step 2 — Draw content from a Home Assistant automation
 
 Create an automation triggered by the `sensor.<panel_name>_current_page` sensor changing to
