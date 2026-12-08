@@ -403,7 +403,7 @@ automation:
         - {name: Playroom, temperature: sensor.playroom_temperature, light: light.playroom}
         - {name: Hallway, temperature: sensor.hallway_temperature, light: light.hallway}
         - {name: Office, temperature: sensor.office_temperature, light: ""}
-        - {name: Stairs, temperature: sensor.living_room_temperature, light: light.stairs}
+        - {name: Stairs, temperature: sensor.stairs_temperature, light: light.stairs}
       # Tile grid below the header, for the landscape displays (480×320).
       # US Portrait (320×480): columns: 2, tile_w: 150, step_x: 156, and at most 8 rooms (4 rows).
       columns: 3
