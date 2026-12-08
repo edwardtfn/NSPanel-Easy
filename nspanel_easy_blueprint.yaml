@@ -13756,6 +13756,16 @@ actions:
                   page_constructor: false
                   refresh_settled: false
                   current_page_from_sensor: '{{ pages.climate }}'
+                  # Read by `get_entity_id_from_event_or_trigger`; otherwise set only by the page refresh run (#928)
+                  original_state:
+                    page: '{{ pages.climate }}'
+                    entity_id: '{{ trigger.entity_id }}'
+                    entity_id_valid: true
+                    entity_domain: climate
+                  details_overlap:
+                    icon: '{{ None }}'
+                    icon_color: '{{ None }}'
+                    name: '{{ None }}'
               - sequence: *refresh_page_climate
 
       - alias: Update entities pages
