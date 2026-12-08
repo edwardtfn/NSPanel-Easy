@@ -37,7 +37,8 @@
 #endif  // NSPANEL_EASY_HW_TEMPERATURE
 #ifdef NSPANEL_EASY_PAGE_BUTTONS
 #include "page_buttons.h"
-#endif  // NSPANEL_EASY_PAGE_BUTTONS
+#endif                    // NSPANEL_EASY_PAGE_BUTTONS
+#include "page_values.h"  // For page_value_sub_render
 #ifdef NSPANEL_EASY_PAGE_CLIMATE
 #include "page_climate.h"
 #endif  // NSPANEL_EASY_PAGE_CLIMATE
@@ -595,8 +596,18 @@ SubRenderFn sub_resolve_renderer(const char *page) {
       {"buttonpage04", &buttons_sub_render},
 #endif  // NSPANEL_EASY_PAGE_BUTTONS
 #ifdef NSPANEL_EASY_PAGE_CLIMATE
-      {"climate", &climate_sub_render},  // Custom buttons
+      {"climate", &climate_sub_render},  // Custom buttons and values
 #endif                                   // NSPANEL_EASY_PAGE_CLIMATE
+#ifdef NSPANEL_EASY_PAGE_WATER_HEATER
+      {"water_heater", &page_value_sub_render},  // Values of a water heater
+      {"humidifier", &page_value_sub_render},    // Values of a humidifier, on the water heater page
+#endif                                           // NSPANEL_EASY_PAGE_WATER_HEATER
+#ifdef NSPANEL_EASY_PAGE_ENTITIES
+      {"entitypage01", &page_value_sub_render},
+      {"entitypage02", &page_value_sub_render},
+      {"entitypage03", &page_value_sub_render},
+      {"entitypage04", &page_value_sub_render},
+#endif  // NSPANEL_EASY_PAGE_ENTITIES
   };
   for (const PageEntry &entry : PAGES) {
     if (strcmp(page, entry.page) == 0) {

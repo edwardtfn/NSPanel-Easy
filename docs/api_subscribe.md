@@ -471,6 +471,26 @@ Any other state is shown as text, as received, except `on`, `off`, `unavailable`
 which the panel shows in its own language. The icon is resolved as for the custom buttons;
 its colour and the colour of the text are the ones sent with `component_color`.
 
+### The values of the climate, water heater and entities pages
+
+The values of the climate page (`value01` to `value04` on page `climate`), of the water heater page (page `water_heater`),
+of a humidifier on that page (page `humidifier`, the same components) and of the entities pages (`value01` to `value08`
+on pages `entitypage01` to `entitypage04`) each use one binding of their entity's state. The raw state is shown, so a climate
+entity shows its mode, not its `hvac_action`.
+
+Their decimals and unit are not part of the binding. The Blueprint sends them as the page opens, with
+`component_text_list` on page `mem`, id `page_values_format`: the page of the bindings first, then three items per value,
+its component, its decimals (0 to 6, or any other number when it cannot tell) and its unit, e.g.
+`["climate", "value01", "1", "°C", "value03", "255", ""]`. A value is drawn once its format is known, and only while its
+page is shown; the page draws it again from the last state when it opens. On the water heater page, the values shown
+are the ones of the page's entity: a water heater or a humidifier, or the group of the last format sent while the page is shown.
+
+When the first number arrives for a value without decimals while its page is shown, the panel fires the event `page_value_format`
+with its `page`, and the Blueprint sends the format of that page again.
+`home_values_hide_zero` also hides the values of the climate and water heater pages that round to zero, with their icons.
+The text follows the same rules as the home page values. On the entities pages, the font follows the length of the text, as
+for a value sent with `component_text`.
+
 ### The home page temperatures
 
 Temperatures sourced from Home Assistant are rendered exactly as reported, with no unit conversion.

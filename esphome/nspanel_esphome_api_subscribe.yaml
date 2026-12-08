@@ -285,9 +285,32 @@ script:
   - id: !extend page_change
     then:
       - lambda: |-
+          // The values of the page that opened: the display reset their components, so all are written again
+          page_values_page_opened(new_page_id);
           // Re-render bound components from their last known state, so a page
           // change does not need a round trip to Home Assistant.
           sub_render_all();
+
+  - id: !extend action_component_text_list
+    then:
+      - lambda: |-
+          if (page != "mem") return;
+          // How the values of a page are shown, sent by the Blueprint as the page opens: the group, then the
+          // component, decimals and unit of each value (see page_values.h)
+          if (component == "page_values_format") {
+            page_values_format_set(txt_list);
+            return;
+          }  // if (page_values_format)
+
+  - id: !extend action_component_val
+    then:
+      - lambda: |-
+          if (page != "mem") return;
+          // The setting of the Home page values also hides the values of the climate and water heater pages
+          if (component == "home_values_hide_zero") {
+            page_values_hide_zero_set(val != 0);
+            return;
+          }  // if (home_values_hide_zero)
 
   - id: !extend dump_config
     then:

@@ -335,7 +335,8 @@ bool climate_fan_modes_to_picker(const std::string &entity_id);
 
 #ifdef NSPANEL_EASY_SUBSCRIBE
 /**
- * @brief Render a subscription binding onto a climate page custom button (button08 or button09).
+ * @brief Render a subscription binding onto a climate page custom button (button08 or button09) or value (value01
+ *        to value04, drawn by page_value_sub_render()).
  *
  * @param binding The binding.
  * @param rt Its runtime state.

@@ -15,11 +15,12 @@ however, your panel will only support the icons available on the
 
 For an easier overview, the menu items "Icon Color" and "Label Color" will not be described separately in the following documentation.
 
-To keep the list short, the settings of a chip, a custom button of the home page, a climate page button or a button of the button pages
+To keep the list short, the settings of a chip, a custom button of the home page, a climate page button, a button of the button pages,
+a value of the climate, water heater and humidifier pages or an entity of the entities pages
 (its icon, name, colors, ...) appear only after its entity is selected. Clearing the entity hides them again, and they have no effect while hidden.
 The hold custom action of a climate page button stays visible, as it runs on a long press whatever the entity.
-The settings of the home page values, the climate, water heater and humidifier values and the entities pages stay visible,
-as their entities are also used to follow their changes; only the graph limits of a home page value appear when its graph is enabled.
+The settings of the home page values stay visible, as their entities are also used to follow their changes for the graph page;
+only the graph limits of a home page value appear when its graph is enabled.
 
 ## Basic settings
 
@@ -399,6 +400,22 @@ The entities are numbered as follows:
 Additionally there is the possibility to choose an icon of your choice for the Entities button on the Home page.
 
 Of course there is also the possibility to enter a label for each of the 4 pages and the alignment for the values on the entities pages.
+
+### Values of the entities, climate, water heater and humidifier pages
+
+The panel shows these values itself, straight from the Home Assistant states, as the [Home page values](#home-page---entity-state-01-04---how-the-value-is-shown),
+so no automation runs when the entities change:
+
+- **Numbers** are shown with the number of decimals Home Assistant uses for the entity (its display precision) and its unit of measurement.
+- **Other states** are shown as Home Assistant reports them (for example `open` or `heating`), without translation.
+  Only `on`, `off`, `unavailable` and `unknown` are shown in the language of the panel.
+  A climate entity shows its mode (for example `heat`), not its action.
+- With **Values - Hide when zero** enabled, a value of the climate, water heater or humidifier page that rounds to zero is hidden, with its icon.
+  The values of the entities pages are always shown.
+
+The number of decimals and the unit are sent by the Blueprint when the page opens.
+If the entity has no value at that moment, the number is shown as received until the panel gets its decimals, which it asks for when the first number arrives.
+The icon and the name of each value are also set when the page opens, and do not follow the entity's state while the page is shown.
 
 ## Actionable notifications
 

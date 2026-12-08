@@ -15,12 +15,13 @@ substitutions:
   page_entities_value_font_medium_max_len: 12
 
   ##### Internal #####
-  half_width_chars: "iljtIf '-,;:!.°\\\"|()[]{}*^~\\\\/_"
   TAG_PAGE_ENTITIES: nspanel.page.entities
 
 esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_ENTITIES
+    - -D NSPANEL_EASY_ENTITIES_VALUE_FONT_LARGE_MAX_LEN=${page_entities_value_font_large_max_len}
+    - -D NSPANEL_EASY_ENTITIES_VALUE_FONT_MEDIUM_MAX_LEN=${page_entities_value_font_medium_max_len}
 
 script:
   - id: !extend action_component_text
@@ -36,25 +37,8 @@ script:
                                       adjustDecimalSeparator(txt, id(mui_decimal_separator)[0]).c_str());
           }
 
-          // Value - Adjust font
-          static_assert(${page_entities_value_font_large_max_len} >= 0 and ${page_entities_value_font_large_max_len} <= 255,
-                        "page_entities_value_font_large_max_len must be between 0 and 255");
-          static_assert(${page_entities_value_font_medium_max_len} >= ${page_entities_value_font_large_max_len} and
-                            ${page_entities_value_font_medium_max_len} <= 255,
-                        "page_entities_value_font_medium_max_len must be between page_entities_value_font_large_max_len and 255");
-          static constexpr uint8_t VALUE_FONT_ID_SMALL = 0;   // Smallest font, for long values
-          static constexpr uint8_t VALUE_FONT_ID_MEDIUM = 1;  // Medium font
-          static constexpr uint8_t VALUE_FONT_ID_LARGE = 3;   // Default font of the value components in the TFT
-          const uint8_t adjusted_length = adjusted_text_length(txt, "${half_width_chars}");
-          // Decide which font to use based on adjusted length
-          // The large font is set explicitly, so a short value restores it after a long one on the same component
-          if (adjusted_length > ${page_entities_value_font_medium_max_len}) {
-            disp1->set_component_font(component.c_str(), VALUE_FONT_ID_SMALL);
-          } else if (adjusted_length > ${page_entities_value_font_large_max_len}) {
-            disp1->set_component_font(component.c_str(), VALUE_FONT_ID_MEDIUM);
-          } else {  // adjusted_length <= ${page_entities_value_font_large_max_len}
-            disp1->set_component_font(component.c_str(), VALUE_FONT_ID_LARGE);
-          }  // adjusted_length
+          // Value - Adjust font, as for the values the panel draws from its subscriptions
+          entities_value_font_set(component.c_str(), txt.c_str());
 
   - id: !extend action_component_val
     then:

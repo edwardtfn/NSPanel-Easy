@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <strings.h>
 
+#include "entity_value.h"  // For entity_value_format, entity_value_texts_set and entity_value_unusable
 #include "text.h"
 
 #endif  // NSPANEL_EASY_SUBSCRIBE
@@ -550,6 +551,8 @@ struct HomeValueState {
   Visibility shown;                ///< Whether the value and its icon are shown
 };
 static_assert(sizeof(HomeValueState::icon) >= 4, "Icons are BMP private-use codepoints: 3 bytes + null");
+static_assert(HOME_VALUE_DECIMALS_UNKNOWN == VALUE_DECIMALS_UNKNOWN && HOME_VALUE_DECIMALS_MAX == VALUE_DECIMALS_MAX,
+              "The home values use the decimals of the shared value formatter");
 
 /// @brief One entry per home value slot.
 static HomeValueState home_value_states[HOME_VALUE_COUNT] = {
@@ -561,12 +564,6 @@ static HomeValueState home_value_states[HOME_VALUE_COUNT] = {
 
 /// @brief Whether a value that rounds to zero is hidden, with its icon.
 static bool home_values_hide_zero = false;
-
-/// @brief Texts for the states the panel translates by itself; the raw state until they are set.
-static std::string home_value_text_unavailable = "unavailable";
-static std::string home_value_text_unknown = "unknown";
-static std::string home_value_text_on = "on";
-static std::string home_value_text_off = "off";
 
 /**
  * @brief Slot index of a home value component.
@@ -594,10 +591,7 @@ static uint8_t parse_home_value_index(const char *component, char &role) {
 }
 
 /// @brief Whether a state or attribute holds no usable value.
-static bool home_value_unusable(const char *value) {
-  return value[0] == '\0' || strcasecmp(value, "none") == 0 || strcasecmp(value, "unknown") == 0 ||
-         strcasecmp(value, "unavailable") == 0;
-}
+static bool home_value_unusable(const char *value) { return entity_value_unusable(value); }
 
 /// @brief Show or hide a home value and its icon, which share one visibility bit.
 static void home_value_visibility(uint8_t idx, bool visible) {
@@ -623,54 +617,7 @@ static void home_value_visibility(uint8_t idx, bool visible) {
  * @return false when the value is a number that rounds to zero, true otherwise.
  */
 static bool home_value_format(const HomeValueState &value, char *out) {
-  const char *state = value.state;
-  std::string text;
-  bool non_zero = true;
-  const optional<float> number = parse_number<float>(state);
-  if (state[0] == '\0') {
-    text.clear();  // Nothing received yet, e.g. after a restart before Home Assistant connects
-  } else if (strcasecmp(state, "unavailable") == 0) {
-    text = home_value_text_unavailable;
-  } else if (strcasecmp(state, "unknown") == 0 || strcasecmp(state, "none") == 0) {
-    text = home_value_text_unknown;
-  } else if (number.has_value()) {
-    char buffer[24];
-    if (value.decimals <= HOME_VALUE_DECIMALS_MAX) {
-      snprintf(buffer, sizeof(buffer), "%.*f", static_cast<int>(value.decimals), static_cast<double>(*number));
-      non_zero = (strtof(buffer, nullptr) != 0.0f);
-    } else {
-      // Decimals not known yet: as Home Assistant reports it
-      strncpy(buffer, state, sizeof(buffer) - 1);
-      buffer[sizeof(buffer) - 1] = '\0';
-      non_zero = (*number != 0.0f);
-    }  // if (decimals known)
-    // Guarded indexing: an empty separator would be undefined behaviour here
-    const char decimal =
-        (decimal_separator_str == nullptr || decimal_separator_str->empty()) ? '.' : (*decimal_separator_str)[0];
-    text = adjustDecimalSeparator(buffer, decimal);
-    if (value.unit[0] != '\0') {
-      text += (units_separator_str != nullptr) ? units_separator_str->c_str() : "";
-      text += value.unit;
-    }  // if (unit)
-  } else if (strcasecmp(state, "on") == 0) {
-    text = home_value_text_on;
-  } else if (strcasecmp(state, "off") == 0) {
-    text = home_value_text_off;
-  } else {
-    text = state;  // Any other text, as Home Assistant reports it
-  }  // if (kind of state)
-
-  // The component holds HOME_VALUE_TEXT_LEN - 1 bytes: cut at a character boundary, never inside a UTF-8 sequence
-  size_t length = text.size();
-  if (length > HOME_VALUE_TEXT_LEN - 1) {
-    length = HOME_VALUE_TEXT_LEN - 1;
-    while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80) {
-      --length;
-    }  // while (inside a UTF-8 sequence)
-  }  // if (too long)
-  memcpy(out, text.data(), length);
-  out[length] = '\0';
-  return non_zero;
+  return entity_value_format(value.state, value.unit, value.decimals, out, HOME_VALUE_TEXT_LEN);
 }
 
 /**
@@ -782,10 +729,7 @@ void home_values_hide_zero_set(bool hide) {
 }
 
 void home_value_texts_set(const char *unavailable, const char *unknown, const char *on, const char *off) {
-  home_value_text_unavailable = unavailable;
-  home_value_text_unknown = unknown;
-  home_value_text_on = on;
-  home_value_text_off = off;
+  entity_value_texts_set(unavailable, unknown, on, off);  // Shared by every value the panel draws
 }
 
 bool home_value_redraw(uint8_t idx) {

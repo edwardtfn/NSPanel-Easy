@@ -23,6 +23,10 @@
 #include "page_popup_select.h"
 #endif  // NSPANEL_EASY_PAGE_POPUP_SELECT
 
+#ifdef NSPANEL_EASY_SUBSCRIBE
+#include "page_values.h"  // For page_value_is_slot and page_value_sub_render
+#endif                    // NSPANEL_EASY_SUBSCRIBE
+
 namespace esphome::nspanel_easy {
 
 static const char *const TAG = "nspanel.page.climate";
@@ -399,7 +403,11 @@ bool climate_fan_modes_to_picker(const std::string &entity_id) {
 }
 
 #ifdef NSPANEL_EASY_SUBSCRIBE
-void climate_sub_render(const SubBinding &binding, const SubRuntime &rt, const char *state, bool /*visible*/) {
+void climate_sub_render(const SubBinding &binding, const SubRuntime &rt, const char *state, bool visible) {
+  if (page_value_is_slot(binding.component)) {
+    page_value_sub_render(binding, rt, state, visible);  // The values, drawn as on the other pages
+    return;
+  }  // if (value)
   if (strcmp(binding.component, "button08") != 0 && strcmp(binding.component, "button09") != 0) {
     ESP_LOGW(TAG, "'%s' is not a climate custom button", binding.component);
     return;

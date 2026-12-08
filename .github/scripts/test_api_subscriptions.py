@@ -12,7 +12,8 @@ not), the temperature calibration reference (empty, sensor, climate, the panel's
 the embedded thermostat), the wake-up sensors (none, a single entity or a list with gaps), and the chips and
 custom buttons (missing, empty, invalid and valid entities, with and without icon and color).
 The button pages are checked separately, against fixed expectations: the entity's binding and the optional
-value, colour, State Indicator Entity and icon attribute bindings.
+value, colour, State Indicator Entity and icon attribute bindings. So are the values of the climate, water heater,
+humidifier and entities pages: one binding of the entity's state for each value with an entity.
 
 Usage:
   test_api_subscriptions.py REFERENCE_BLUEPRINT [BLUEPRINT]
@@ -109,6 +110,8 @@ def run(hass, variables, home_page, case):
         "home_page": render(hass, resolve(home_page, case["inputs"]), {}),
         # Global variable; the button pages are checked by button_checks(), so the random cases leave them empty
         "buttons_pages": {"labels": {}, "buttons": case.get("buttons", [])},
+        # Global variable; the page values are checked by page_value_checks(), so the random cases leave them empty
+        "entities_pages": {"labels": {}, "entities": case.get("entities", [])},
     }
     for name, value in variables:
         context[name] = render(hass, resolve(value, case["inputs"]), context)
@@ -193,6 +196,49 @@ def button_checks(hass, version):
     return [] if actual == expected else [f"button bindings: expected {expected}, got {actual}"]
 
 
+def page_value_checks(hass, version):
+    """Check the bindings of the climate, water heater, humidifier and entities page values; return the failures."""
+    inputs = next(cases())["inputs"]
+    inputs.update({f"chip{index:02d}": None for index in range(1, 8)})
+    inputs.update({f"home_custom_button{index:02d}": None for index in range(1, 8)})
+    inputs.update({"weather_entity": "", "outdoortemp": "", "indoortemp": "", "wake_up_sensors": [],
+                   "temp_calibration_reference": ""})
+    inputs.update({
+        "climate_value01": "sensor.humidity",     # bound
+        "climate_value02": None,                  # unset (new default)
+        "climate_value03": [],                    # unset (old default)
+        "water_heater_value02": "sensor.tank",    # bound
+        "water_heater_value03": "invalid",        # not an entity_id
+        "humidifier_value04": "sensor.humidity",  # bound, on its own page name
+        "climate_value01_icon": "mdi:water",      # an icon is not sent with a page value binding
+    })
+    entities = [
+        {"entity": "sensor.power", "name": "", "icon": "", "page": "entitypage01", "component": "value01"},
+        {"entity": None, "name": "", "icon": "", "page": "entitypage01", "component": "value02"},
+        {"entity": [], "name": "", "icon": "", "page": "entitypage02", "component": "value01"},
+        {"entity": "binary_sensor.door", "name": "Door", "icon": "", "page": "entitypage04", "component": "value08"},
+    ]
+    expected = [
+        ("sensor.humidity", "climate", "value01"),
+        ("sensor.tank", "water_heater", "value02"),
+        ("sensor.humidity", "humidifier", "value04"),
+        ("sensor.power", "entitypage01", "value01"),
+        ("binary_sensor.door", "entitypage04", "value08"),
+    ]
+    result = run_safely(hass, version, {"inputs": inputs, "db": {}, "entities": entities})
+    if isinstance(result, str):
+        return [result]
+    pages = ("climate", "water_heater", "humidifier", "entitypage01", "entitypage02", "entitypage03", "entitypage04")
+    actual = [(item["entity"], item["page"], item["component"]) for item in result
+              if item.get("page") in pages and not item["component"].startswith("button")]
+    extra = [item for item in result if item.get("page") in pages and set(item) != {"entity", "page", "component"}
+             and not item["component"].startswith("button")]
+    failures = [] if actual == expected else [f"page value bindings: expected {expected}, got {actual}"]
+    if extra:
+        failures.append(f"page value bindings with more than entity, page and component: {extra}")
+    return failures
+
+
 def run_safely(hass, version, case):
     """Run one version; an error becomes a comparable result, so the same error in both versions is no difference."""
     try:
@@ -227,7 +273,11 @@ def main():
     for failure in failures:
         print(f"FAIL {failure}")
     print(f"Button page bindings: {'FAIL' if failures else 'OK'}")
-    return 1 if differences or failures else 0
+    value_failures = page_value_checks(hass, candidate)
+    for failure in value_failures:
+        print(f"FAIL {failure}")
+    print(f"Page value bindings: {'FAIL' if value_failures else 'OK'}")
+    return 1 if differences or failures or value_failures else 0
 
 
 if __name__ == "__main__":
