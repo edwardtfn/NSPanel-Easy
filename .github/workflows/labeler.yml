@@ -7,17 +7,17 @@ name: Label pull requests
 # - By type: the label of the prefix of its title (`fix:` -> Bug, `feat:` -> Enhancement, ...), which decides
 #   the section of the release notes it is listed in (.github/release.yml).
 #
-# It runs on pull_request, with the workflow of the pull request itself, so it works for pull requests to any
-# branch as soon as they have this file. GitHub evaluates pull_request_target workflows only from the default
-# branch (`main`) and may block that event by default on public repositories, so it is not used here.
+# It runs on pull_request_target, so it also labels pull requests from forks: the token of a pull_request run
+# is read-only for those. This event runs the workflow as it is on the default branch (`main`), with a token that
+# can write, so a change to this file (or to .github/labeler.yml) takes effect once it reaches `main`.
 #
-# The token of a pull request from a fork is read-only and cannot change labels, so the jobs are skipped for
-# those, and their labels are set by hand. The title is untrusted text: it is passed as an environment
-# variable and never as part of a command.
+# SECURITY: with pull_request_target, the code of the pull request must never run. Neither job checks it out, and
+# none may: actions/labeler only reads the list of changed files through the API, and the title is untrusted
+# text, passed as an environment variable and never as part of a command.
 
 # yamllint disable-line rule:truthy
 on:
-  pull_request:
+  pull_request_target:
     types:
       - opened
       - reopened
@@ -34,10 +34,8 @@ concurrency:
 jobs:
   labeler:
     name: Label by changed files
-    # Not for forks (read-only token). An edit of the title or the description does not change the files.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.action != 'edited'
+    # An edit of the title or the description does not change the files
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -53,10 +51,8 @@ jobs:
 
   type:
     name: Label by title
-    # Not for forks (read-only token). New commits do not change the title.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.action != 'synchronize'
+    # New commits do not change the title
+    if: github.event.action != 'synchronize'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
