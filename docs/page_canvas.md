@@ -213,6 +213,10 @@ actions:
 > The page itself only tells that it was touched. The position is asked from the display right
 > after the press, so a very short tap can end before the display answers. Such a touch has no
 > position and is not reported.
+>
+> The display reports `0` once the finger is released, so a touch on the outermost row or column
+> of pixels (`x` or `y` is `0`) is not reported either. While the position of a touch is being
+> read (a few milliseconds), a new press is ignored.
 
 ## Example: bus departure board
 
@@ -345,7 +349,7 @@ automation:
 
 ## Example: room tiles that switch the lights
 
-This automation draws a 3×3 grid of room tiles with the room's name, its temperature and a light
+This automation draws a grid of room tiles with the room's name, its temperature and a light
 icon. A touch on a tile toggles the room's light, and the tile is drawn again when the light
 reports its new state. It uses the [touch events](#reacting-to-touches) of the page.
 
@@ -400,7 +404,9 @@ automation:
         - {name: Hallway, temperature: sensor.hallway_temperature, light: light.hallway}
         - {name: Office, temperature: sensor.office_temperature, light: ""}
         - {name: Stairs, temperature: sensor.living_room_temperature, light: light.stairs}
-      # Tile grid: 3 columns and 3 rows below the header
+      # Tile grid below the header, for the landscape displays (480×320).
+      # US Portrait (320×480): columns: 2, tile_w: 150, step_x: 156, and at most 8 rooms (4 rows).
+      columns: 3
       grid_x: 4
       grid_y: 52
       tile_w: 144
@@ -421,8 +427,8 @@ automation:
                   dy: "{{ (trigger.event.data.y | int) - grid_y }}"
                   col: "{{ dx // step_x if dx >= 0 and dx % step_x < tile_w else -1 }}"
                   row: "{{ dy // step_y if dy >= 0 and dy % step_y < tile_h else -1 }}"
-                  light: >-
-                    {{ rooms[row * 3 + col].light if 0 <= col < 3 and 0 <= row < 3 else '' }}
+                  index: "{{ row * columns + col if 0 <= col < columns and row >= 0 else -1 }}"
+                  light: "{{ rooms[index].light if 0 <= index < rooms | count else '' }}"
               - condition: "{{ light != '' }}"
               - action: light.toggle
                 target:
@@ -459,8 +465,8 @@ automation:
               sequence:
                 - variables:
                     room: "{{ rooms[repeat.item] }}"
-                    x: "{{ grid_x + (repeat.item % 3) * step_x }}"
-                    y: "{{ grid_y + (repeat.item // 3) * step_y }}"
+                    x: "{{ grid_x + (repeat.item % columns) * step_x }}"
+                    y: "{{ grid_y + (repeat.item // columns) * step_y }}"
                     lit: "{{ room.light != '' and is_state(room.light, 'on') }}"
                     bg: "{{ bg_on if lit else bg_off }}"
                     temperature: >-
