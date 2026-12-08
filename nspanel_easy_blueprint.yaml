@@ -1933,7 +1933,13 @@ blueprint:
                   - water_heater
         left_button_color:
           name: Left hardware button - Text color
-          description: "Choose a color for the button's display text."
+          # Shown when the label shows something: a label text, or the label type `Icon`. The label text input
+          # is hidden with the type `Icon`, and a hidden input reads as absent (not "") to the other conditions
+          visible:
+            field: left_button_name
+            operator: not_eq
+            value: ""
+          description: "Choose a color for the button's display text. Shown only when the label shows a text or an icon."
           default: [200, 204, 200]
           selector: *color_selector
         relay_2_local_fallback:
@@ -2036,7 +2042,11 @@ blueprint:
           selector: *hardware-button-state-selector
         right_button_color:
           name: Right hardware button - Text color
-          description: "Choose a color for the button's display text."
+          visible:
+            field: right_button_name
+            operator: not_eq
+            value: ""
+          description: "Choose a color for the button's display text. Shown only when the label shows a text or an icon."
           default: [200, 204, 200]
           selector: *color_selector
     button_pages:
