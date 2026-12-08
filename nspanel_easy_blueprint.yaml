@@ -8616,12 +8616,12 @@ actions:
         delay:
           milliseconds: !input delay
       - variables:
-          entity_id: '{{ None }}'
-          forced_icon_state: '{{ None }}'
+          entity_id: null
+          forced_icon_state: null
           overlap:
-            icon: '{{ None }}'
-            icon_color: '{{ None }}'
-            name: '{{ None }}'
+            icon: null
+            icon_color: null
+            name: null
       - &variable_entity
         alias: Variable Entity
         variables:
@@ -9858,11 +9858,11 @@ actions:
                                   else hardware.buttons.left.entity if hardware.buttons.left.entity_is_valid
                                   else None
                                 }}
-                              forced_icon_state: '{{ None }}'
+                              forced_icon_state: null
                               overlap:
                                 icon: '{{ hardware.buttons.left.icon | default(None, true) }}'
-                                icon_color: '{{ None }}'
-                                name: '{{ None }}'
+                                icon_color: null
+                                name: null
                           - *variable_entity
                           - variables:
                               hw_button_left_label: >-
@@ -9891,11 +9891,11 @@ actions:
                                   else hardware.buttons.right.entity if hardware.buttons.right.entity_is_valid
                                   else None
                                 }}
-                              forced_icon_state: '{{ None }}'
+                              forced_icon_state: null
                               overlap:
                                 icon: '{{ hardware.buttons.right.icon | default(None, true) }}'
-                                icon_color: '{{ None }}'
-                                name: '{{ None }}'
+                                icon_color: null
+                                name: null
                           - *variable_entity
                           - variables:
                               hw_button_right_label: >-
@@ -10712,7 +10712,7 @@ actions:
                               ((nspanel_event.icon.split("mdi:") | last) in special_icons or ("," ~ (nspanel_event.icon.split("mdi:") | last) ~ ",") in all_icon_names)
                             else None
                           }}
-                        icon_color: '{{ None }}'
+                        icon_color: null
                         name: >-
                           {{
                             nspanel_event.title
@@ -10734,9 +10734,9 @@ actions:
                               - variables:
                                   entity_id: '{{ climate }}'
                                   overlap:
-                                    icon: '{{ None }}'
-                                    icon_color: '{{ None }}'
-                                    name: '{{ None }}'
+                                    icon: null
+                                    icon_color: null
+                                    name: null
                               - *variable_entity
                               - condition: '{{ entity_id_valid }}'
                               - variables:
