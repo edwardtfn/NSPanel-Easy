@@ -84,6 +84,7 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Long click detected");
               button_left_press_long->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_left", "long_click");
+              button_api_unavailable_check->execute(false);  // Only Home Assistant acts on it
               ESP_LOGD("${TAG_HW_BUTTONS}", "Left button - Long click dispatched");
       - timing: &double_click-timing
           - ON for at most ${multi_click_press}
@@ -99,6 +100,7 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Double click detected");
               button_left_press_double->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_left", "double_click");
+              button_api_unavailable_check->execute(false);  // Only Home Assistant acts on it
               ESP_LOGD("${TAG_HW_BUTTONS}", "Left button - Double click dispatched");
       # Up to the hold threshold, so a press between `multi_click_press` and 0.8 s is still a click.
       # The final window is only there when the double click is enabled for this button.
@@ -109,6 +111,8 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Short click detected");
               button_left_press_short->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
+              button_api_unavailable_check->execute(id(hardware_settings).relay1_local or
+                                                    id(hardware_settings).relay1_fallback);
               ESP_LOGD("${TAG_HW_BUTTONS}", "Left button - Short click dispatched");
       # A tap followed by a press between `multi_click_press` and the hold threshold: without the double click,
       # these are two single clicks, so this pattern reports them as such instead of dropping both.
@@ -154,6 +158,7 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Long click detected");
               button_right_press_long->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_right", "long_click");
+              button_api_unavailable_check->execute(false);  // Only Home Assistant acts on it
               ESP_LOGD("${TAG_HW_BUTTONS}", "Right button - Long click dispatched");
       - timing: *double_click-timing
         invalid_cooldown: 0ms  # See the left button block
@@ -163,6 +168,7 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Double click detected");
               button_right_press_double->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_right", "double_click");
+              button_api_unavailable_check->execute(false);  // Only Home Assistant acts on it
               ESP_LOGD("${TAG_HW_BUTTONS}", "Right button - Double click dispatched");
       - timing: ${_right_short_click_timing}
         invalid_cooldown: ${invalid_cooldown}
@@ -171,6 +177,8 @@ binary_sensor:
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Short click detected");
               button_right_press_short->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
+              button_api_unavailable_check->execute(id(hardware_settings).relay2_local or
+                                                    id(hardware_settings).relay2_fallback);
               ESP_LOGD("${TAG_HW_BUTTONS}", "Right button - Short click dispatched");
       - timing: *short_then_long_click-timing
         invalid_cooldown: 0ms
@@ -440,6 +448,8 @@ script:
           ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Two clicks, neither a double click nor a hold");
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
+          button_api_unavailable_check->execute(id(hardware_settings).relay1_local or
+                                                id(hardware_settings).relay1_fallback);
       - repeat:
           count: 2
           then:
@@ -455,12 +465,28 @@ script:
           ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Two clicks, neither a double click nor a hold");
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
+          button_api_unavailable_check->execute(id(hardware_settings).relay2_local or
+                                                id(hardware_settings).relay2_fallback);
       - repeat:
           count: 2
           then:
             - script.execute: button_right_press_short
             - script.wait: button_right_press_short
       - lambda: ESP_LOGD("${TAG_HW_BUTTONS}", "Right button - Two short clicks dispatched");
+
+  ##### Feedback when a hardware button is pressed while Home Assistant is not connected (#939) #####
+  # The press is reported to Home Assistant, so without it nothing happens. The same feedback as for the screen
+  # (Wi-Fi icon blink and the optional `page_unavailable_sound`) tells the user why.
+  - id: button_api_unavailable_check
+    mode: restart
+    parameters:
+      handled_locally: bool  # The press switches its relay locally, or with the local fallback
+    then:
+      - lambda: |-
+          if (handled_locally) return;
+          if (api_server->is_connected_with_state_subscription()) return;
+          ESP_LOGW("${TAG_HW_BUTTONS}", "Button press needs Home Assistant, which is not connected");
+          api_unavailable_feedback->execute();
 
   - id: button_left_release
     mode: restart
@@ -697,6 +723,7 @@ script:
   - id: !extend stop_all
     then:
       - lambda: |-
+          button_api_unavailable_check->stop();
           button_left_press_long->stop();
           button_left_press_short_twice->stop();  // Before its child, so it can't run the next click
           button_left_press_short->stop();
