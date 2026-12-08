@@ -21,6 +21,7 @@ Below are the topics covered in this document, each with relevant tips and solut
 7. [Start automations via Input_Boolean](#start-automations-via-input_boolean)
 8. [Updating Wi-Fi and OTA passwords in ESPHome with this project](#updating-wi-fi-settings-and-ota-passwords-in-esphome-with-this-project)
 9. [Keep the panel events out of the recorder](#keep-the-panel-events-out-of-the-recorder)
+10. [Dark display at night without the screensaver](#dark-display-at-night-without-the-screensaver)
 
 ## How to create "issues" when I have a problem
 
@@ -449,3 +450,30 @@ Restart Home Assistant to apply the change.
 > regular purge (`purge_keep_days`).
 
 More information: <https://www.home-assistant.io/integrations/recorder/>
+
+## Dark display at night without the screensaver
+
+Set **Display Brightness Dimdown** to `0` to turn the backlight off when the display dims, instead of letting the panel
+go to sleep. The page stays as it is and keeps being updated, and a touch lights it up again at once, on the same page.
+Set **Timeout Sleep** to `0` so the panel does not go to the screensaver.
+
+A dimmed brightness of `0` takes effect at the next dim timeout: changing it while the display is lit does not darken
+it. A touch that lights up the display is still passed to the page, as with any dimmed brightness.
+
+To keep a dimmed display during the day and a dark one at night, change the setting from an automation:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "22:00:00"
+    id: night
+  - trigger: time
+    at: "06:00:00"
+    id: day
+actions:
+  - action: number.set_value
+    target:
+      entity_id: number.<your_panel_name>_display_brightness_dimdown
+    data:
+      value: "{{ 0 if trigger.id == 'night' else 25 }}"
+```
