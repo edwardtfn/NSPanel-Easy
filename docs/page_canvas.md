@@ -169,6 +169,51 @@ Nextion's `xstr` command always paints a solid background behind the text — th
 transparency. Set the `bg` parameter to match the background color of whatever surface the text
 sits on. If you draw a card rectangle first, use the card color as `bg` for all text inside it.
 
+## Reacting to touches
+
+A touch on the page sends an `esphome.nspanel_easy` event of type `canvas_touch` to Home Assistant,
+with the position of the touch, so an automation can make parts of the drawing act like buttons.
+
+| Field | Content |
+| ----- | ------- |
+| `x`, `y` | Position of the touch in display pixels, from the top left corner (see the [coordinate reference](#nextion-coordinate-reference)) |
+| `dimmed` | `"true"` when the display was below its regular brightness: the touch also made it bright again |
+
+The event is sent when the finger touches the screen, not on release. Touches on the header
+(the icon, the title and the close button) are not reported. Event data is text, so compare
+the numbers after converting them with `int`.
+
+A touch on a dimmed display, or one that is off at night with a dimmed brightness of 0 %, is
+usually meant to light it up, not to press what is drawn under the finger. Check `dimmed` to
+ignore those.
+
+This example toggles a light when the area `20,60` to `220,140` is touched:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.nspanel_easy
+    event_data:
+      device_name: <panel_name>  # The panel's ESPHome name
+      type: canvas_touch
+      dimmed: "false"  # Ignore the touch that only lights up the display
+conditions:
+  - condition: template
+    value_template: >-
+      {% set x = trigger.event.data.x | int %}
+      {% set y = trigger.event.data.y | int %}
+      {{ 20 <= x < 220 and 60 <= y < 140 }}
+actions:
+  - action: light.toggle
+    target:
+      entity_id: light.living_room
+```
+
+> [!NOTE]
+> The page itself only tells that it was touched. The position is asked from the display right
+> after the press, so a very short tap can end before the display answers. Such a touch has no
+> position and is not reported.
+
 ## Example: bus departure board
 
 This automation draws a departure board with a card background, a populated header, and up to

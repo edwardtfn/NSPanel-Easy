@@ -89,6 +89,13 @@ extern bool brightness_auto_hold_armed;
  * and sleeps again from that moment.
  */
 extern bool display_keep_on;
+/**
+ * @brief Whether the last touch on the screen found the display below the regular brightness.
+ *
+ * Set on every touch (press), before the touch restores the regular brightness, so a page can tell a touch that
+ * only lit the display (dimmed, or turned off with a dimmed brightness of 0 %) from one on a lit display.
+ */
+extern bool touch_while_dimmed;
 
 /**
  * @brief Announce an automatic page change or wake-up, right before starting it.

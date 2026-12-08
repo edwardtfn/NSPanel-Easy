@@ -10,7 +10,64 @@
 substitutions:
   TAG_PAGE_CANVAS: nspanel.page.canvas
 
+display:
+  - id: !extend disp1
+    on_touch:
+      then:
+        - lambda: |-
+            if (!touch_event) return;                       // Use the press: the position is only known while touched
+            if (page_id != get_page_id("canvas")) return;  // Page canvas
+            if (component_id != 0) return;                  // Only the page itself, not the header components
+            // The display reports which component was touched, but not where: ask for the position
+            // (system variables tch0 and tch1), and send the event once both have arrived
+            id(canvas_touch_pending) = true;
+            canvas_touch_x->update();
+            canvas_touch_y->update();
+
 esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_CANVAS
+
+globals:
+  - id: canvas_touch_pending  # A touch on the page waits for its position
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+
+sensor:
+  - id: canvas_touch_x
+    platform: nextion
+    nextion_id: disp1
+    variable_name: tch0
+    internal: true
+    update_interval: never
+
+  - id: canvas_touch_y  # Asked for after canvas_touch_x, so it arrives last
+    platform: nextion
+    nextion_id: disp1
+    variable_name: tch1
+    internal: true
+    update_interval: never
+    on_value:
+      then:
+        - lambda: |-
+            if (!id(canvas_touch_pending)) return;
+            id(canvas_touch_pending) = false;
+            const int touch_x = static_cast<int>(canvas_touch_x->state);
+            const int touch_y = static_cast<int>(x);
+            if (touch_x <= 0 and touch_y <= 0) {  // Released before the display answered
+              ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch without position, ignored");
+              return;
+            }
+            ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch at %i,%i%s", touch_x, touch_y,
+                     touch_while_dimmed ? " (display was dimmed)" : "");
+            char x_text[8];
+            char y_text[8];
+            snprintf(x_text, sizeof(x_text), "%i", touch_x);
+            snprintf(y_text, sizeof(y_text), "%i", touch_y);
+            fire_ha_event("canvas_touch", {
+              {"x", x_text},
+              {"y", y_text},
+              {"dimmed", touch_while_dimmed ? "true" : "false"}  // Set by the same touch, in hw_display
+            });
 ...
