@@ -90,8 +90,8 @@ sensor:
             }
             ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch at %i,%i%s", touch_x, touch_y,
                      id(canvas_touch_dimmed) ? " (display was dimmed)" : "");
-            char x_text[8];
-            char y_text[8];
+            char x_text[12];  // Room for any int, so the compiler sees no truncation
+            char y_text[12];
             snprintf(x_text, sizeof(x_text), "%i", touch_x);
             snprintf(y_text, sizeof(y_text), "%i", touch_y);
             fire_ha_event("canvas_touch", {
