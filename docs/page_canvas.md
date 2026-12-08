@@ -98,6 +98,8 @@ The page opens empty, so the automation of step 2 draws it, as it does whenever 
 
 While Home Assistant is disconnected, the panel wakes up to the home page instead, as nothing could draw on the canvas.
 
+**Timeout Page** still returns to the home page after its time, as it does on any wake-up page. Set it to `0` to keep the canvas on the display.
+
 ## Step 2 — Draw content from a Home Assistant automation
 
 Create an automation triggered by the `sensor.<panel_name>_current_page` sensor changing to
