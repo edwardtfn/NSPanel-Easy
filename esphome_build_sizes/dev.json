@@ -1,5 +1,5 @@
 {
-  "commit": "a8555c4c2fc382c7481bce18c2dfebd8654b799b",
+  "commit": "807cdf2de8ae6b81fac3750474b36080f6c05eee",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1202624,
@@ -67,9 +67,9 @@
       "ram_used": 65573
     },
     "Customizations": {
-      "flash_used": 1354400,
+      "flash_used": 1354736,
       "flash_total": 1835008,
-      "ram_used": 68293
+      "ram_used": 68309
     },
     "Display as a Light": {
       "flash_used": 1218720,
