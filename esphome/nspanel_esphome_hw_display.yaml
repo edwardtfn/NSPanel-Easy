@@ -143,7 +143,6 @@ display:
       then:
         - lambda: |-
             if (touch_event) {  // Reset timers on touch, but not on release (to avoid two calls per touch)
-              touch_while_dimmed = brightness_current < static_cast<uint8_t>(display_brightness->state);
               brightness_user_action();  // A touch always restores the regular brightness
               timer_reset_all->execute();
             }  // if (touch_event)

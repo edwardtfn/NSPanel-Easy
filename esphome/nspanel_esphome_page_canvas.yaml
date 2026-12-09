@@ -12,84 +12,19 @@ substitutions:
 
 display:
   - id: !extend disp1
-    on_touch:
+    # Sent by the canvas page of the TFT on each press on the page itself (not on its header components),
+    # with the position and whether the display was dimmed, read by the display at the touch:
+    # 1000000 when dimmed + y * 1000 + x
+    on_custom_sensor:
       then:
         - lambda: |-
-            if (!touch_event) return;                       // Use the press: the position is only known while touched
-            if (page_id != get_page_id("canvas")) return;  // Page canvas
-            if (component_id != 0) return;                  // Only the page itself, not the header components
-            if (id(canvas_touch_pending) and millis() - id(canvas_touch_ms) < 1000) {
-              ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch ignored, the position of the previous one is still being read");
-              return;
-            }
-            // The display reports which component was touched, but not where: ask for the position
-            // (system variables tch0 and tch1), and send the event once both have arrived
-            id(canvas_touch_pending) = true;
-            id(canvas_touch_ms) = millis();
-            id(canvas_touch_dimmed) = touch_while_dimmed;  // Kept for this touch, as the next press changes it
-            id(canvas_touch_x_value) = -1;                 // Not received yet
-            canvas_touch_x->update();
-            canvas_touch_y->update();
-
-esphome:
-  build_flags:
-    - -D NSPANEL_EASY_PAGE_CANVAS
-
-globals:
-  - id: canvas_touch_pending  # A touch on the page waits for its position
-    type: bool
-    restore_value: false
-    initial_value: 'false'
-
-  - id: canvas_touch_ms  # When that touch was pressed
-    type: uint32_t
-    restore_value: false
-    initial_value: '0'
-
-  - id: canvas_touch_dimmed  # Whether that touch found the display dimmed (see `touch_while_dimmed`)
-    type: bool
-    restore_value: false
-    initial_value: 'false'
-
-  - id: canvas_touch_x_value  # The x position read for that touch, -1 until it arrives
-    type: int16_t
-    restore_value: false
-    initial_value: '-1'
-
-sensor:
-  - id: canvas_touch_x
-    platform: nextion
-    nextion_id: disp1
-    variable_name: tch0
-    internal: true
-    update_interval: never
-    on_value:
-      then:
-        - lambda: |-
-            if (id(canvas_touch_pending)) id(canvas_touch_x_value) = static_cast<int16_t>(x);
-
-  - id: canvas_touch_y  # Asked for after canvas_touch_x, so it arrives last
-    platform: nextion
-    nextion_id: disp1
-    variable_name: tch1
-    internal: true
-    update_interval: never
-    on_value:
-      then:
-        - lambda: |-
-            if (!id(canvas_touch_pending)) return;
-            id(canvas_touch_pending) = false;
-            if (millis() - id(canvas_touch_ms) >= 1000) return;  // Too late: not the answer for this touch
-            if (current_page_id != get_page_id("canvas")) return;  // The page was left meanwhile
-            const int touch_x = id(canvas_touch_x_value);
-            const int touch_y = static_cast<int>(x);
-            // 0 is what the display reports once the finger is released, so a pair with a 0 has no position
-            if (touch_x <= 0 or touch_y <= 0) {
-              ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch without position, ignored");
-              return;
-            }
-            ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch at %i,%i%s", touch_x, touch_y,
-                     id(canvas_touch_dimmed) ? " (display was dimmed)" : "");
+            if (key != "canvas_touch") return;
+            if (current_page_id != get_page_id("canvas")) return;
+            const bool dimmed = value >= 1000000;
+            const int position = value % 1000000;
+            const int touch_x = position % 1000;
+            const int touch_y = position / 1000;
+            ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch at %i,%i%s", touch_x, touch_y, dimmed ? " (display was dimmed)" : "");
             char x_text[12];  // Room for any int, so the compiler sees no truncation
             char y_text[12];
             snprintf(x_text, sizeof(x_text), "%i", touch_x);
@@ -97,6 +32,10 @@ sensor:
             fire_ha_event("canvas_touch", {
               {"x", x_text},
               {"y", y_text},
-              {"dimmed", id(canvas_touch_dimmed) ? "true" : "false"}
+              {"dimmed", dimmed ? "true" : "false"}
             });
+
+esphome:
+  build_flags:
+    - -D NSPANEL_EASY_PAGE_CANVAS
 ...

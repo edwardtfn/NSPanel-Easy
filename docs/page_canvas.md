@@ -209,15 +209,6 @@ actions:
       entity_id: light.living_room
 ```
 
-> [!NOTE]
-> The page itself only tells that it was touched. The position is asked from the display right
-> after the press, so a very short tap can end before the display answers. Such a touch has no
-> position and is not reported.
->
-> The display reports `0` once the finger is released, so a touch on the outermost row or column
-> of pixels (`x` or `y` is `0`) is not reported either. While the position of a touch is being
-> read (a few milliseconds), a new press is ignored.
-
 ## Example: bus departure board
 
 This automation draws a departure board with a card background, a populated header, and up to
