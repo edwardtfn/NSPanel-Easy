@@ -314,6 +314,7 @@ It can show a text or an icon:
 - **Label icon:** icon shown when the label type is `Icon`, from the [icon cheatsheet](https://edwardtfn.github.io/NSPanel-Easy/icons/cheatsheet.html).
   If not set, the icon of the state indicator entity is used (or of the controlled entity, when no state indicator entity is set), falling back to its device class and domain icons.
   The icon is resolved when the panel syncs with the Blueprint, and does not change with the entity state.
+- **Text color:** color of the label, shown only when the label shows something: a label text, or the label type `Icon`.
 
 While Home Assistant is not connected, the label is dimmed, as the button has no effect.
 This does not apply when the button controls its relay locally or with [Activate Relay x local Fallback](#activate-relay-x-local-fallback-optional), as the button keeps working.
