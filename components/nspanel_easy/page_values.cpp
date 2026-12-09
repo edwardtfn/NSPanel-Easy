@@ -10,7 +10,7 @@
 
 #include "esphome/components/nextion/nextion.h"
 #include "esphome/components/text_sensor/text_sensor.h"  // For the state of detailed_entity_sensor
-#include "esphome/core/helpers.h"                        // For ExternalRAMAllocator and parse_number
+#include "esphome/core/helpers.h"                        // For parse_number
 #include "esphome/core/log.h"
 
 #include "base.h"                // For fire_ha_event and system_flags
@@ -78,8 +78,8 @@ struct PageValueState {
   Visibility shown;                ///< Whether the value and its icon are shown since the page opened
 };
 
-/// @brief One entry per slot, in PSRAM; allocated when the first value is bound.
-static std::vector<PageValueState, ExternalRAMAllocator<PageValueState>> page_value_states;
+/// @brief One entry per slot (PAGE_VALUE_SLOTS), in PSRAM; allocated when the first value is bound.
+static PageValueState *page_value_states = nullptr;
 
 /// @brief Whether a value of a group that follows the setting is hidden when it rounds to zero.
 static bool page_values_hide_zero = false;
@@ -121,18 +121,11 @@ bool page_value_is_slot(const char *component) { return page_value_number(compon
 
 /// @brief Allocate the slots, once. Returns false when the allocation failed.
 static bool page_value_states_ready() {
-  if (page_value_states.size() == PAGE_VALUE_SLOTS) {
-    return true;
-  }  // if (already allocated)
-  PageValueState empty{};
-  empty.decimals = VALUE_DECIMALS_UNKNOWN;
-  empty.shown = Visibility::UNKNOWN;
-  page_value_states.assign(PAGE_VALUE_SLOTS, empty);
-  if (page_value_states.size() != PAGE_VALUE_SLOTS) {
-    ESP_LOGE(TAG, "Could not allocate the page values");
-    return false;
-  }  // if (allocation failed)
-  return true;
+  if (page_value_states == nullptr) {
+    // Zeroed: no state, format unknown, Visibility::UNKNOWN
+    page_value_states = static_cast<PageValueState *>(sub_alloc(sizeof(PageValueState) * PAGE_VALUE_SLOTS));
+  }  // if (not allocated yet)
+  return page_value_states != nullptr;
 }
 
 /**
@@ -183,7 +176,7 @@ static void page_value_draw(size_t group_idx, uint8_t number) {
     return;
   }  // if (nothing to draw now)
 
-  char component[8];  // "value08" + null terminator
+  char component[12];  // "value08" + null terminator, with room for any uint8_t
   snprintf(component, sizeof(component), "value%02u", static_cast<unsigned>(number));
   char text[PAGE_VALUE_TEXT_LEN];
   const bool non_zero = entity_value_format(state.state, state.unit, state.decimals, text, sizeof(text));
@@ -224,8 +217,7 @@ void page_value_sub_render(const SubBinding &binding, const SubRuntime &rt, cons
   const int8_t group_idx = page_value_group_find(binding.page);
   const uint8_t number = page_value_number(binding.component);
   if (group_idx < 0 || number == 0 || number > PAGE_VALUE_GROUPS[group_idx].count) {
-    ESP_LOGW(TAG, "'%s.%s' is not a page value", binding.page, binding.component);
-    return;
+    return;  // Not a slot: the Blueprint only binds value01 to value08 of these pages
   }  // if (not a slot)
   if (!page_value_states_ready()) {
     return;
@@ -252,12 +244,9 @@ void page_values_format_set(const std::vector<std::string> &txt_list) {
   }  // if (nothing sent)
   const int8_t group_idx = page_value_group_find(txt_list[0].c_str());
   if (group_idx < 0) {
-    ESP_LOGW(TAG, "Unknown group of values: '%s'", txt_list[0].c_str());
+    ESP_LOGW(TAG, "Unknown group: '%s'", txt_list[0].c_str());
     return;
   }  // if (unknown group)
-  if ((txt_list.size() - 1) % 3 != 0) {
-    ESP_LOGW(TAG, "Format of '%s': %zu items, expected 3 per value", txt_list[0].c_str(), txt_list.size() - 1);
-  }  // if (incomplete list)
   if (!page_value_states_ready()) {
     return;
   }  // if (no storage)
@@ -269,8 +258,7 @@ void page_values_format_set(const std::vector<std::string> &txt_list) {
   for (size_t item = 1; item + 2 < txt_list.size(); item += 3) {
     const uint8_t number = page_value_number(txt_list[item].c_str());
     if (number == 0 || number > group.count) {
-      ESP_LOGW(TAG, "'%s.%s' is not a page value", group.name, txt_list[item].c_str());
-      continue;
+      continue;  // Not a slot of this group
     }  // if (not a slot)
     PageValueState &state = page_value_states[group.first + number - 1];
     const optional<int32_t> decimals = parse_number<int32_t>(txt_list[item + 1]);
@@ -288,7 +276,7 @@ void page_values_format_set(const std::vector<std::string> &txt_list) {
 }
 
 void page_values_page_opened(uint8_t page_id) {
-  if (page_value_states.size() != PAGE_VALUE_SLOTS) {
+  if (page_value_states == nullptr) {
     return;
   }  // if (no value bound yet)
   bool shared_page = false;
@@ -327,7 +315,7 @@ void page_values_hide_zero_set(bool hide) {
     return;
   }  // if (unchanged)
   page_values_hide_zero = hide;
-  if (page_value_states.size() != PAGE_VALUE_SLOTS) {
+  if (page_value_states == nullptr) {
     return;
   }  // if (no value bound yet)
   for (size_t group_idx = 0; group_idx < PAGE_VALUE_GROUP_COUNT; ++group_idx) {

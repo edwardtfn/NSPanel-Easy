@@ -302,16 +302,6 @@ script:
             return;
           }  // if (page_values_format)
 
-  - id: !extend action_component_val
-    then:
-      - lambda: |-
-          if (page != "mem") return;
-          // The setting of the Home page values also hides the values of the climate and water heater pages
-          if (component == "home_values_hide_zero") {
-            page_values_hide_zero_set(val != 0);
-            return;
-          }  // if (home_values_hide_zero)
-
   - id: !extend dump_config
     then:
       - lambda: |-

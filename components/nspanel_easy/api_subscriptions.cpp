@@ -256,7 +256,7 @@ static uint8_t sub_unverified = 0;
  * @param bytes Size to allocate.
  * @return Zeroed allocation, or nullptr on failure.
  */
-static void *sub_alloc(size_t bytes) {
+void *sub_alloc(size_t bytes) {
   void *ptr = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM);
   if (ptr == nullptr) {
     ptr = heap_caps_calloc(1, bytes, MALLOC_CAP_INTERNAL);

@@ -884,6 +884,16 @@ bool sub_push_timeout();
  */
 bool sub_persist(bool verified);
 
+/**
+ * @brief Allocate zeroed memory in PSRAM, or in internal RAM when PSRAM is not available.
+ *
+ * Used for allocations made once and never resized.
+ *
+ * @param bytes Size to allocate.
+ * @return Zeroed allocation, or nullptr on failure.
+ */
+void *sub_alloc(size_t bytes);
+
 /// @brief Re-render every binding from its last known state.
 void sub_render_all();
 

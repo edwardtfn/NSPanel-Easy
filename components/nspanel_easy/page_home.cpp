@@ -22,6 +22,7 @@
 #include <strings.h>
 
 #include "entity_value.h"  // For entity_value_format, entity_value_texts_set and entity_value_unusable
+#include "page_values.h"   // For page_values_hide_zero_set
 #include "text.h"
 
 #endif  // NSPANEL_EASY_SUBSCRIBE
@@ -719,6 +720,7 @@ void home_value_decimals_set(uint8_t idx, uint8_t decimals) {
 }
 
 void home_values_hide_zero_set(bool hide) {
+  page_values_hide_zero_set(hide);  // The same setting hides the values of the climate and water heater pages
   if (home_values_hide_zero == hide) {
     return;
   }  // if (unchanged)
