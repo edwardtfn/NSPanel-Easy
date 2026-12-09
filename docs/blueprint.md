@@ -317,6 +317,8 @@ It can show a text or an icon:
 - **Text color:** color of the label, shown only when the label shows something: a label text, or the label type `Icon`.
 
 While Home Assistant is not connected, the label is dimmed, as the button has no effect.
+When [`page_unavailable_sound`](substitutions.md) is enabled, pressing it then plays a tone, and blinks the Wi-Fi icon on the home page.
+A hold or a double click has the same feedback, as only Home Assistant acts on it.
 This does not apply when the button controls its relay locally or with [Activate Relay x local Fallback](#activate-relay-x-local-fallback-optional), as the button keeps working.
 
 ### Left/Right Hardware Button hold assignment - VALUE (optional)
