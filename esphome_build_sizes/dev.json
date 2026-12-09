@@ -1,13 +1,13 @@
 {
-  "commit": "90ccd2ab3695a0116ebf8f7d0dae0b06db1d13d0",
+  "commit": "a8555c4c2fc382c7481bce18c2dfebd8654b799b",
   "builds": {
     "Basic (Arduino)": {
-      "flash_used": 1202608,
+      "flash_used": 1202624,
       "flash_total": 1835008,
       "ram_used": 64565
     },
     "Basic (IDF)": {
-      "flash_used": 1202608,
+      "flash_used": 1202624,
       "flash_total": 1835008,
       "ram_used": 64565
     },
@@ -27,7 +27,7 @@
       "ram_used": 65589
     },
     "Climate Cool + Bluetooth Proxy": {
-      "flash_used": 1662896,
+      "flash_used": 1662912,
       "flash_total": 1835008,
       "ram_used": 89257
     },
@@ -67,7 +67,7 @@
       "ram_used": 65573
     },
     "Customizations": {
-      "flash_used": 1354464,
+      "flash_used": 1354400,
       "flash_total": 1835008,
       "ram_used": 68293
     },
@@ -82,7 +82,7 @@
       "ram_used": 66341
     },
     "NSPanel Easy - Pre-built": {
-      "flash_used": 1585552,
+      "flash_used": 1585600,
       "flash_total": 1835008,
       "ram_used": 84909
     },
