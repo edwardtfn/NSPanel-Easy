@@ -140,7 +140,7 @@ The defaults suit almost every installation, so change them only to solve a spec
 | `temp_self_heating_relay_time_constant` | `20` | Minutes for the reading to cover about 63% of the rise or fall after a relay switches. |
 | `temp_self_heating_backlight` | `0` | Rise of the panel's reading, in `temp_units`, after a long time with the display at 100% brightness; proportional to the brightness below it. `0` disables it. |
 | `temp_self_heating_backlight_time_constant` | `10` | Minutes for the reading to cover about 63% of the rise or fall after the brightness changes. |
-| `temp_self_heating_boot` | `0` | Rise of the panel's reading, in `temp_units`, once the panel has warmed up after a boot, from its own heat (CPU, Wi-Fi, Bluetooth, add-ons such as ESPectre). `0` disables it. |
+| `temp_self_heating_boot` | `0` | Rise of the panel's reading, in `temp_units`, once the panel has warmed up after a boot, from its own heat (CPU, Wi-Fi, Bluetooth, add-ons such as ESPectre). `0` disables it. The [ESPectre add-on](addon_espectre.md#temperature) sets it to `1.6` (`2.9` with °F). |
 | `temp_self_heating_boot_time_constant` | `20` | Minutes for the reading to cover about 63% of that warm-up after a boot. |
 | `qrcode_initial_value` | `''` | Text of the QR code until one is received. |
 | `qrcode_title_initial_value` | `''` | Title of the QR code page until one is received. |
