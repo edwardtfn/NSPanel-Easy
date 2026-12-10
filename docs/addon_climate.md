@@ -190,7 +190,7 @@ The `dual` add-on can follow such a calendar on its own, also without Home Assis
   `Heat/Cool`, also through the `Home` preset, becomes the mode of the season, and the other direction keeps the current mode.
   This applies to the panel, Home Assistant and presets alike. A custom preset with another mode is corrected within a minute.
   Outside both seasons, all modes are available.
-  The climate page still shows the buttons of all modes: a mode the season does not allow leaves the mode as it is.
+  The climate page shows only the buttons of the allowed modes.
 
 `heater_relay` and `cooler_relay` can be the same relay, for a single demand signal used for both. `heater_relay_secondary` adds a relay
 that is switched on with the heater and never while cooling, such as a circulation pump or a valve of the heating circuit.

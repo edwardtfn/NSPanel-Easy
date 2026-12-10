@@ -73,6 +73,10 @@ enum ClimateSeason : uint8_t {
   CLIMATE_SEASON_NONE = 3      ///< Outside both seasons: mode off
 };
 
+/// Season in effect, set by the dual add-on's `climate_season_update` script. Stays `CLIMATE_SEASON_UNKNOWN` without
+/// seasons (and with the PID dual add-on), so all modes are available.
+extern ClimateSeason climate_season_active;
+
 /**
  * @brief Check a season day given as a MMDD number.
  * @param mmdd Month times 100 plus the day (e.g. 1115 for November 15), or 0 when not set.

@@ -137,7 +137,14 @@ script:
           static_assert(nspanel_easy::is_valid_season_day(${_cooling_season_start}) and
                             nspanel_easy::is_valid_season_day(${_cooling_season_end}),
                         "cooling_season_start and cooling_season_end must be dates as \"MM-DD\"");
-          if (${_heating_season_start} == 0 and ${_cooling_season_start} == 0) return;  // No seasons set
+          if (${_heating_season_start} == 0 and ${_cooling_season_start} == 0) {
+            // No seasons set: forget a season stored by an earlier configuration
+            id(climate_season) = static_cast<uint8_t>(nspanel_easy::CLIMATE_SEASON_UNKNOWN);
+            nspanel_easy::climate_season_active = nspanel_easy::CLIMATE_SEASON_UNKNOWN;
+            return;
+          }  // if (no seasons set)
+          // Until the clock is valid, the season stored before a restart stays in effect
+          nspanel_easy::climate_season_active = static_cast<nspanel_easy::ClimateSeason>(id(climate_season));
 
           const ESPTime now = id(time_provider).now();
           if (!now.is_valid()) return;
@@ -159,6 +166,7 @@ script:
             return;
           }  // if (same season)
           id(climate_season) = static_cast<uint8_t>(season);
+          nspanel_easy::climate_season_active = season;  // Before the mode call: the climate page shows its modes
 
           auto call = thermostat_embedded->make_call();
           if (season == nspanel_easy::CLIMATE_SEASON_HEATING) {
