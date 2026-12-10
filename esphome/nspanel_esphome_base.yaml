@@ -52,6 +52,7 @@ external_components:
       ref: ${ref_name}
     refresh: 300s
     components:
+      - nextion  # Temporary copy of esphome/esphome#21697, see components/nextion/README.md
       - nspanel_easy
 
 globals:
