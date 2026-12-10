@@ -42,17 +42,18 @@ The page is a checklist, updated every second while it is shown.
 Each line has a mark: a green check when it is fine, an orange warning when it needs attention or is still in progress,
 and a red cross when it is missing.
 While ESPHome is not connected to the display, only the first lines and the details are known:
-the other lines are greyed out, so the red cross on **ESPHome** shows where to start.
+the other lines are greyed out, so the red cross on **Firmware** shows where to start.
+The lines roughly follow the order of a normal start, from the display down to the Blueprint settings.
 
 | Line | Shows | Needs attention when |
 | :-- | :-- | :-- |
 | **Display** | The TFT version and the baud rate of the display, known by the display itself. | ESPHome is connected but the display was not acknowledged (orange). |
-| **ESPHome** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT has another version than the firmware (orange). |
-| **Wi-Fi** | The IP address and the signal strength. | Wi-Fi is not connected (red), or the signal is below -75 dBm (orange). |
-| **Home Assistant** (**HA** in portrait) | Whether the panel is connected to Home Assistant, and for how long. | It is not connected (red). |
-| **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
+| **Firmware** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT has another version than the firmware (orange). |
+| **Wi-Fi** | The IP address, the signal strength and, when it fits, the Wi-Fi channel. | Wi-Fi is not connected (red), or the signal is below -75 dBm (orange). |
+| **Home Assistant** (**HA** in portrait) | The address of Home Assistant when it fits (otherwise `connected`), and for how long the panel has been connected. | It is not connected (red). |
 | **Bindings** | The number of [API subscriptions](api_subscribe.md). | None yet, or stored but not verified yet (orange), or they could not be stored (red). |
 | **Icon names** (**Icons** in portrait) | The [icon names](api_subscribe.md#api_subscribe_icon_names) received from the Blueprint. | Still arriving (orange), or the panel gave up asking (red): then touch it to retry. |
+| **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
 
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).

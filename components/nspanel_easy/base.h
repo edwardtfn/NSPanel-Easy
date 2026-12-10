@@ -437,6 +437,9 @@ extern bool status_page_pinned;
 /// @brief millis_64() when Home Assistant connected, for the status page; 0 while it is not connected.
 extern uint64_t ha_connected_since_ms;
 
+/// @brief Address of Home Assistant as last seen by the API, for the status page; empty until it connects.
+extern std::string ha_address;
+
 /**
  * @brief Follow the connection of Home Assistant, for the status page.
  * @param connected Whether Home Assistant is connected now.

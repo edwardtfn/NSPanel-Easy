@@ -30,7 +30,7 @@ on tm_status.timer:
   tm_status.tim=1000
   // Display: the TFT version and the baud rate, the first things to check when ESPHome does not connect
   covx baud,va0.txt,0,0
-  va1.txt="TFT "+version.txt+"  "+va0.txt+" bps"
+  va1.txt=version.txt+"  "+va0.txt+" bps"
   if(val1.txt!=va1.txt)
   {
     val1.txt=va1.txt
