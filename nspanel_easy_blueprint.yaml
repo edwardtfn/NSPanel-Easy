@@ -9470,7 +9470,13 @@ actions:
                           hardware:
                             buttons:
                               left:
-                                entity: '{{ hw_button_left_entity }}'
+                                # A button set to the main climate entity follows the alternative one (#327)
+                                entity: >-
+                                  {{
+                                    climate
+                                    if climate_main is string and hw_button_left_entity == climate_main
+                                    else hw_button_left_entity
+                                  }}
                                 entity_is_valid: '{{ hw_button_left_entity is string and hw_button_left_entity.split(".") | count == 2 }}'
                                 state_entity: '{{ hw_button_left_state_entity }}'
                                 state_entity_is_valid: >
@@ -9481,7 +9487,13 @@ actions:
                                 hold_select: !input 'left_button_hold_select'
                                 bar_always_visible: !input hw_button_bar_left_always_show
                               right:
-                                entity: '{{ hw_button_right_entity }}'
+                                # A button set to the main climate entity follows the alternative one (#327)
+                                entity: >-
+                                  {{
+                                    climate
+                                    if climate_main is string and hw_button_right_entity == climate_main
+                                    else hw_button_right_entity
+                                  }}
                                 entity_is_valid: '{{ hw_button_right_entity is string and hw_button_right_entity.split(".") | count == 2 }}'
                                 state_entity: '{{ hw_button_right_state_entity }}'
                                 state_entity_is_valid: >
@@ -13873,6 +13885,29 @@ actions:
           - if: '{{ trigger.id == "climate_switch" }}'
             then: *climate_entity_settings
           - *update_home_page_climate_chip
+          - alias: Hardware buttons set to the main climate entity
+            # They follow the alternative climate entity (#327). The bar of the main entity is updated by its own trigger,
+            # so this is needed only when switching and while the alternative is in use.
+            if: '{{ trigger.id == "climate_switch" or climate != climate_main }}'
+            then:
+              - *variables_hardware
+              - repeat:
+                  for_each: >-
+                    {%- set ns = namespace(buttons=[]) -%}
+                    {%- for button in ["left", "right"]
+                          if climate_main is string
+                          and (hw_button_left_entity if button == "left" else hw_button_right_entity) == climate_main
+                          and not hardware.buttons[button].state_entity_is_valid -%}
+                      {%- set ns.buttons = ns.buttons + [button] -%}
+                    {%- endfor -%}
+                    {{ ns.buttons }}
+                  sequence:
+                    - action: 'esphome.{{ action_prefix }}_component_val'
+                      data:
+                        page: mem
+                        id: 'hw_bt_{{ repeat.item }}'
+                        val: '{{ 1 if states(climate) in enum.states.on else 0 }}'
+                      continue_on_error: true
           - if:
               - >-
                 {{
