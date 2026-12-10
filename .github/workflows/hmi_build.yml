@@ -92,7 +92,8 @@ jobs:
       - name: Import Nextion Editor changes and build
         if: >-
           github.event_name == 'pull_request' &&
-          !(github.event.pull_request.head.ref == 'dev' &&
+          !(github.event.pull_request.base.ref == 'main' &&
+            github.event.pull_request.head.ref == 'dev' &&
             github.event.pull_request.head.repo.full_name == github.repository)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -102,7 +103,8 @@ jobs:
       - name: Build from source
         if: >-
           github.event_name != 'pull_request' ||
-          (github.event.pull_request.head.ref == 'dev' &&
+          (github.event.pull_request.base.ref == 'main' &&
+           github.event.pull_request.head.ref == 'dev' &&
            github.event.pull_request.head.repo.full_name == github.repository)
         run: bash hmi/dev/scripts/hmi_build.sh
 
