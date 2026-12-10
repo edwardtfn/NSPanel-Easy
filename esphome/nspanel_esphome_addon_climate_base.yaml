@@ -125,7 +125,11 @@ script:
             if (id(is_embedded_thermostat) && id(climate_chip_visibility) != previous) {
               update_climate_chip->execute();
             }
-          }
+          } else if (component == "embedded_climate") {
+            // Set by the climate page package before this runs. The panel's thermostat can become the main climate
+            // at any time (e.g. when the Blueprint switches to an alternative climate, #327): draw its chip now
+            if (id(is_embedded_thermostat)) update_climate_chip->execute();
+          }  // if (component)
 
   - id: !extend change_climate_state
     then:

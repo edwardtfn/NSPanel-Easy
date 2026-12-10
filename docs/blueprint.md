@@ -201,6 +201,32 @@ Leave that input empty otherwise.
 
 Additional climate entities can be assigned to buttons and will be explained later in this document.
 
+### Alternative climate (Optional)
+
+A second climate entity, used instead of the main climate entity while another entity is on.
+For example, the panel can control the floor heating in winter and the air conditioning in summer.
+
+- **Alternative climate - Entity**: the climate entity to use instead of the main one.
+- **Alternative climate - Use while on**: a binary sensor, toggle helper, switch or schedule.
+  While it is on, the alternative climate entity is used everywhere the main one is: the climate chip, the climate page and its button on the Home page,
+  and a hardware button set to the main climate entity, with its bar unless the button has its own state entity.
+  When it turns off, the main climate entity is used again.
+
+If either one is empty, the main climate entity is always used.
+The alternative can also be the panel's own thermostat ([Climate add-on](addon_climate.md)), which then keeps being controlled on the panel itself.
+A climate page that is open when the switch changes keeps the previous entity until it is opened again.
+
+The entity that is not in use keeps running as it is: the Blueprint does not change its mode.
+For example, the panel's own thermostat keeps controlling its relays while the air conditioning is shown.
+To turn it off, use an automation on the same entity as **Use while on**.
+
+To switch on another condition, such as the state of a heat pump, create a template binary sensor helper
+(**Settings** > **Devices & services** > **Helpers** > **Create helper** > **Template** > **Binary sensor**). For example, to use the alternative while the heat pump is not heating:
+
+```jinja
+{{ not is_state('climate.heat_pump', 'heat') }}
+```
+
 ### Embedded Thermostat - Regulate on the Calibration Reference (Optional)
 
 Only used with the [Climate add-on](addon_climate.md) and a [calibration reference](#nspanel-temperature-sensor---calibration-reference-optional).
