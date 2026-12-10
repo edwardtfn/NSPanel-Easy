@@ -21,12 +21,85 @@ substitutions:
   temp_calibration_max_age: '120'        # Minutes without a change of the reference before auto-calibration pauses
   temp_calibration_hysteresis: '0.75'    # Fraction of a correction step the calibrated value must move before the correction changes
   temp_reference_max_age: ${temp_calibration_max_age}  # Minutes without a change of the reference before the thermostat ignores it
+  # Compensation of the panel's own heat (experimental, see hw_temperature_self_heating.h): rise at the sensor, in ${temp_units},
+  # once the source has been at full level for a long time (0 disables the source), and minutes to cover about 63% of a change
+  temp_self_heating_relay_1: '0'                   # Rise with relay 1 on (coil and load current)
+  temp_self_heating_relay_2: '0'                   # Rise with relay 2 on (coil and load current)
+  temp_self_heating_relay_time_constant: '20'      # Minutes, for both relays
+  temp_self_heating_backlight: '0'                 # Rise with the display at 100% brightness (proportional below it)
+  temp_self_heating_backlight_time_constant: '10'  # Minutes
+  temp_self_heating_boot: '0'                      # Rise of the panel itself during the warm-up after a boot (e.g. with ESPectre)
+  temp_self_heating_boot_time_constant: '20'       # Minutes
+  # Internal: any gain set, so the compensation is built. float(1): a gain set by an expression (as by the ESPectre
+  # add-on) may not be resolved yet here, so it counts as set
+  TEMP_SELF_HEATING: >-
+    ${ (temp_self_heating_relay_1 | float(1)) != 0 or (temp_self_heating_relay_2 | float(1)) != 0 or
+    (temp_self_heating_backlight | float(1)) != 0 or (temp_self_heating_boot | float(1)) != 0 }
+  _pkg_temp_self_heating:  # Built only with TEMP_SELF_HEATING, so panels without it pay nothing for it
+    script:
+      - id: !extend dump_config
+        then:
+          - lambda: |-
+              ESP_LOGCONFIG("${TAG_HW_TEMPERATURE}",
+                            "Self-heating compensation: relay 1 %.2f, relay 2 %.2f (%.0f min), backlight %.2f (%.0f min), "
+                            "boot %.2f (%.0f min) ${temp_units}",
+                            static_cast<float>(${temp_self_heating_relay_1}), static_cast<float>(${temp_self_heating_relay_2}),
+                            static_cast<float>(${temp_self_heating_relay_time_constant}),
+                            static_cast<float>(${temp_self_heating_backlight}),
+                            static_cast<float>(${temp_self_heating_backlight_time_constant}),
+                            static_cast<float>(${temp_self_heating_boot}),
+                            static_cast<float>(${temp_self_heating_boot_time_constant}));
+    interval:
+      - interval: 10s  # Compensation of the panel's own heat; the reading is published again when it moves by 0.05 °C or more
+        then:
+          - lambda: |-
+              static_assert(${temp_self_heating_relay_time_constant} >= 0,
+                            "temp_self_heating_relay_time_constant must not be negative (minutes)");
+              static_assert(${temp_self_heating_backlight_time_constant} >= 0,
+                            "temp_self_heating_backlight_time_constant must not be negative (minutes)");
+              static_assert(${temp_self_heating_boot_time_constant} >= 0,
+                            "temp_self_heating_boot_time_constant must not be negative (minutes)");
+              #if NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
+              static constexpr float UNIT_TO_C = 1.0f / 1.8f;  // Gains are deltas, no 32° shift
+              #else   // NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
+              static constexpr float UNIT_TO_C = 1.0f;
+              #endif  // NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
+              static constexpr SelfHeatingModel MODELS[SELF_HEATING_SOURCES] = {
+                  {static_cast<float>(${temp_self_heating_relay_1}) * UNIT_TO_C, ${temp_self_heating_relay_time_constant} * 60.0f},
+                  {static_cast<float>(${temp_self_heating_relay_2}) * UNIT_TO_C, ${temp_self_heating_relay_time_constant} * 60.0f},
+                  {static_cast<float>(${temp_self_heating_backlight}) * UNIT_TO_C, ${temp_self_heating_backlight_time_constant} * 60.0f},
+                  // Relative to the warm panel the Temperature Correction is set on: only the warm-up is compensated
+                  {static_cast<float>(${temp_self_heating_boot}) * UNIT_TO_C, ${temp_self_heating_boot_time_constant} * 60.0f, true},
+              };
+              static uint32_t last_ms = millis();
+              static float published_c = 0.0f;
+              const uint32_t now = millis();
+              const float dt_s = (now - last_ms) / 1000.0f;
+              last_ms = now;
+
+              // UINT8_MAX: the display set its own brightness (at boot or after a page load), the regular one
+              const float backlight = (brightness_current <= 100 ? brightness_current : display_brightness->state) / 100.0f;
+              float levels[SELF_HEATING_SOURCES] = {};
+              levels[static_cast<uint8_t>(SelfHeatingSource::RELAY_1)] = relay_1->state ? 1.0f : 0.0f;
+              levels[static_cast<uint8_t>(SelfHeatingSource::RELAY_2)] = relay_2->state ? 1.0f : 0.0f;
+              levels[static_cast<uint8_t>(SelfHeatingSource::BACKLIGHT)] = backlight;
+              levels[static_cast<uint8_t>(SelfHeatingSource::BOOT)] = 1.0f;  // On from the boot: the warm-up after it
+              const float compensation_c = temp_self_heating_update(MODELS, levels, dt_s);
+
+              if (fabsf(compensation_c - published_c) < 0.05f) return;
+              ESP_LOGV("${TAG_HW_TEMPERATURE}", "Self-heating compensation: %.2f °C", compensation_c);
+              published_c = compensation_c;
+              temp_nspanel->publish_state(temp_nspanel->get_raw_state());
   TAG_HW_TEMPERATURE: nspanel.hw.temperature
 
 esphome:
   build_flags:
     - -D NSPANEL_EASY_HW_TEMPERATURE
     - -D NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT=${1 if TEMP_UNIT_IS_FAHRENHEIT else 0}
+    - -D NSPANEL_EASY_HW_TEMPERATURE_SELF_HEATING=${1 if TEMP_SELF_HEATING else 0}
+
+packages:
+  temp_self_heating: ${ _pkg_temp_self_heating if TEMP_SELF_HEATING else {} }
 
 globals:
   - id: embedded_indoor_temp  # Is embedded sensor used for indoor temperature?
@@ -136,7 +209,8 @@ interval:
             warmed_up = true;
           }
 
-          const float raw_c = temp_nspanel->get_raw_state();
+          // The calibration learns only the offset the self-heating compensation leaves
+          const float raw_c = temp_nspanel->get_raw_state() - temp_self_heating_c();
 
           #if NSPANEL_EASY_HW_TEMPERATURE_IS_FAHRENHEIT
           const float correction_c = temperature_correction->state / 1.8f;  // Offset is a delta, no 32° shift
@@ -224,6 +298,9 @@ sensor:
       reference_resistance: 10kOhm
 
     filters:
+      # Remove the panel's own heat (always 0 when no gain is set), before the delta filter so its changes get through
+      - lambda: return x - temp_self_heating_c();
+
       # Publish only when temperature changes meaningfully
       - delta: 0.01
 
