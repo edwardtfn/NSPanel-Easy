@@ -1,6 +1,6 @@
 // hw_temperature_self_heating.cpp
 
-#ifdef NSPANEL_EASY_HW_TEMPERATURE
+#if defined(NSPANEL_EASY_HW_TEMPERATURE) && NSPANEL_EASY_HW_TEMPERATURE_SELF_HEATING
 
 #include "hw_temperature_self_heating.h"
 
@@ -31,7 +31,11 @@ float temp_self_heating_update(const SelfHeatingModel (&models)[SELF_HEATING_SOU
     } else {
       filtered_levels[i] = level;
     }  // if (time_constant_s > 0)
-    total_c += models[i].gain_c * filtered_levels[i];
+    if (models[i].warm_reference) {
+      total_c += models[i].gain_c * (filtered_levels[i] - 1.0f);  // The warm-up still missing
+    } else {
+      total_c += models[i].gain_c * filtered_levels[i];
+    }  // if (warm_reference)
   }  // for (each source)
 
   compensation_c = std::isfinite(total_c) ? total_c : 0.0f;
@@ -42,4 +46,4 @@ float temp_self_heating_c() { return compensation_c; }
 
 }  // namespace esphome::nspanel_easy
 
-#endif  // NSPANEL_EASY_HW_TEMPERATURE
+#endif  // defined(NSPANEL_EASY_HW_TEMPERATURE) && NSPANEL_EASY_HW_TEMPERATURE_SELF_HEATING

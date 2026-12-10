@@ -74,7 +74,7 @@ The following keys are available to be used in your `substitutions`. All values 
 | espectre_wake_on_motion | no | "true" or "false" | "false" | "true" wakes the display on motion. With "false", the ESPectre Motion sensor keeps working |
 | espectre_motion_relay | no | "0", "1" or "2" | "0" | Relay switched on when motion is detected, and off after `espectre_motion_relay_off_delay` once motion clears. "0" disables it. The relay can still be switched by hand or from Home Assistant, until the next change of motion |
 | espectre_motion_relay_off_delay | no | ESPHome time, e.g. "30s" or "5min" | "1min" | How long the motion relay stays on after motion clears. New motion during this time keeps it on |
-| temp_self_heating_boot | no | Number, in `temp_units` | "1.6" (°C) or "2.9" (°F) | Warm-up of the panel's temperature reading after a boot, which ESPectre makes larger. See [Temperature](#temperature) |
+| temp_self_heating_boot | no | Number, in `temp_units` | "1.6" (°C) or "2.9" (°F) | Warm-up of the panel's temperature reading after a boot, which ESPectre makes larger. "0" disables its compensation. See [Temperature](#temperature) |
 <!-- markdownlint-enable MD013 MD033 -->
 
 `espectre_ref` and `espectre_direct_api` are no longer used, and can be removed from your settings.
@@ -82,8 +82,10 @@ The following keys are available to be used in your `substitutions`. All values 
 ### Temperature
 
 ESPectre keeps the Wi-Fi busy, which warms the panel: its temperature reading rises by about 1.6 °C (2.9 °F) in the hour after each boot, and then stays there.
-The add-on compensates this by default with the [self-heating compensation](blueprint.md#self-heating-compensation-experimental) (`temp_self_heating_boot`).
-If you had added this offset to the Temperature Correction in the Blueprint, remove it, otherwise it is compensated twice.
+Set the Temperature Correction in the Blueprint (or use the calibration) for the warmed-up panel, including this offset, as for any panel.
+During the hour after a boot, when that correction alone reads too low, the add-on compensates the warm-up still missing by default,
+with the [self-heating compensation](blueprint.md#self-heating-compensation-experimental) (`temp_self_heating_boot`).
+A panel that has warmed up reads the same with or without it.
 To turn the compensation off, set `temp_self_heating_boot: "0"` in your `substitutions`.
 
 ## Entities
