@@ -298,6 +298,14 @@ extern uint8_t blueprint_panel_index;
 extern int16_t panel_order_override;
 
 /**
+ * @brief The panel before this one in the order has sent its settings: this panel's turn has come.
+ *
+ * Set by the Blueprint (`settings_turn`) and cleared when a wait for this panel's slot starts, so only a turn given
+ * during that wait counts. It ends the wait early; the end of the slot stays the deadline when no turn comes.
+ */
+extern bool blueprint_settings_turn;
+
+/**
  * @brief Wait before a request that the panels of an installation tend to make at the same time.
  *
  * With the number of panels known, each panel gets its own slot in the window, by its position (or the one
@@ -309,6 +317,18 @@ extern int16_t panel_order_override;
  * @return The wait, in milliseconds: 0 for a single panel, otherwise from min_ms to max_ms.
  */
 uint32_t panel_slot_wait_ms(uint32_t min_ms, uint32_t max_ms);
+
+/**
+ * @brief Position of this panel among the panels of the installation, as used by panel_slot_wait_ms().
+ *
+ * The position set by the user (`panel_order`) wins over the one found by the Blueprint, and a position
+ * beyond the panels found makes room for it.
+ *
+ * @param[out] index Position of this panel, from 0.
+ * @param[out] count Number of panels, at least index + 1.
+ * @return false while the number of panels is unknown (index is then the user's position, if any).
+ */
+bool panel_slot_position(uint16_t &index, uint16_t &count);
 
 /**
  * @brief Loop time at which the boot sequence started waiting for the Blueprint settings.
@@ -416,6 +436,9 @@ extern bool status_page_pinned;
 
 /// @brief millis_64() when Home Assistant connected, for the status page; 0 while it is not connected.
 extern uint64_t ha_connected_since_ms;
+
+/// @brief Address of Home Assistant as last seen by the API, for the status page; empty until it connects.
+extern std::string ha_address;
 
 /**
  * @brief Follow the connection of Home Assistant, for the status page.

@@ -42,17 +42,18 @@ The page is a checklist, updated every second while it is shown.
 Each line has a mark: a green check when it is fine, an orange warning when it needs attention or is still in progress,
 and a red cross when it is missing.
 While ESPHome is not connected to the display, only the first lines and the details are known:
-the other lines are greyed out, so the red cross on **ESPHome** shows where to start.
+the other lines are greyed out, so the red cross on **Firmware** shows where to start.
+The lines roughly follow the order of a normal start, from the display down to the Blueprint settings.
 
 | Line | Shows | Needs attention when |
 | :-- | :-- | :-- |
 | **Display** | The TFT version and the baud rate of the display, known by the display itself. | ESPHome is connected but the display was not acknowledged (orange). |
-| **ESPHome** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT has another version than the firmware (orange). |
-| **Wi-Fi** | The IP address and the signal strength. | Wi-Fi is not connected (red), or the signal is below -75 dBm (orange). |
-| **Home Assistant** (**HA** in portrait) | Whether the panel is connected to Home Assistant, and for how long. | It is not connected (red). |
-| **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
+| **Firmware** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT has another version than the firmware (orange). |
+| **Wi-Fi** | The IP address, the signal strength and, when it fits, the Wi-Fi channel. | Wi-Fi is not connected (red), or the signal is below -75 dBm (orange). |
+| **Home Assistant** (**HA** in portrait) | The address of Home Assistant when it fits (otherwise `connected`), and for how long the panel has been connected. | It is not connected (red). |
 | **Bindings** | The number of [API subscriptions](api_subscribe.md). | None yet, or stored but not verified yet (orange), or they could not be stored (red). |
 | **Icon names** (**Icons** in portrait) | The [icon names](api_subscribe.md#api_subscribe_icon_names) received from the Blueprint. | Still arriving (orange), or the panel gave up asking (red): then touch it to retry. |
+| **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
 
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).
@@ -68,7 +69,12 @@ Below the checklist, the details known by the display:
 | `Brightness` | The regular, dimmed and sleep brightness, in %, and the brightness of the display right now. |
 | `Thermostat` | 1 when the climate page shows the embedded thermostat. `recmod` is the serial mode of the display (0 is expected). |
 | `Home` | The number of home page elements shown. |
-| `Button pages` / `Entity pages` | The number of button pages and entity pages in use. |
+| `buttons` / `entities` | The number of button pages and entity pages in use. |
+| `Panel` | The position of this panel among the NSPanel Easy panels (for example `2 of 5`). See below. |
+
+The panel position is the one found by the Blueprint, used to spread the panels' requests to Home Assistant.
+It is marked `(set)` when it comes from the `panel_order` [substitution](substitutions.md), and shows `unknown` until the Blueprint settings are received.
+It is shown with ESPHome connected.
 
 This information is useful when asking for help, so please include a picture of this page.
 
@@ -113,6 +119,7 @@ When it gives up, the panel keeps working with the settings it has, and its log 
 | :-- | :-- |
 | You may have an older version of the blueprint installed or the blueprint isn't installed into your Home Assistant. | [Install the blueprint](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fedwardtfn%2FNSPanel-Easy%2Frefs%2Ftags%2Flatest%2Fnspanel_easy_blueprint.yaml).<br>[Update the blueprint](howto.md#update-blueprint). |
 | You don't have an automation created using the blueprint. | On Home Assistant, go to **Settings** --> **Automations & Scenes** --> **Blueprints** --> **NSPanel Configuration** --> **CREATE AUTOMATION** and follow the [instructions to setup your automation](blueprint.md).<br>**Attention!!** You need one automation per panel, if you have more than one panel set. |
+| Your panel's device name starts or ends with `_` or `-`, or has two of them in a row (e.g. `office_panel_`).<br>Home Assistant rejects the actions the Blueprint calls on such a panel, while the panel's events still reach Home Assistant, so you may see "Reported Blueprint version: Unknown". | Change `device_name` in your panel's YAML substitutions (e.g. `office_panel`) and install the firmware again.<br>As the panel's address changes with its name, for this one installation add `use_address` with the old name (e.g. `office_panel_.local`) or the panel's IP address to the `wifi:` section of your YAML, then remove it.<br>Then reload the panel's entry in **Settings** → **Devices & services** → **ESPHome** (three-dot menu → **Reload**) or restart Home Assistant: until then, Home Assistant keeps the panel's actions under the old name.<br>Newer firmware versions do not compile with such a name. |
 | Your panel is not selected in the automation. | Open the automation related to your panel and make sure the right device is set on the **NSPanel device** field. |
 | Your panel's connection to Home Assistant may have issues.<br>This could be from an invalid entity Id (e.g. ending with `_2`), or some action missing registration. | Reconnect the Panel's device to Home Assistant:<br>1. Go to **Settings** --> **Devices & services** --> **ESPHome**<br>2. Delete the device<br>3. Restart Home Assistant host<br>4. Go back to **Settings** --> **Devices & services**<br>5. Click **Add integration**<br>6. Select **ESPHome**<br>7. Enter your panel's hostname or IP address. |
 <!-- markdownlint-enable MD013 MD033 -->

@@ -171,6 +171,12 @@ static SubBinding *sub_staging = nullptr;
 /// @brief Bindings received in the push currently in progress.
 static uint16_t sub_staged = 0;
 
+/// @brief Subscriptions made by the last sub_subscribe_all(), shared by the bindings (see sub_dump_config()).
+static uint16_t sub_subscriptions = 0;
+
+/// @brief Internal heap used by the last sub_subscribe_all(), in bytes (see sub_dump_config()).
+static int sub_subscriptions_heap = 0;
+
 /// @brief Bindings of the push in progress dropped for exceeding SUB_MAX. Counted
 ///        against the end marker, so the bindings that fit are still committed.
 static uint16_t sub_dropped = 0;
@@ -625,6 +631,195 @@ static bool sub_target_allowed(const char *page, const char *component) {
   return true;
 }
 
+/// @brief Home Assistant entity_id of each local source; empty when unknown.
+static char sub_local_entities[SUB_LOCAL_COUNT][SUB_ENTITY_LEN] = {};
+
+/// @brief Last state of each local source.
+static bool sub_local_states[SUB_LOCAL_COUNT] = {};
+
+/// @brief Persisted appearance of a binding driven by a local source.
+struct SubLocalLook {
+  char page[SUB_PAGE_LEN];            ///< Target page; empty when the slot is unused
+  char component[SUB_COMPONENT_LEN];  ///< Target component
+  char icon_on[4];                    ///< Icon for the active state
+  char icon_off[4];                   ///< Icon for the inactive state
+  uint16_t color_on;                  ///< RGB565 colour for the active state
+  uint16_t color_off;                 ///< RGB565 colour for the inactive state
+};
+
+/// @brief All persisted appearances, stored as one preference.
+struct SubLocalLooks {
+  SubLocalLook looks[SUB_LOCAL_LOOKS];  ///< One slot per binding of a local source
+};
+
+/// @brief Persisted appearances, loaded once, on first use.
+static SubLocalLooks sub_local_looks{};
+
+/// @brief Whether sub_local_looks was loaded from the preferences.
+static bool sub_local_looks_loaded = false;
+
+/**
+ * @brief Preference handle for the persisted appearances of local bindings.
+ *
+ * @return Preference object for SubLocalLooks.
+ */
+static ESPPreferenceObject sub_local_looks_pref() {
+  return global_preferences->make_preference<SubLocalLooks>(fnv1_hash("nspanel_easy_sub_local_looks"));
+}
+
+/// @brief Load the persisted appearances, once. Strings are terminated, as the storage may be damaged.
+static void sub_local_looks_load() {
+  if (sub_local_looks_loaded) {
+    return;
+  }  // if (already loaded)
+  sub_local_looks_loaded = true;
+  if (!sub_local_looks_pref().load(&sub_local_looks)) {
+    memset(&sub_local_looks, 0, sizeof(sub_local_looks));
+    return;
+  }  // if (nothing stored)
+  for (SubLocalLook &look : sub_local_looks.looks) {
+    look.page[sizeof(look.page) - 1] = '\0';
+    look.component[sizeof(look.component) - 1] = '\0';
+    look.icon_on[sizeof(look.icon_on) - 1] = '\0';
+    look.icon_off[sizeof(look.icon_off) - 1] = '\0';
+  }  // for each slot
+}
+
+/**
+ * @brief Find the persisted appearance slot of a target.
+ *
+ * @param page Target page.
+ * @param component Target component.
+ * @return The slot index, or SUB_LOCAL_LOOKS when there is none.
+ */
+static uint8_t sub_local_look_find(const char *page, const char *component) {
+  for (uint8_t slot = 0; slot < SUB_LOCAL_LOOKS; ++slot) {
+    const SubLocalLook &look = sub_local_looks.looks[slot];
+    if (strcmp(look.page, page) == 0 && strcmp(look.component, component) == 0) {
+      return slot;
+    }  // if (same target)
+  }  // for each slot
+  return SUB_LOCAL_LOOKS;
+}
+
+/**
+ * @brief Index of the local source driving a binding.
+ *
+ * @param binding The binding.
+ * @return The source, or SUB_LOCAL_COUNT when the binding is not local.
+ */
+static uint8_t sub_local_source_of(const SubBinding &binding) {
+  if (binding.entity[0] == '\0') {
+    return SUB_LOCAL_COUNT;
+  }  // if (no entity)
+  for (uint8_t source = 0; source < SUB_LOCAL_COUNT; ++source) {
+    if (sub_local_entities[source][0] != '\0' && strcmp(binding.entity, sub_local_entities[source]) == 0) {
+      return source;
+    }  // if (entity of this source)
+  }  // for each source
+  return SUB_LOCAL_COUNT;
+}
+
+bool sub_binding_is_local(const SubBinding &binding) { return sub_local_source_of(binding) < SUB_LOCAL_COUNT; }
+
+/**
+ * @brief Store the appearance of a local binding, when it changed.
+ *
+ * @param idx Index of the binding.
+ */
+static void sub_local_look_store(uint16_t idx) {
+  sub_local_looks_load();
+  const SubBinding &binding = sub_bindings[idx];
+  const SubRuntime &rt = sub_runtime[idx];
+  uint8_t slot = sub_local_look_find(binding.page, binding.component);
+  if (slot >= SUB_LOCAL_LOOKS) {
+    slot = sub_local_look_find("", "");  // A free slot
+  }  // if (not stored yet)
+  if (slot >= SUB_LOCAL_LOOKS) {
+    ESP_LOGW(TAG, "%s.%s: more than %" PRIu8 " local bindings; its appearance is not kept over restarts", binding.page,
+             binding.component, SUB_LOCAL_LOOKS);
+    return;
+  }  // if (no free slot)
+
+  SubLocalLook look;
+  memset(&look, 0, sizeof(look));  // Also the padding, as the slot is compared with memcmp
+  sub_copy(look.page, sizeof(look.page), binding.page);
+  sub_copy(look.component, sizeof(look.component), binding.component);
+  sub_copy(look.icon_on, sizeof(look.icon_on), rt.icon_on);
+  sub_copy(look.icon_off, sizeof(look.icon_off), rt.icon_off);
+  look.color_on = rt.color_on;
+  look.color_off = rt.color_off;
+  if (memcmp(&look, &sub_local_looks.looks[slot], sizeof(look)) == 0) {
+    return;
+  }  // if (unchanged)
+  sub_local_looks.looks[slot] = look;
+  if (!sub_local_looks_pref().save(&sub_local_looks)) {
+    ESP_LOGW(TAG, "%s.%s: could not store the appearance of the local binding", binding.page, binding.component);
+  }  // if (save failed)
+}
+
+/**
+ * @brief Restore the persisted appearance of a local binding, when there is one.
+ *
+ * @param idx Index of the binding.
+ */
+static void sub_local_look_restore(uint16_t idx) {
+  sub_local_looks_load();
+  const SubBinding &binding = sub_bindings[idx];
+  SubRuntime &rt = sub_runtime[idx];
+  if (rt.has_appearance) {
+    return;  // The Blueprint already pushed it in this session
+  }  // if (already has appearance)
+  const uint8_t slot = sub_local_look_find(binding.page, binding.component);
+  if (slot >= SUB_LOCAL_LOOKS) {
+    return;
+  }  // if (not stored)
+  const SubLocalLook &look = sub_local_looks.looks[slot];
+  sub_copy(rt.icon_on, sizeof(rt.icon_on), look.icon_on);
+  sub_copy(rt.icon_off, sizeof(rt.icon_off), look.icon_off);
+  rt.color_on = look.color_on;
+  rt.color_off = look.color_off;
+  rt.has_appearance = true;
+}
+
+/**
+ * @brief Give a local binding the state of its source and render it.
+ *
+ * @param idx Index of the binding.
+ * @param source The local source driving it.
+ */
+static void sub_local_feed(uint16_t idx, uint8_t source) {
+  sub_copy(sub_runtime[idx].state, sizeof(sub_runtime[idx].state), sub_local_states[source] ? "on" : "off");
+  sub_apply(idx);
+}
+
+void sub_local_set_entity(SubLocalSource source, const char *entity) {
+  if (source >= SUB_LOCAL_COUNT) {
+    return;
+  }  // if (unknown source)
+  sub_copy(sub_local_entities[source], sizeof(sub_local_entities[source]), entity != nullptr ? entity : "");
+  ESP_LOGD(TAG, "Local source %" PRIu8 ": '%s'", static_cast<uint8_t>(source), sub_local_entities[source]);
+  for (uint16_t idx = 0; idx < sub_count; ++idx) {
+    if (sub_local_source_of(sub_bindings[idx]) != source) {
+      continue;
+    }  // if (not driven by this source)
+    sub_local_look_restore(idx);
+    sub_local_feed(idx, source);
+  }  // for each binding
+}
+
+void sub_local_update(SubLocalSource source, bool active) {
+  if (source >= SUB_LOCAL_COUNT) {
+    return;
+  }  // if (unknown source)
+  sub_local_states[source] = active;
+  for (uint16_t idx = 0; idx < sub_count; ++idx) {
+    if (sub_local_source_of(sub_bindings[idx]) == source) {
+      sub_local_feed(idx, source);
+    }  // if (driven by this source)
+  }  // for each binding
+}
+
 uint16_t sub_load() {
   SubHeader header{};
   if (!sub_header_pref().load(&header)) {
@@ -710,6 +905,12 @@ uint16_t sub_load() {
     if (sub_renderers[idx] == nullptr) {
       ESP_LOGW(TAG, "No renderer for page '%s'", sub_bindings[idx].page);
     }
+    // A local source may already be known (see sub_local_set_entity())
+    const uint8_t source = sub_local_source_of(sub_bindings[idx]);
+    if (source < SUB_LOCAL_COUNT) {
+      sub_local_look_restore(idx);
+      sub_local_feed(idx, source);
+    }  // if (local binding)
   }  // for each verified binding
 
   ESP_LOGCONFIG(TAG, "Loaded %" PRIu16 " binding(s)", sub_count);
@@ -852,6 +1053,9 @@ static uint16_t sub_subscribe_kind(SubKind kind, uint16_t *next) {
           bool changed = false;
           for (uint16_t cur = idx; cur != SUB_CHAIN_END; cur = sub_runtime[cur].next[static_cast<uint8_t>(kind)]) {
             sub_stats_count(cur);
+            if (sub_binding_is_local(sub_bindings[cur])) {
+              continue;  // Driven by the panel itself (see sub_local_update())
+            }  // if (local binding)
             SubRuntime &rt = sub_runtime[cur];
             size_t size = 0;
             char *field = sub_kind_field(rt, kind, size);
@@ -894,9 +1098,11 @@ void sub_subscribe_all() {
   const uint16_t starts = sub_subscribe_kind(SubKind::CAL_START, next);
   free(next);
 
+  // Kept for the config dump, as this runs before the API connects and its log line is only seen on serial
+  sub_subscriptions = static_cast<uint16_t>(states + actions + starts);
+  sub_subscriptions_heap = static_cast<int>(heap_before - heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   ESP_LOGI(TAG, "%" PRIu16 " binding(s) subscribed with %" PRIu16 " subscription(s) | heap cost=%d B", sub_count,
-           static_cast<uint16_t>(states + actions + starts),
-           static_cast<int>(heap_before - heap_caps_get_free_size(MALLOC_CAP_INTERNAL)));
+           sub_subscriptions, sub_subscriptions_heap);
 #else   // USE_API_HOMEASSISTANT_STATES
   ESP_LOGE(TAG, "api: homeassistant_states is not enabled; no subscription is possible");
 #endif  // USE_API_HOMEASSISTANT_STATES
@@ -1023,6 +1229,10 @@ void sub_push_binding(const char *push_id, const char *page, const char *compone
     rt.color_off = color_off;
     // An icon waiting for its name is not drawn yet, so the fallback icon never shows in between
     rt.has_appearance = !sub_icon_pending_set(idx, pending_name);
+    // A local binding keeps its appearance over restarts, to render before the Blueprint connects
+    if (rt.has_appearance && sub_binding_is_local(live)) {
+      sub_local_look_store(idx);
+    }  // if (local binding)
 
     sub_apply(idx);
     break;
@@ -1209,6 +1419,10 @@ static void sub_icon_names_settle() {
       }  // if (name resolved)
       name[0] = '\0';
       rt.has_appearance = true;
+      // A local binding keeps its appearance over restarts (see sub_local_look_store())
+      if (sub_binding_is_local(sub_bindings[idx])) {
+        sub_local_look_store(idx);
+      }  // if (local binding)
     }  // for each live binding
   }  // if (sub_icon_pending != nullptr)
   // Also the entities' own icons on the button pages, which wait for the list as well
@@ -1743,6 +1957,7 @@ void sub_log_stats(uint32_t window_s) {
 void sub_dump_config() {
   ESP_LOGCONFIG(TAG, "Subscriptions");
   ESP_LOGCONFIG(TAG, "  Bindings: %" PRIu16 " of %" PRIu16, sub_count, SUB_MAX);
+  ESP_LOGCONFIG(TAG, "  Subscriptions: %" PRIu16 " (heap cost: %d B)", sub_subscriptions, sub_subscriptions_heap);
   ESP_LOGCONFIG(TAG, "  Entity length: %" PRIu8 " chars", static_cast<uint8_t>(SUB_ENTITY_LEN - 1));
   ESP_LOGCONFIG(TAG, "  Icon names: %" PRIu16 " of %" PRIu16 "%s", sub_icon_names_count, sub_icon_names_total,
                 sub_icon_names_given_up ? " (given up)" : "");

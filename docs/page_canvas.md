@@ -91,6 +91,15 @@ script:
 > and the pages from `keyb_num` to `weather05` moved up by one.
 > If you use numeric IDs in your customizations, check them after updating the TFT.
 
+### Waking up to the canvas page (optional)
+
+To show your own drawing whenever the panel wakes up, select `canvas` as the device's **Wake-up page**.
+The page opens empty, so the automation of step 2 draws it, as it does whenever the page is opened.
+
+While Home Assistant is disconnected, the panel wakes up to the home page instead, as nothing could draw on the canvas.
+
+**Timeout Page** still returns to the home page after its time, as it does on any wake-up page. Set it to `0` to keep the canvas on the display.
+
 ## Step 2 — Draw content from a Home Assistant automation
 
 Create an automation triggered by the `sensor.<panel_name>_current_page` sensor changing to
@@ -159,6 +168,46 @@ applied, so pass a one-element list:
 Nextion's `xstr` command always paints a solid background behind the text — there is no
 transparency. Set the `bg` parameter to match the background color of whatever surface the text
 sits on. If you draw a card rectangle first, use the card color as `bg` for all text inside it.
+
+## Reacting to touches
+
+A touch on the page sends an `esphome.nspanel_easy` event of type `canvas_touch` to Home Assistant,
+with the position of the touch, so an automation can make parts of the drawing act like buttons.
+
+| Field | Content |
+| ----- | ------- |
+| `x`, `y` | Position of the touch in display pixels, from the top left corner (see the [coordinate reference](#nextion-coordinate-reference)) |
+| `dimmed` | `"true"` when the display was below its regular brightness: the touch also made it bright again |
+
+The event is sent when the finger touches the screen, not on release. Touches on the header
+(the icon, the title and the close button) are not reported. Event data is text, so compare
+the numbers after converting them with `int`.
+
+A touch on a dimmed display, or one that is off at night with a dimmed brightness of 0 %, is
+usually meant to light it up, not to press what is drawn under the finger. Check `dimmed` to
+ignore those.
+
+This example toggles a light when the area `20,60` to `220,140` is touched:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.nspanel_easy
+    event_data:
+      device_name: <panel_name>  # The panel's ESPHome name
+      type: canvas_touch
+      dimmed: "false"  # Ignore the touch that only lights up the display
+conditions:
+  - condition: template
+    value_template: >-
+      {% set x = trigger.event.data.x | int %}
+      {% set y = trigger.event.data.y | int %}
+      {{ 20 <= x < 220 and 60 <= y < 140 }}
+actions:
+  - action: light.toggle
+    target:
+      entity_id: light.living_room
+```
 
 ## Example: bus departure board
 
@@ -288,6 +337,149 @@ automation:
             - delay:
                 milliseconds: 50
 ```
+
+## Example: room tiles that switch the lights
+
+This automation draws a grid of room tiles with the room's name, its temperature and a light
+icon. A touch on a tile toggles the room's light, and the tile is drawn again when the light
+reports its new state. It uses the [touch events](#reacting-to-touches) of the page.
+
+All three parts are in one automation, so the list of rooms is kept in one place:
+
+- When the canvas page opens, it draws the header and all tiles.
+- When one of the lights changes, it draws only that room's tile.
+- When a tile is touched, it toggles that room's light. A room without a light (`light: ""`) has no icon and ignores touches.
+
+Open the page with a script as in [step 1](#step-1--create-a-home-assistant-script-to-open-the-page).
+
+```yaml
+automation:
+  - alias: Canvas - Room tiles
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.<panel_name>_current_page
+        to: canvas
+        id: open
+      - trigger: state
+        entity_id:  # The lights of the rooms below
+          - light.living_room
+          - light.kitchen
+          - light.bathroom
+          - light.bedroom
+          - light.nursery
+          - light.playroom
+          - light.hallway
+          - light.stairs
+        to: ["on", "off"]
+        id: light
+      - trigger: event
+        event_type: esphome.nspanel_easy
+        event_data:
+          device_name: <panel_name>  # The panel's ESPHome name
+          type: canvas_touch
+          dimmed: "false"  # Ignore the touch that only lights up the display
+        id: touch
+    conditions:
+      - condition: state
+        entity_id: sensor.<panel_name>_current_page
+        state: canvas
+    variables:
+      rooms:
+        - {name: Living room, temperature: sensor.living_room_temperature, light: light.living_room}
+        - {name: Kitchen, temperature: sensor.kitchen_temperature, light: light.kitchen}
+        - {name: Bathroom, temperature: sensor.bathroom_temperature, light: light.bathroom}
+        - {name: Bedroom, temperature: sensor.bedroom_temperature, light: light.bedroom}
+        - {name: Nursery, temperature: sensor.nursery_temperature, light: light.nursery}
+        - {name: Playroom, temperature: sensor.playroom_temperature, light: light.playroom}
+        - {name: Hallway, temperature: sensor.hallway_temperature, light: light.hallway}
+        - {name: Office, temperature: sensor.office_temperature, light: ""}
+        - {name: Stairs, temperature: sensor.stairs_temperature, light: light.stairs}
+      # Tile grid below the header, for the landscape displays (480×320).
+      # US Portrait (320×480): columns: 2, tile_w: 150, step_x: 156, and at most 8 rooms (4 rows).
+      columns: 3
+      grid_x: 4
+      grid_y: 52
+      tile_w: 144
+      tile_h: 84
+      step_x: 148  # Tile width plus the gap
+      step_y: 88
+      bg_off: 6339  # Darkest gray
+      bg_on: 6705   # Dark blue
+      icon_on: ""   # mdi:lightbulb
+      icon_off: ""  # mdi:lightbulb-outline
+    actions:
+      - choose:
+          # A touch: find the tile under the finger and toggle its light
+          - conditions: "{{ trigger.id == 'touch' }}"
+            sequence:
+              - variables:
+                  dx: "{{ (trigger.event.data.x | int) - grid_x }}"
+                  dy: "{{ (trigger.event.data.y | int) - grid_y }}"
+                  col: "{{ dx // step_x if dx >= 0 and dx % step_x < tile_w else -1 }}"
+                  row: "{{ dy // step_y if dy >= 0 and dy % step_y < tile_h else -1 }}"
+                  index: "{{ row * columns + col if 0 <= col < columns and row >= 0 else -1 }}"
+                  light: "{{ rooms[index].light if 0 <= index < rooms | count else '' }}"
+              - condition: "{{ light != '' }}"
+              - action: light.toggle
+                target:
+                  entity_id: "{{ light }}"
+        # The page opened, or a light changed: draw the tiles
+        default:
+          - if: "{{ trigger.id == 'open' }}"
+            then:
+              - action: esphome.<panel_name>_component_text_list
+                data:
+                  page: canvas
+                  id: icon_state
+                  txt_list:
+                    - ""  # mdi:home
+              - action: esphome.<panel_name>_component_text_list
+                data:
+                  page: canvas
+                  id: page_label
+                  txt_list:
+                    - "Rooms"
+          - repeat:
+              for_each: >-
+                {% if trigger.id == 'open' %}
+                  {{ range(rooms | count) | list }}
+                {% else %}
+                  {% set ns = namespace(tiles=[]) %}
+                  {% for room in rooms %}
+                    {% if room.light == trigger.entity_id %}
+                      {% set ns.tiles = ns.tiles + [loop.index0] %}
+                    {% endif %}
+                  {% endfor %}
+                  {{ ns.tiles }}
+                {% endif %}
+              sequence:
+                - variables:
+                    room: "{{ rooms[repeat.item] }}"
+                    x: "{{ grid_x + (repeat.item % columns) * step_x }}"
+                    y: "{{ grid_y + (repeat.item // columns) * step_y }}"
+                    lit: "{{ room.light != '' and is_state(room.light, 'on') }}"
+                    bg: "{{ bg_on if lit else bg_off }}"
+                    temperature: >-
+                      {{ (states(room.temperature) | float) | round(1) ~ '°' if states(room.temperature) | is_number else '' }}
+                    icon: "{{ '' if room.light == '' else (icon_on if lit else icon_off) }}"
+                - action: esphome.<panel_name>_component_text_list
+                  data:
+                    page: mem
+                    id: command
+                    txt_list:
+                      - 'fill {{ x }},{{ y }},{{ tile_w }},{{ tile_h }},{{ bg }}'
+                      - 'xstr {{ x + 8 }},{{ y + 6 }},{{ tile_w - 16 }},30,2,65535,{{ bg }},0,1,1,"{{ room.name }}"'
+                      - 'xstr {{ x + 8 }},{{ y + 46 }},90,30,2,52857,{{ bg }},0,1,1,"{{ temperature }}"'
+                      - 'xstr {{ x + tile_w - 38 }},{{ y + 46 }},30,30,7,{{ 65184 if lit else 52857 }},{{ bg }},1,1,1,"{{ icon }}"'
+                - delay:
+                    milliseconds: 50
+```
+
+> [!TIP]
+> Each tile is drawn with one action call, so its background and the text on top of it are
+> painted in order. To show more per room (an open window, the humidity), add an `xstr` for it
+> to the same `txt_list`.
 
 ## Nextion coordinate reference
 

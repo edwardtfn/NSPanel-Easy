@@ -8,5 +8,5 @@
 #
 # Local preview: pip install -r .github/requirements-docs.txt && zensical serve
 
-zensical==0.1.3
+zensical==0.1.5
 markdown-callouts==0.4.0
