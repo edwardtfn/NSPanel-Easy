@@ -431,19 +431,22 @@ script:
             disp1->send_command_printf("lbl%u.pco=%u", row, mark == STATUS_NONE ? STATUS_COLORS[STATUS_NONE] : STATUS_WHITE);
           };
 
-          // ESPHome: the firmware version and the ESPHome version it was built with (#841), orange when the TFT
-          // carries another one. Portrait (the US model) has room for the short form only.
+          // Characters that fit in a value: 32 in landscape, 22 in portrait (the US model), with a narrower line
+          const bool portrait = display_model->current_option() == "${PAGE_BOOT_PORTRAIT_MODEL}";
+          const size_t line_chars = portrait ? 22 : 32;
+
+          // Firmware: its version and the ESPHome version it was built with (#841), orange when the TFT
+          // carries another one. Portrait has room for the short form only.
           const std::string &tft = version_tft->state;
           if (!tft.empty() and tft != "${version}") {
             show(2, STATUS_WARN, "${version}, TFT differs");
           } else {
             // The long form only fits in landscape, and up to the 32 bytes of the line (not a dev build of ESPHome)
             const std::string full = "${version}, ESPHome " ESPHOME_VERSION;
-            const bool portrait = display_model->current_option() == "${PAGE_BOOT_PORTRAIT_MODEL}";
             show(2, STATUS_OK, (portrait or full.size() > 32) ? "${version} / " ESPHOME_VERSION : full);
           }  // if (TFT version)
 
-          // Wi-Fi: the IP address and the signal, orange below -75 dBm
+          // Wi-Fi: the IP address and the signal, orange below -75 dBm, then the channel when it fits (#935)
           if (!wifi_component->is_connected()) {
             show(3, STATUS_BAD, "not connected");
           } else {
@@ -454,23 +457,32 @@ script:
               char ip[16];  // Sufficient for IPv4: "255.255.255.255" + '\0'
               ips[0].str_to(ip);
               snprintf(wifi, sizeof(wifi), "%s %d dBm", ip, rssi);
+              const int32_t channel = wifi_component->get_wifi_channel();
+              const size_t used = strlen(wifi);
+              char with_channel[16];
+              const int added = snprintf(with_channel, sizeof(with_channel), " ch %" PRId32, channel);
+              if (channel > 0 and added > 0 and used + static_cast<size_t>(added) <= line_chars) {
+                strncat(wifi, with_channel, sizeof(wifi) - used - 1);
+              }  // if (channel fits)
             }  // if (address known)
             show(3, rssi < -75 ? STATUS_WARN : STATUS_OK, wifi);
           }  // if (Wi-Fi)
 
-          // Home Assistant, and for how long (#841)
+          // Home Assistant, and for how long (#841). Its address replaces "connected" when it fits, below the
+          // panel's own address on the Wi-Fi line (#935).
           const bool ha = api_server->is_connected_with_state_subscription();
           if (ha and ha_connected_since_ms > 0) {
             const uint32_t minutes = static_cast<uint32_t>((millis_64() - ha_connected_since_ms) / 60000ULL);
-            char since[32];
+            char duration[16];
             if (minutes >= 1440) {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "d %" PRIu32 "h", minutes / 1440, (minutes / 60) % 24);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "d %" PRIu32 "h", minutes / 1440, (minutes / 60) % 24);
             } else if (minutes >= 60) {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "h %" PRIu32 "m", minutes / 60, minutes % 60);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "h %" PRIu32 "m", minutes / 60, minutes % 60);
             } else {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "m", minutes);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "m", minutes);
             }  // if (duration)
-            show(4, STATUS_OK, since);
+            const bool address_fits = !ha_address.empty() and ha_address.size() + 1 + strlen(duration) <= line_chars;
+            show(4, STATUS_OK, (address_fits ? ha_address : std::string("connected")) + " " + duration);
           } else {
             show(4, ha ? STATUS_OK : STATUS_BAD, ha ? "connected" : "not connected");
           }  // if (Home Assistant)
