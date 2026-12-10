@@ -129,7 +129,7 @@ and falls again, with a delay, after it switches off or dims.
 The panel itself also warms up after each boot, from its processor, Wi-Fi and Bluetooth, and more with some add-ons such as ESPectre,
 until its reading settles at a steady offset, usually within an hour.
 The calibration above follows these changes only slowly, so the panel can also compensate them on its own, without Home Assistant.
-It is off by default: set how much each source warms the sensor with the `temp_self_heating_*` [substitutions](substitutions.md#advanced).
+It is off by default (except the warm-up after a boot with the [ESPectre add-on](addon_espectre.md#temperature)): set how much each source warms the sensor with the `temp_self_heating_*` [substitutions](substitutions.md#advanced).
 
 Each source is modelled with two values: how much it raises the reading once it has been on (or at full brightness) for a long time,
 and how many minutes the reading takes to cover about 63% of that change.
