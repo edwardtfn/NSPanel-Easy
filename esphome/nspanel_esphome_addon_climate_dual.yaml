@@ -53,11 +53,50 @@ climate:
       - switch.turn_on: relay_${cooler_relay}
     heat_action:
       - switch.turn_on: relay_${heater_relay}
-      - switch.turn_on: relay_${heater_relay_secondary}
+      - if:  # Never in the cooling season, even before a custom preset's mode is corrected (#290)
+          condition:
+            lambda: return ${_cooling_season_start} == 0 or id(climate_season) != nspanel_easy::CLIMATE_SEASON_COOLING;
+          then:
+            - switch.turn_on: relay_${heater_relay_secondary}
     idle_action:
       - switch.turn_off: relay_${cooler_relay}
       - switch.turn_off: relay_${heater_relay}
       - switch.turn_off: relay_${heater_relay_secondary}
+    # In a season, the thermostat only heats or only cools (#290). Heat/cool (e.g. the "Home" preset) becomes the mode
+    # of the season, and a request for the other direction, from the panel or Home Assistant, keeps the current mode.
+    # A custom preset's mode is not known here: `climate_season_update` corrects it within a minute.
+    on_control:
+      - lambda: |-
+          if (${_heating_season_start} == 0 and ${_cooling_season_start} == 0) return;  // No seasons set
+          const auto season = static_cast<nspanel_easy::ClimateSeason>(id(climate_season));
+          climate::ClimateMode allowed;
+          if (season == nspanel_easy::CLIMATE_SEASON_HEATING) {
+            allowed = climate::CLIMATE_MODE_HEAT;
+          } else if (season == nspanel_easy::CLIMATE_SEASON_COOLING) {
+            allowed = climate::CLIMATE_MODE_COOL;
+          } else {
+            return;  // Unknown yet, or outside both seasons: any mode
+          }  // if (season)
+
+          optional<climate::ClimateMode> mode = x.get_mode();
+          const optional<climate::ClimatePreset> preset = x.get_preset();
+          if (!mode.has_value() and preset.has_value() and *preset == climate::CLIMATE_PRESET_HOME)
+            mode = climate::CLIMATE_MODE_HEAT_COOL;  // The mode of the "Home" preset, applied by the preset itself
+          if (!mode.has_value() or *mode == climate::CLIMATE_MODE_OFF or *mode == allowed) return;
+
+          if (*mode == climate::CLIMATE_MODE_HEAT_COOL) {
+            ESP_LOGI("${TAG_ADDON_CLIMATE}", "Heat/cool not used in this season: mode %s",
+                     LOG_STR_ARG(climate::climate_mode_to_string(allowed)));
+            x.set_mode(allowed);
+          } else {
+            // The current mode, unless it is not allowed either (e.g. set by a custom preset): then off
+            const climate::ClimateMode current = thermostat_embedded->mode;
+            const climate::ClimateMode kept =
+                (current == allowed or current == climate::CLIMATE_MODE_OFF) ? current : climate::CLIMATE_MODE_OFF;
+            ESP_LOGW("${TAG_ADDON_CLIMATE}", "Mode %s not allowed in this season: mode %s",
+                     LOG_STR_ARG(climate::climate_mode_to_string(*mode)), LOG_STR_ARG(climate::climate_mode_to_string(kept)));
+            x.set_mode(kept);
+          }  // if (*mode)
     preset:
       - name: "Off"
         default_target_temperature_high: ${target_high} ${temp_units}
@@ -105,7 +144,20 @@ script:
           const uint16_t today = static_cast<uint16_t>(now.month) * 100 + now.day_of_month;
           const nspanel_easy::ClimateSeason season = nspanel_easy::climate_season_of(
               today, ${_heating_season_start}, ${_heating_season_end}, ${_cooling_season_start}, ${_cooling_season_end});
-          if (season == static_cast<nspanel_easy::ClimateSeason>(id(climate_season))) return;
+          if (season == static_cast<nspanel_easy::ClimateSeason>(id(climate_season))) {
+            // Same season: correct a mode the season does not allow (e.g. set by a custom preset). The call goes through
+            // `on_control`, which applies the rules of the season
+            const climate::ClimateMode mode = thermostat_embedded->mode;
+            if ((season == nspanel_easy::CLIMATE_SEASON_HEATING and mode != climate::CLIMATE_MODE_OFF and
+                 mode != climate::CLIMATE_MODE_HEAT) or
+                (season == nspanel_easy::CLIMATE_SEASON_COOLING and mode != climate::CLIMATE_MODE_OFF and
+                 mode != climate::CLIMATE_MODE_COOL)) {
+              auto call = thermostat_embedded->make_call();
+              call.set_mode(mode);
+              call.perform();
+            }  // if (mode not allowed)
+            return;
+          }  // if (same season)
           id(climate_season) = static_cast<uint8_t>(season);
 
           auto call = thermostat_embedded->make_call();

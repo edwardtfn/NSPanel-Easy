@@ -184,11 +184,17 @@ The `dual` add-on can follow such a calendar on its own, also without Home Assis
   Both days are included, and a season can cross the end of the year.
 - On the first day of the heating season, the thermostat switches to `Heat`. On the first day of the cooling season, to `Cool`.
   On the first day outside both seasons, to `Off`.
-- Only the change of season switches the mode: in between, the mode can be changed as usual, and a restart does not apply it again.
+- Only the change of season switches the mode: in between, the mode can be changed, and a restart does not apply it again.
   The panel needs a valid clock (from Home Assistant, or from [SNTP](customization.md#sntp-time-server)) to know the date.
+- Inside a season, the thermostat only heats or only cools: `Off` and the mode of the season are allowed.
+  `Heat/Cool`, also through the `Home` preset, becomes the mode of the season, and the other direction keeps the current mode.
+  This applies to the panel, Home Assistant and presets alike. A custom preset with another mode is corrected within a minute.
+  Outside both seasons, all modes are available.
+  The climate page still shows the buttons of all modes: a mode the season does not allow leaves the mode as it is.
 
 `heater_relay` and `cooler_relay` can be the same relay, for a single demand signal used for both. `heater_relay_secondary` adds a relay
 that is switched on with the heater and never while cooling, such as a circulation pump or a valve of the heating circuit.
+It is never switched on during the cooling season.
 
 ```yaml
 substitutions:
