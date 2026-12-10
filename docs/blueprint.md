@@ -134,15 +134,19 @@ It is off by default (except the warm-up after a boot with the [ESPectre add-on]
 Each source is modelled with two values: how much it raises the reading once it has been on (or at full brightness) for a long time,
 and how many minutes the reading takes to cover about 63% of that change.
 The panel subtracts the estimated heat from its reading, and the calibration then only learns the offset that is left.
+The warm-up after a boot is the exception: the Temperature Correction and the calibration are set on a panel that has warmed up,
+so the panel only adds the warm-up still missing, from the full value right after a boot down to nothing once warmed up.
+A panel that has warmed up reads the same with or without it.
 
 To find the values, compare the panel's reading with a reference sensor next to it, with nothing else changing:
 switch a relay on for an hour, then off, and note how far the reading moves and how fast; do the same with the display at full brightness and asleep.
 For the warm-up after a boot, restart a panel that has been off for a while, and note how far its reading rises above the reference and how fast.
-A Temperature Correction set for that offset alone is right once the panel has warmed up, but too low during the first hour after each boot.
+Keep the Temperature Correction set for the warmed-up panel: the compensation only covers the first hour after each boot, when that correction alone reads too low.
 
 > [!NOTE]
 > The heat of a relay depends on the current of its load, so a relay's value only fits a load that draws about the same current.
-> The estimated heat starts from zero at boot, so after a quick restart, with a panel that is still warm, the reading is too high at first and settles within a few time constants.
+> The estimated heat starts from a cold panel at boot, so after a quick restart, with a panel that is still warm, the reading is too high at first and settles within a few time constants.
+> The compensation is only built into the firmware when at least one of these values is set, so it costs nothing otherwise.
 
 ## Home page - Entities States
 
