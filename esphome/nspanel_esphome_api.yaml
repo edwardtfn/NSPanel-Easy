@@ -37,6 +37,8 @@ api:
     then:
       - lambda: |-
           ESP_LOGD("${TAG_BOOT}", "API: Client connected");
+          // Shown on the status page (#935). c_str() works on the std::string of ESPHome 2026.11 and on a StringRef.
+          if (client_info.find("Home Assistant") == 0) ha_address = client_address.c_str();
       - wait_until:
           condition:
             api.connected:

@@ -7,6 +7,10 @@ name: Build HMI
 #   the source, which is committed to the pull request in place of the HMI
 #   file. The HMI and TFT files are built from the source to check it, and
 #   attached to the run for testing, but not committed.
+# - Release pull requests (dev into main): built from the source only. dev
+#   carries the files its source builds, but only once its own push run has
+#   committed them, so right after a merge the HMI files of dev are still the
+#   build of the previous source, and comparing them would fail for nothing.
 # - dev: after a merge that changes the source, the HMI and TFT files are built
 #   and committed, so dev always carries the files its source builds.
 # - test/** branches: the same as dev. A test branch combines pull requests to
@@ -86,13 +90,22 @@ jobs:
 
       # Invoked through bash: the exec bit does not survive every Windows clone.
       - name: Import Nextion Editor changes and build
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          !(github.event.pull_request.base.ref == 'main' &&
+            github.event.pull_request.head.ref == 'dev' &&
+            github.event.pull_request.head.repo.full_name == github.repository)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash hmi/dev/scripts/hmi_sync.sh "${BASE_SHA}"
 
+      # Release pull requests too: dev's own push run commits the files built from its source.
       - name: Build from source
-        if: github.event_name != 'pull_request'
+        if: >-
+          github.event_name != 'pull_request' ||
+          (github.event.pull_request.base.ref == 'main' &&
+           github.event.pull_request.head.ref == 'dev' &&
+           github.event.pull_request.head.repo.full_name == github.repository)
         run: bash hmi/dev/scripts/hmi_build.sh
 
       # status, not diff: a new project, page or font is untracked and invisible to diff.

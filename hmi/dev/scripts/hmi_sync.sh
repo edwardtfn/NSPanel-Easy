@@ -15,12 +15,15 @@
 #   - Only the source changed, or neither: build from the source.
 #   - Both changed: built from the source, and accepted only when the build
 #     gives the HMI and TFT files of the pull request, i.e. they were built
-#     from its source (as on dev, merged into main by a release pull request).
-#     Otherwise refused, since either side would silently overwrite the other.
+#     from its source. Otherwise refused, since either side would silently
+#     overwrite the other.
 #     Keep only one of the two changes, or run hmi_import.sh locally and review
 #     the source diff.
 #
 # A project with an HMI file but no source yet is imported.
+#
+# Release pull requests (dev into main) do not run this script: CI builds them
+# from the source with hmi_build.sh, as dev's own push run commits the files.
 #
 # CI runs this on every pull request that touches the HMI tree. It commits the
 # imported source to the pull request and returns the HMI file to the base, so

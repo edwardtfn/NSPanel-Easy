@@ -15,11 +15,46 @@ substitutions:
   # RTTTL format: name:d=duration,o=octave,b=tempo:notes
   # d=32 (32nd note), o=5 (octave 5), b=100 (tempo 100)
   tone_boot: "two short:d=4,o=5,b=100:16e6,16e6"
-  # Played when a page is refused because Home Assistant is not connected (opt-in)
+  # Played when a page or a hardware button needs Home Assistant while it is not connected (opt-in)
   page_unavailable_sound: false
   _PAGE_UNAVAILABLE_SOUND: ${ 1 if page_unavailable_sound else 0 }
   tone_page_unavailable: "unavailable:d=16,o=5,b=160:a5,e5"
   # tone_volume_change: "scale_up:d=32,o=5,b=100:c,c#,d#,e,f#,g#,a#,b"  # Use "none" to disable sound
+  # Hardware button pressed while Home Assistant is not connected (#939) - selected in `packages` below.
+  # The press is reported to Home Assistant, so without it nothing happens. Only built with the page unavailable
+  # sound, and skipped for a short click that switches its relay locally or with the local fallback.
+  _pkg_hw_buttons_unavailable_sound:
+    script:
+      - id: !extend button_left_press_short
+        then:
+          - lambda: |-
+              if (id(hardware_settings).relay1_local or id(hardware_settings).relay1_fallback) return;  // Works offline
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
+      - id: !extend button_left_press_long
+        then:
+          - lambda: |-
+              // Only Home Assistant acts on it
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
+      - id: !extend button_left_press_double
+        then:
+          - lambda: |-
+              // Only Home Assistant acts on it
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
+      - id: !extend button_right_press_short
+        then:
+          - lambda: |-
+              if (id(hardware_settings).relay2_local or id(hardware_settings).relay2_fallback) return;  // Works offline
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
+      - id: !extend button_right_press_long
+        then:
+          - lambda: |-
+              // Only Home Assistant acts on it
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
+      - id: !extend button_right_press_double
+        then:
+          - lambda: |-
+              // Only Home Assistant acts on it
+              if (!api_server->is_connected_with_state_subscription()) api_unavailable_feedback->execute();
 
 api:
   actions:
@@ -34,6 +69,9 @@ api:
             buzzer->stop();
             ESP_LOGI("${TAG_HW_BUZZER}", "Play tone: '%s'", tone.c_str());
             buzzer->play(tone.c_str());
+
+packages:
+  hw_buttons_unavailable_sound: ${ _pkg_hw_buttons_unavailable_sound if page_unavailable_sound else {} }
 
 esphome:
   build_flags:

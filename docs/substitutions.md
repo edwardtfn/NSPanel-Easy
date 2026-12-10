@@ -104,8 +104,8 @@ Tones use the [RTTTL](https://esphome.io/components/rtttl/) format: `name:d=dura
 | :- | :- | :- |
 | `boot_sound` | `false` | Plays `tone_boot` when the panel finishes booting. |
 | `tone_boot` | `two short:d=4,o=5,b=100:16e6,16e6` | Tone played at boot when `boot_sound` is enabled. |
-| `page_unavailable_sound` | `false` | Plays `tone_page_unavailable` when a page is refused because Home Assistant is not connected. |
-| `tone_page_unavailable` | `unavailable:d=16,o=5,b=160:a5,e5` | Tone played when a page is refused and `page_unavailable_sound` is enabled. |
+| `page_unavailable_sound` | `false` | Plays `tone_page_unavailable` when a page or a hardware button needs Home Assistant while it is not connected. |
+| `tone_page_unavailable` | `unavailable:d=16,o=5,b=160:a5,e5` | Tone played when a page or a hardware button needs Home Assistant, and `page_unavailable_sound` is enabled. |
 | `tone_notification` | `two short:d=4,o=5,b=100:16e6,16e6` | Tone played when a notification is shown, if the notification sound is enabled. |
 <!-- markdownlint-enable MD013 -->
 
@@ -165,5 +165,6 @@ These are covered in the page of the feature they belong to:
 | Climate add-on, including the backup mode | [Add-on: Climate](addon_climate.md#configuration) |
 | `cover_device_class`, `interlock_wait_time` | [Add-on: Cover](addon_cover.md#substitutions) |
 | `espectre_*` | [Add-on: ESPectre](addon_espectre.md#configuration) |
+| `panel_lock_max_attempts`, `panel_lock_lockout_time` | [Add-on: Panel Lock](addon_panel_lock.md#configuration) |
 | TFT upload add-on, including `include_action_upload_tft` and `include_button_scan_baud_rate` | [Add-on: Upload TFT](addon_upload_tft.md#configuration) |
 <!-- markdownlint-enable MD013 -->

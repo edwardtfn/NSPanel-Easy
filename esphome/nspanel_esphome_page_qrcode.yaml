@@ -49,7 +49,8 @@ api:
               ESP_LOGW("${TAG_PAGE_QRCODE}", "Title truncated to %zu bytes (max ${qrcode_title_max_length})", length);
             }  // page_title.size() > ${qrcode_title_max_length}
 
-            if (!show and page_title == id(qrcode_title) and qrcode == id(qrcode_string)) {
+            // An empty QR code always goes on, to hide the button (see below)
+            if (!show and !qrcode.empty() and page_title == id(qrcode_title) and qrcode == id(qrcode_string)) {
               ESP_LOGD("${TAG_PAGE_QRCODE}", "QR code unchanged");
               return;
             }
@@ -57,7 +58,9 @@ api:
             const uint8_t qrcode_page_id = get_page_id("qrcode");
             bool data_changed = false;
 
-            if (qrcode.empty() and !id(qrcode_string).empty()) {
+            // Hidden whenever the QR code is empty, also when none was set in this run: the button's visibility is
+            // kept across restarts, while the QR code itself is not (`qrcode_restore_value`)
+            if (qrcode.empty()) {
               ESP_LOGD("${TAG_PAGE_QRCODE}", "QR code empty");
               id(qrcode_string) = qrcode;
               action_component_visibility->execute("home", "bt_qrcode", false);
@@ -68,7 +71,7 @@ api:
                 goto_page->execute(home_page_id);
               }
               return;
-            }  // qrcode.empty() and !id(qrcode_string).empty()
+            }  // qrcode.empty()
 
             if (id(qrcode_title) != page_title) {
               id(qrcode_title) = page_title;

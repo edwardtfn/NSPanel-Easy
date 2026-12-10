@@ -54,6 +54,73 @@ enum ClimateChipVisibility : uint8_t {
   CLIMATE_CHIP_NEVER = 2         ///< Never show the chip, regardless of climate state
 };
 
+#ifdef NSPANEL_EASY_ADDON_CLIMATE_DUAL
+
+// =============================================================================
+// Climate Seasons (dual add-on)
+// =============================================================================
+
+/**
+ * @enum ClimateSeason
+ * @brief Season the dual thermostat follows, from the `*_season_*` substitutions.
+ *
+ * Stored in the `climate_season` global, so only a change of season switches the mode.
+ */
+enum ClimateSeason : uint8_t {
+  CLIMATE_SEASON_UNKNOWN = 0,  ///< Not evaluated yet
+  CLIMATE_SEASON_HEATING = 1,  ///< Inside the heating season: mode heat
+  CLIMATE_SEASON_COOLING = 2,  ///< Inside the cooling season: mode cool
+  CLIMATE_SEASON_NONE = 3      ///< Outside both seasons: mode off
+};
+
+/// Season in effect, set by the dual add-on's `climate_season_update` script. Stays `CLIMATE_SEASON_UNKNOWN` without
+/// seasons (and with the PID dual add-on), so all modes are available.
+extern ClimateSeason climate_season_active;
+
+/**
+ * @brief Check a season day given as a MMDD number.
+ * @param mmdd Month times 100 plus the day (e.g. 1115 for November 15), or 0 when not set.
+ * @return true when not set, or when the month is 1 to 12 and the day is 1 to 31.
+ */
+constexpr bool is_valid_season_day(uint16_t mmdd) {
+  return mmdd == 0 or ((mmdd / 100) >= 1 and (mmdd / 100) <= 12 and (mmdd % 100) >= 1 and (mmdd % 100) <= 31);
+}
+
+/**
+ * @brief Check whether a day falls in a season, both ends included.
+ * @param day Day to check, as a MMDD number.
+ * @param start First day of the season, as a MMDD number, or 0 when the season is not set.
+ * @param end Last day of the season, as a MMDD number. Lower than `start` for a season that crosses the year end.
+ * @return true when the season is set and the day is in it.
+ */
+constexpr bool is_in_season(uint16_t day, uint16_t start, uint16_t end) {
+  if (start == 0)
+    return false;
+  if (start <= end)
+    return day >= start and day <= end;
+  return day >= start or day <= end;  // Crosses the end of the year
+}
+
+/**
+ * @brief Season of a day. The heating season wins where both seasons overlap.
+ * @param day Day to check, as a MMDD number.
+ * @param heating_start First day of the heating season (MMDD), or 0 when not set.
+ * @param heating_end Last day of the heating season (MMDD).
+ * @param cooling_start First day of the cooling season (MMDD), or 0 when not set.
+ * @param cooling_end Last day of the cooling season (MMDD).
+ * @return The season of the day, `CLIMATE_SEASON_NONE` when outside both.
+ */
+constexpr ClimateSeason climate_season_of(uint16_t day, uint16_t heating_start, uint16_t heating_end,
+                                          uint16_t cooling_start, uint16_t cooling_end) {
+  if (is_in_season(day, heating_start, heating_end))
+    return CLIMATE_SEASON_HEATING;
+  if (is_in_season(day, cooling_start, cooling_end))
+    return CLIMATE_SEASON_COOLING;
+  return CLIMATE_SEASON_NONE;
+}
+
+#endif  // NSPANEL_EASY_ADDON_CLIMATE_DUAL
+
 // =============================================================================
 // Climate Icon Lookup Tables
 // =============================================================================

@@ -539,6 +539,73 @@ data:
 >
 > Utilize `\r` within the message for custom line breaks, offering precise formatting control.
 
+#### Actionable notifications
+
+> [!TIP]
+> The Blueprint can do all of this for you, without writing an automation: see [Actionable notifications](blueprint.md#actionable-notifications) in the Blueprint settings.
+
+A notification can be made actionable: an alert that asks for attention (a smoke or water leak alarm), or a question to answer on the panel (a doorbell: open the door or ignore).
+The options below change how the **next** notification is shown.
+Set them with [`component_val`](#component-value-action-component_val), using `page: mem`, right before calling `notification_show`.
+They apply to that notification only: the panel resets them as soon as the notification is shown, and does not keep them after a restart.
+Times are in seconds, and `0` (the default) turns an option off.
+
+<!-- markdownlint-disable MD013 -->
+| `id` | What it does |
+| :- | :- |
+| `notification_timeout` | The notification is cleared on its own after this time, as with `notification_clear`. |
+| `notification_keep_on` | The display stays on at its regular brightness, without dimming or going to sleep, for this time after the notification is shown. It dims and sleeps again as usual when the time ends or the notification page is closed. |
+| `notification_sound_force` | `1` plays the notification sound even when **Sound - Notification** is off. |
+| `notification_sound_repeat` | The notification sound plays again at this interval while the notification is unread and its page is open. It needs **Sound - Notification** to be on, or `notification_sound_force`. It stops when the notification is answered, closed, or cleared. |
+| `notification_sound_duration` | With `notification_sound_repeat`, the sound goes silent after this time since the notification was shown, while the notification stays until it is answered, closed or cleared. `0` repeats it until then. |
+| `notification_tag` | A number from `1` to `65535`, sent back in the button events (see below), so your automation knows which notification was answered. A notification with a tag is cleared by either button. Tags `1` to `4` are used by the Blueprint's actionable notifications. |
+<!-- markdownlint-enable MD013 -->
+
+```yaml
+# Smoke alarm: stays 5 minutes, keeps the display on for 1 minute and beeps every 5 seconds until answered
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_timeout, val: 300 }
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_keep_on, val: 60 }
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_sound_force, val: 1 }
+- action: esphome.<your_panel_name>_component_val
+  data: { page: mem, id: notification_sound_repeat, val: 5 }
+- action: esphome.<your_panel_name>_notification_show
+  data:
+    label: "Smoke alarm"
+    message: "Smoke detected in the kitchen"
+```
+
+If two automations show notifications at the same moment, their options could mix. Send the options and the notification from the same automation, one right after the other.
+
+For a different melody, or a longer sound, use [`rtttl_play`](#rtttl-play-action-rtttl_play) in your automation.
+
+#### Acting on the notification buttons
+
+The notification page has two buttons: accept (the check mark), which closes the notification, and clear (the cross).
+For a plain notification, clear marks it as read and goes back to the home page, where it stays available.
+For a notification with a tag, clear also closes it: it was answered.
+
+Each button sends an `esphome.nspanel_easy` event to Home Assistant, with the tag when the notification has one, so an automation can act on it.
+For example, open the door when the doorbell notification (shown with `notification_tag: 10`) is accepted:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.nspanel_easy
+    event_data:
+      device_name: <your_panel_name>  # The panel's ESPHome name
+      type: button_click
+      page: notification
+      component: bt_accept  # Or bt_clear
+      tag: "10"  # Event data is text
+actions:
+  - action: lock.unlock
+    target:
+      entity_id: lock.front_door
+```
+
 ### Alarm Settings Page Action: `page_alarm`
 
 Populates the alarm settings page with the current configuration and state information,
@@ -620,6 +687,13 @@ data:
 > ensuring the data is accessible on the panel even without Wi-Fi connectivity.
 > To update the QR Code information without immediately displaying it, call this action with `show: false`.
 > This allows for seamless updates to the QR Code content without disrupting the current user interface.
+
+> [!IMPORTANT]
+> The Blueprint sends its QR Code settings whenever the panel boots or the automation is reloaded,
+> also when they are empty: an empty QR code hides the QR Code button on the Home page.
+> A QR code sent with this action is therefore replaced at that point.
+> To keep a QR code of your own, set it through the Blueprint instead, for example with a text entity as the QR Code content entity.
+> An empty `qrcode` hides the QR Code button and leaves the QR Code page if it is open.
 <!-- markdownlint-enable MD028 -->
 
 ### RTTTL Play Action: `rtttl_play`

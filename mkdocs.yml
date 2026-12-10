@@ -121,6 +121,7 @@ nav:
       - Cover: addon_cover.md
       - Display light: addon_display_light.md
       - ESPectre: addon_espectre.md
+      - Panel lock: addon_panel_lock.md
   - Guides:
       - How-to: howto.md
       - Alarm control panel: alarm.md

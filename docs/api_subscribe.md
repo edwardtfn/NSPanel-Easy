@@ -142,8 +142,13 @@ slot of the window, from `api_icon_names_spread_min_ms` to `api_icon_names_sprea
 connected: with 3 panels and the defaults, after 0, 10 and 20 s. A single panel asks at once. Until the number of
 panels is known (an older Blueprint), the wait is random in the window. The position is kept for the next boot,
 so the same slots also spread the settings requests: at boot, and after a Home Assistant restart or an
-automation reload (in a 20 s window). To choose the order yourself, for example so the most used panels come
-first, set `panel_order` on each panel (`0` first; see [Substitutions](substitutions.md)).
+automation reload (in a 20 s window). For the settings, the slot is a deadline: once the Blueprint has sent a
+panel's settings, it gives the next panel its turn, and that panel requests at once instead of waiting for its
+slot. The sends then follow each other, without overlapping and without idle time between them. A panel that is
+offline, still booting or on an older firmware does not pass the turn on; the panels after it use their slots.
+To choose the order yourself, for example so the most used panels come first, set `panel_order` on each panel
+(`0` first; see [Substitutions](substitutions.md)). The Blueprint's order is then not the one of the slots, so
+that panel ignores the turns and uses its slot only.
 
 Lowering `api_subscribe_max` reduces the size of the staging buffer used during a push. It does not
 reduce steady-state memory, which scales with the number of bindings actually configured.

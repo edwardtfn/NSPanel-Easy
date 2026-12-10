@@ -6,7 +6,7 @@
 ##################################################################################################
 ---
 blueprint:
-  name: NSPanel Easy Configuration (v2026.12.0)
+  name: NSPanel Easy Configuration (v9999.99.9)
   author: Edward Firmo (https://github.com/edwardtfn)
   description: >
     # NSPanel Easy Configuration via Blueprint
@@ -1203,6 +1203,38 @@ blueprint:
               multiple: *selector_entity_single_multiple
               filter:
                 domain: climate
+        climate_alternative:
+          name: Alternative climate - Entity (Optional)
+          description: >
+            A second climate entity, shown and controlled instead of the main climate entity while
+            **Alternative climate - Use while on** is on.
+            For example, the floor heating in winter and the air conditioning in summer.
+
+            *Only one entity may be selected.*
+          default: *selector_entity_single_default_empty
+          selector:
+            entity:
+              multiple: *selector_entity_single_multiple
+              filter:
+                domain: climate
+        climate_alternative_switch:
+          name: Alternative climate - Use while on
+          visible:
+            field: climate_alternative
+            operator: exists
+          description: >
+            While this entity is on, the alternative climate entity is used everywhere the main climate entity is:
+            the climate chip, the climate page and its button on the home page.
+            For example, a binary sensor or a toggle helper that tells whether it is summer.
+          default: *selector_entity_single_default_empty
+          selector:
+            entity:
+              multiple: *selector_entity_single_multiple
+              filter:
+                - domain: binary_sensor
+                - domain: input_boolean
+                - domain: switch
+                - domain: schedule
         thermostat_embedded_entity:
           name: Embedded thermostat - Entity override (Optional)
           description: >
@@ -1730,6 +1762,21 @@ blueprint:
                   value: 'home'
                 - label: "Screen saver (sleep) page"
                   value: 'screensaver'
+        hw_buttons_labels_size:
+          name: Hardware Buttons - Labels Size
+          description: >
+            Size of the labels of the hardware buttons, text or icon.
+            The large size is easier to read from a distance, but fits fewer characters.
+
+            ***Note:** The labels are not visible on the US landscape model.*
+          default: normal
+          selector:
+            select:
+              options:
+                - label: "Normal (default)"
+                  value: normal
+                - label: "Large"
+                  value: large
         hw_buttons_bar_color_on:
           name: Hardware Buttons - Bar color when `On`
           description: "Choose a color for the button's bars when the controlled entity is `On`."
@@ -1835,7 +1882,7 @@ blueprint:
         left_button_label_type:
           name: Left hardware button - Label type
           description: >
-            Select whether the label shows the text or the icon set below.
+            Select whether the label shows a text or an icon. Only the input of the selected type is shown below.
 
             ***Note:** This label is not visible on the US landscape model.*
           default: Text
@@ -1846,6 +1893,10 @@ blueprint:
                 - Icon
         left_button_name:
           name: Left hardware button - Label text
+          visible:
+            field: left_button_label_type
+            operator: eq
+            value: Text
           description: >
             Text displayed as label when the label type is `Text` (10 characters are supported).
           default: ""
@@ -1853,6 +1904,10 @@ blueprint:
             text:
         left_button_icon:
           name: Left hardware button - Label icon
+          visible:
+            field: left_button_label_type
+            operator: eq
+            value: Icon
           description: >
             Icon displayed as label when the label type is `Icon`.
             If not set, the icon of the state indicator entity (or of the controlled entity, when no state indicator
@@ -1910,7 +1965,13 @@ blueprint:
                   - water_heater
         left_button_color:
           name: Left hardware button - Text color
-          description: "Choose a color for the button's display text."
+          # Shown when the label shows something: a label text, or the label type `Icon`. The label text input
+          # is hidden with the type `Icon`, and a hidden input reads as absent (not "") to the other conditions
+          visible:
+            field: left_button_name
+            operator: not_eq
+            value: ""
+          description: "Choose a color for the button's display text. Shown only when the label shows a text or an icon."
           default: [200, 204, 200]
           selector: *color_selector
         relay_2_local_fallback:
@@ -1959,13 +2020,17 @@ blueprint:
         right_button_label_type:
           name: Right hardware button - Label type
           description: >
-            Select whether the label shows the text or the icon set below.
+            Select whether the label shows a text or an icon. Only the input of the selected type is shown below.
 
             ***Note:** This label is not visible on the US landscape model.*
           default: Text
           selector: *hardware-button-label-type-selector
         right_button_name:
           name: Right hardware button - Label text
+          visible:
+            field: right_button_label_type
+            operator: eq
+            value: Text
           description: >
             Text displayed as label when the label type is `Text` (10 characters are supported).
           default: ""
@@ -1973,6 +2038,10 @@ blueprint:
             text:
         right_button_icon:
           name: Right hardware button - Label icon
+          visible:
+            field: right_button_label_type
+            operator: eq
+            value: Icon
           description: >
             Icon displayed as label when the label type is `Icon`.
             If not set, the icon of the state indicator entity (or of the controlled entity, when no state indicator
@@ -2005,7 +2074,11 @@ blueprint:
           selector: *hardware-button-state-selector
         right_button_color:
           name: Right hardware button - Text color
-          description: "Choose a color for the button's display text."
+          visible:
+            field: right_button_name
+            operator: not_eq
+            value: ""
+          description: "Choose a color for the button's display text. Shown only when the label shows a text or an icon."
           default: [200, 204, 200]
           selector: *color_selector
     button_pages:
@@ -5581,6 +5654,9 @@ blueprint:
     notifications:
       name: Notifications
       icon: mdi:email
+      description: >-
+        Notification icon on the home page, and actionable notifications: alerts shown on the panel when an entity changes,
+        with optional actions to run when they are accepted or dismissed on the panel.
       collapsed: true
       input:
         home_button04_icon:
@@ -5598,6 +5674,360 @@ blueprint:
           description: *description_icon_color
           default: [248, 0, 0]  # 63488 Red
           selector: *color_selector
+        actionable_notification01_entity:
+          name: Actionable notification 1 - Entity
+          description: &description_actionable_notification_entity >-
+            The notification is shown on the panel when this entity changes to the state set below,
+            for example a smoke detector, a water leak sensor or a doorbell.
+            Leave empty to disable this notification.
+
+
+            Notifications can also be shown from your own automations, with the `notification_show` action.
+            See the [API documentation](https://github.com/edwardtfn/NSPanel-Easy/blob/main/docs/api.md#notification-show-action-notification_show).
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification01_state:
+          name: Actionable notification 1 - Show on state
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_state >-
+            The state that shows the notification, e.g. `on` for a smoke detector.
+            Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity, whose state is the time of the last press.
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification01_label:
+          name: Actionable notification 1 - Title
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_label >-
+            Title of the notification. Templates are accepted, e.g. `{{ state_attr('binary_sensor.kitchen_smoke', 'friendly_name') }}`.
+          default: ""
+          selector:
+            text: {}
+        actionable_notification01_message:
+          name: Actionable notification 1 - Message
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_message >-
+            Text of the notification. Templates are accepted, e.g. `{{ states('sensor.cellar_water_level') }}`.
+            The notification is not shown when the message is empty.
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification01_sound:
+          name: Actionable notification 1 - Sound
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_sound >-
+            The sound played when the notification is shown.
+
+
+            *The panel setting is the `Sound - Notification` switch of the panel, off by default.
+            The other options play the sound even with that switch off.
+            A repeated sound stops when the notification is read, answered or cleared, or when the notification page is closed.
+            With a time set, it also goes silent after that time, while the notification stays until it is answered.*
+          default: panel
+          selector: &selector_actionable_notification_sound
+            select:
+              mode: dropdown
+              options:
+                - label: Panel setting
+                  value: panel
+                - label: Play once
+                  value: once
+                - label: Repeat every 5 seconds until read
+                  value: repeat
+                - label: Repeat every 5 seconds for 1 minute
+                  value: repeat_1m
+                - label: Repeat every 5 seconds for 5 minutes
+                  value: repeat_5m
+        actionable_notification01_timeout:
+          name: Actionable notification 1 - Close after
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_timeout >-
+            The notification is cleared on its own after this time, without running any action.
+            Set 0 to keep it until it is answered.
+          default: 0
+          selector: &selector_actionable_notification_seconds
+            number:
+              min: 0
+              max: 3600
+              step: 1
+              unit_of_measurement: s
+              mode: box
+        actionable_notification01_keep_on:
+          name: Actionable notification 1 - Keep the display on
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_keep_on >-
+            The display stays on at its regular brightness, without dimming or going to sleep, for this time after the notification is shown,
+            or until the notification is closed. Set 0 to follow the usual display timeouts.
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification01_accept_action:
+          name: Actionable notification 1 - Accept action
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_accept_action >-
+            The action(s) to run when the notification is accepted on the panel (check mark button), e.g. unlock the door.
+            The notification is then cleared.
+          default: []
+          selector:
+            action:
+        actionable_notification01_dismiss_action:
+          name: Actionable notification 1 - Dismiss action
+          visible:
+            field: actionable_notification01_entity
+            operator: exists
+          description: &description_actionable_notification_dismiss_action >-
+            The action(s) to run when the notification is dismissed on the panel (cross button).
+            The notification is then cleared, so an accept action cannot run later from it.
+          default: []
+          selector:
+            action:
+        actionable_notification02_entity:
+          name: Actionable notification 2 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification02_state:
+          name: Actionable notification 2 - Show on state
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification02_label:
+          name: Actionable notification 2 - Title
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification02_message:
+          name: Actionable notification 2 - Message
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification02_sound:
+          name: Actionable notification 2 - Sound
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification02_timeout:
+          name: Actionable notification 2 - Close after
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification02_keep_on:
+          name: Actionable notification 2 - Keep the display on
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification02_accept_action:
+          name: Actionable notification 2 - Accept action
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification02_dismiss_action:
+          name: Actionable notification 2 - Dismiss action
+          visible:
+            field: actionable_notification02_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
+        actionable_notification03_entity:
+          name: Actionable notification 3 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification03_state:
+          name: Actionable notification 3 - Show on state
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification03_label:
+          name: Actionable notification 3 - Title
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification03_message:
+          name: Actionable notification 3 - Message
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification03_sound:
+          name: Actionable notification 3 - Sound
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification03_timeout:
+          name: Actionable notification 3 - Close after
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification03_keep_on:
+          name: Actionable notification 3 - Keep the display on
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification03_accept_action:
+          name: Actionable notification 3 - Accept action
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification03_dismiss_action:
+          name: Actionable notification 3 - Dismiss action
+          visible:
+            field: actionable_notification03_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
+        actionable_notification04_entity:
+          name: Actionable notification 4 - Entity
+          description: *description_actionable_notification_entity
+          default: []
+          selector:
+            entity:
+              multiple: false
+        actionable_notification04_state:
+          name: Actionable notification 4 - Show on state
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_state
+          default: "on"
+          selector:
+            text: {}
+        actionable_notification04_label:
+          name: Actionable notification 4 - Title
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_label
+          default: ""
+          selector:
+            text: {}
+        actionable_notification04_message:
+          name: Actionable notification 4 - Message
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_message
+          default: ""
+          selector:
+            text:
+              multiline: true
+        actionable_notification04_sound:
+          name: Actionable notification 4 - Sound
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_sound
+          default: panel
+          selector: *selector_actionable_notification_sound
+        actionable_notification04_timeout:
+          name: Actionable notification 4 - Close after
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_timeout
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification04_keep_on:
+          name: Actionable notification 4 - Keep the display on
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_keep_on
+          default: 0
+          selector: *selector_actionable_notification_seconds
+        actionable_notification04_accept_action:
+          name: Actionable notification 4 - Accept action
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_accept_action
+          default: []
+          selector:
+            action:
+        actionable_notification04_dismiss_action:
+          name: Actionable notification 4 - Dismiss action
+          visible:
+            field: actionable_notification04_entity
+            operator: exists
+          description: *description_actionable_notification_dismiss_action
+          default: []
+          selector:
+            action:
     screensaver_settings:
       name: Screensaver
       icon: mdi:sleep
@@ -6166,14 +6596,14 @@ trigger_variables:
 variables:
   # Blueprint version will be following release version defined automatically when merging to main
   # There's no need to change it here
-  blueprint_version: 2026.12.0
+  blueprint_version: 9999.99.9
 
   # Minimum ESPHome firmware version required by this Blueprint (the Blueprint -> ESPHome contract).
   # Set it to 'next' when a change makes the Blueprint depend on a newer firmware, e.g. a new API
   # action or a new field in an existing one. The versioning workflow replaces 'next' by the version
   # being released. Releases that keep the contract leave it unchanged, so older firmware keeps working.
   # While it is 'next' (development builds), the minimum firmware check is skipped.
-  min_esphome_version: 2026.11.18
+  min_esphome_version: next
 
   # API version [MAJOR, MINOR] this Blueprint uses, matching api_version in
   # esphome/nspanel_esphome_version.yaml. Raise MINOR when the Blueprint starts calling a new API action,
@@ -6286,6 +6716,16 @@ variables:
   # Effective gate: the run is only blocked when the versions are incompatible
   # and the user has not opted out.
   esphome_gate_ok: '{{ esphome_compatible or esphome_version_check_bypass }}'
+  # When each actionable notification is shown (#189): plain input values, also used by the conditions
+  actionable_notifications_when:
+    - entity: !input actionable_notification01_entity
+      state: !input actionable_notification01_state
+    - entity: !input actionable_notification02_entity
+      state: !input actionable_notification02_state
+    - entity: !input actionable_notification03_entity
+      state: !input actionable_notification03_state
+    - entity: !input actionable_notification04_entity
+      state: !input actionable_notification04_state
 
   pages:
     current: '{{ states(currentpage) }}'
@@ -6379,6 +6819,44 @@ triggers:
         id: ha_started
         trigger: homeassistant
         event: start
+
+      # Fired by the automation of the panel before this one in the order, once its settings were sent: this
+      # panel may make its settings request now, instead of at the end of its slot.
+      - alias: Settings turn
+        id: settings_turn
+        trigger: event
+        event_type: nspanel_easy_settings_turn
+        event_data:
+          device_id: !input nspanel_name
+
+  - triggers:  # Actionable notifications (#189)
+      - alias: Actionable notification 1
+        id: actionable_notification_1
+        trigger: state
+        entity_id: !input actionable_notification01_entity
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 2
+        id: actionable_notification_2
+        trigger: state
+        entity_id: !input actionable_notification02_entity
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 3
+        id: actionable_notification_3
+        trigger: state
+        entity_id: !input actionable_notification03_entity
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
+        not_to: ["unknown", "unavailable"]
+
+      - alias: Actionable notification 4
+        id: actionable_notification_4
+        trigger: state
+        entity_id: !input actionable_notification04_entity
+        not_from: unavailable  # Not shown again when an entity comes back after a restart (`unknown`: see the conditions)
+        not_to: ["unknown", "unavailable"]
 
   - triggers:  # Entities page 01
       - alias: Entity 01
@@ -6586,12 +7064,137 @@ triggers:
           seconds: 1
 
   - triggers:  # Climate page
-      - alias: Climate entity
+      # Only the state and the attributes the panel shows start a run (#636). An event trigger would also start one
+      # for every other attribute update, and some integrations (e.g. Versatile Thermostat) update their attributes
+      # very often. The other attributes sent to the climate page (modes, limits, steps) are read when it opens.
+      - alias: Climate entity - State
         id: climate_state
-        trigger: event
-        event_type: state_changed
-        event_data:
-          entity_id: !input climate
+        trigger: state
+        entity_id: !input climate
+        to: ~  # Any state change, but not attribute-only changes
+
+      - alias: Climate entity - HVAC action
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: hvac_action
+
+      - alias: Climate entity - Icon
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: icon
+
+      - alias: Climate entity - Color
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: color
+
+      - alias: Climate entity - Current temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: current_temperature
+
+      - alias: Climate entity - Target temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: temperature
+
+      - alias: Climate entity - Target temperature high
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: target_temp_high
+
+      - alias: Climate entity - Target temperature low
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: target_temp_low
+
+      - alias: Climate entity - Preset
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: preset_mode
+
+      - alias: Climate entity - Fan mode
+        id: climate_state
+        trigger: state
+        entity_id: !input climate
+        attribute: fan_mode
+
+      # The alternative climate entity (#327): the same state and attributes as the main one
+      - alias: Alternative climate entity - State
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        to: ~  # Any state change, but not attribute-only changes
+
+      - alias: Alternative climate entity - HVAC action
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: hvac_action
+
+      - alias: Alternative climate entity - Icon
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: icon
+
+      - alias: Alternative climate entity - Color
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: color
+
+      - alias: Alternative climate entity - Current temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: current_temperature
+
+      - alias: Alternative climate entity - Target temperature
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: temperature
+
+      - alias: Alternative climate entity - Target temperature high
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: target_temp_high
+
+      - alias: Alternative climate entity - Target temperature low
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: target_temp_low
+
+      - alias: Alternative climate entity - Preset
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: preset_mode
+
+      - alias: Alternative climate entity - Fan mode
+        id: climate_state
+        trigger: state
+        entity_id: !input climate_alternative
+        attribute: fan_mode
+
+      - alias: Alternative climate switch
+        id: climate_switch
+        trigger: state
+        entity_id: !input climate_alternative_switch
+        to:
+          - "on"
+          - "off"
 
       - alias: Value 01
         id: trigger_climatepage_value_state
@@ -6929,6 +7532,27 @@ conditions:
     }}
   - >  # The panel draws the home page values itself: their triggers are only needed for the graph page
     {{ trigger.id not in ["home_values_state"] or pages.current == pages.graph }}
+  - >  # Actionable notifications: only the state set for a notification shows it (#189)
+    {#- When several notifications use the same entity, each of their triggers fires for the same change:
+        only the trigger of the first notification set for this state goes on, so it is shown once. #}
+    {%- if trigger.id is not match "actionable_notification_" -%}
+      true
+    {%- elif
+          trigger.from_state is none or
+          (trigger.from_state.state == "unknown" and not trigger.entity_id.startswith("event."))
+        -%}
+      {#- A change from `unknown` is an entity starting after a restart, not shown again. Except for `event`
+          entities: a new one (e.g. a doorbell) has no restored timestamp, and its first event comes from `unknown`. #}
+      false
+    {%- else -%}
+      {%- set ns = namespace(tag=0) -%}
+      {%- for item in actionable_notifications_when -%}
+        {%- if ns.tag == 0 and item.entity == trigger.entity_id and item.state in ["", trigger.to_state.state] -%}
+          {%- set ns.tag = loop.index -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.tag > 0 and ns.tag == (trigger.id | replace("actionable_notification_", "") | int(0)) }}
+    {%- endif -%}
   - >  # Do not update values when page utilities is not visible
     {{ trigger.id != "utilities_page" or pages.current == pages.utilities }}
   - >  # Do not update values when page entities is not visible
@@ -6939,22 +7563,21 @@ conditions:
       trigger.id not in ["trigger_climatepage_value_state"]
     }}
   - >  # Climate entity: run only when something shown on the panel changed (#641)
-    {#- The trigger fires on every change of the entity, including attribute-only updates
-        (e.g. internal values of Better Thermostat, or a new current_temperature). While the
-        climate page is not visible, only the climate chip is updated, and it shows only the
-        state, hvac_action, icon and color. The embedded thermostat has no chip from the Blueprint
-        (the firmware handles it), so it needs the climate page. A removed entity (no new state)
-        has nothing to show. #}
+    {#- The triggers fire on a state change or a change of one of the attributes shown on the panel
+        (#636). While the climate page is not visible, only the climate chip is updated, and it shows
+        only the state, hvac_action, icon and color. The embedded thermostat has no chip from the
+        Blueprint (the firmware handles it), so it needs the climate page. A removed entity (no new
+        state) has nothing to show. #}
     {%- if trigger.id != "climate_state" -%}
       true
     {%- else -%}
-      {%- set old_state = trigger.event.data.get("old_state") -%}
-      {%- set new_state = trigger.event.data.get("new_state") -%}
+      {%- set old_state = trigger.from_state -%}
+      {%- set new_state = trigger.to_state -%}
       {%- if new_state is none -%}
         false
       {%- elif pages.current == pages.climate -%}
         true
-      {%- elif trigger.event.data.get("entity_id") == thermostat_embedded -%}
+      {%- elif trigger.entity_id == thermostat_embedded -%}
         false
       {%- elif old_state is none -%}
         true
@@ -7869,7 +8492,19 @@ actions:
       media_player_update_delay: !input 'media_player_update_delay'
 
       ##### GENERAL ENTITYS #####
-      climate: !input climate
+      climate_main: !input climate
+      climate_alternative: !input climate_alternative
+      climate_alternative_switch: !input climate_alternative_switch
+      # The alternative climate replaces the main one while its switch is on (#327)
+      climate: >-
+        {{
+          climate_alternative
+          if
+            climate_alternative is string and "." in climate_alternative and
+            climate_alternative_switch is string and "." in climate_alternative_switch and
+            is_state(climate_alternative_switch, "on")
+          else climate_main
+        }}
       embedded_climate: '{{ climate == thermostat_embedded }}'
       domain_automation_button_action: !input domain_automation_button_action
 
@@ -8104,12 +8739,12 @@ actions:
         delay:
           milliseconds: !input delay
       - variables:
-          entity_id: '{{ None }}'
-          forced_icon_state: '{{ None }}'
+          entity_id: null
+          forced_icon_state: null
           overlap:
-            icon: '{{ None }}'
-            icon_color: '{{ None }}'
-            name: '{{ None }}'
+            icon: null
+            icon_color: null
+            name: null
       - &variable_entity
         alias: Variable Entity
         variables:
@@ -8835,7 +9470,13 @@ actions:
                           hardware:
                             buttons:
                               left:
-                                entity: '{{ hw_button_left_entity }}'
+                                # A button set to the main climate entity follows the alternative one (#327)
+                                entity: >-
+                                  {{
+                                    climate
+                                    if climate_main is string and hw_button_left_entity == climate_main
+                                    else hw_button_left_entity
+                                  }}
                                 entity_is_valid: '{{ hw_button_left_entity is string and hw_button_left_entity.split(".") | count == 2 }}'
                                 state_entity: '{{ hw_button_left_state_entity }}'
                                 state_entity_is_valid: >
@@ -8846,7 +9487,13 @@ actions:
                                 hold_select: !input 'left_button_hold_select'
                                 bar_always_visible: !input hw_button_bar_left_always_show
                               right:
-                                entity: '{{ hw_button_right_entity }}'
+                                # A button set to the main climate entity follows the alternative one (#327)
+                                entity: >-
+                                  {{
+                                    climate
+                                    if climate_main is string and hw_button_right_entity == climate_main
+                                    else hw_button_right_entity
+                                  }}
                                 entity_is_valid: '{{ hw_button_right_entity is string and hw_button_right_entity.split(".") | count == 2 }}'
                                 state_entity: '{{ hw_button_right_state_entity }}'
                                 state_entity_is_valid: >
@@ -9336,6 +9983,7 @@ actions:
                         sequence:
                           - variables:
                               hw_buttons_labels_pages: !input hw_buttons_labels_pages
+                              hw_buttons_labels_size: !input hw_buttons_labels_size
                           # Left button label: when the label type is `Icon`, the icon is resolved like elsewhere,
                           # the selected icon first, then the state indicator (or controlled) entity's icon, device class or domain
                           - variables:
@@ -9345,11 +9993,11 @@ actions:
                                   else hardware.buttons.left.entity if hardware.buttons.left.entity_is_valid
                                   else None
                                 }}
-                              forced_icon_state: '{{ None }}'
+                              forced_icon_state: null
                               overlap:
                                 icon: '{{ hardware.buttons.left.icon | default(None, true) }}'
-                                icon_color: '{{ None }}'
-                                name: '{{ None }}'
+                                icon_color: null
+                                name: null
                           - *variable_entity
                           - variables:
                               hw_button_left_label: >-
@@ -9378,11 +10026,11 @@ actions:
                                   else hardware.buttons.right.entity if hardware.buttons.right.entity_is_valid
                                   else None
                                 }}
-                              forced_icon_state: '{{ None }}'
+                              forced_icon_state: null
                               overlap:
                                 icon: '{{ hardware.buttons.right.icon | default(None, true) }}'
-                                icon_color: '{{ None }}'
-                                name: '{{ None }}'
+                                icon_color: null
+                                name: null
                           - *variable_entity
                           - variables:
                               hw_button_right_label: >-
@@ -9414,6 +10062,14 @@ actions:
                                   if hw_buttons_labels_pages | count > 0
                                   else ['']
                                 }}
+                            continue_on_error: true
+                          - *delay_boot
+                          ### LABELS Size ###
+                          - action: 'esphome.{{ action_prefix }}_component_val'
+                            data:
+                              page: mem
+                              id: buttons_labels_size
+                              val: '{{ {"normal": 0, "large": 1}[hw_buttons_labels_size] | default(0) }}'
                             continue_on_error: true
                           - *delay_boot
                           ### LABELS Font Color ###
@@ -9497,16 +10153,15 @@ actions:
                                       else
                                         qrcode_fallback_value
                                     }}
+                              # Always sent, also when empty: the panel hides the QR code button when it gets an empty value
                               - alias: Call QR code action
-                                if: '{{ qrcode_value is string and qrcode_value | length > 0 }}'
-                                then:
-                                  - action: 'esphome.{{ action_prefix }}_qrcode'
-                                    data:
-                                      title: !input qrcode_label
-                                      qrcode: '{{ qrcode_value }}'
-                                      show: false
-                                    continue_on_error: true
-                                  - *delay_boot
+                                action: 'esphome.{{ action_prefix }}_qrcode'
+                                data:
+                                  title: !input qrcode_label
+                                  qrcode: '{{ qrcode_value if qrcode_value is string else "" }}'
+                                  show: false
+                                continue_on_error: true
+                              - *delay_boot
 
                       - alias: Relay settings
                         sequence:
@@ -9582,8 +10237,33 @@ actions:
                             continue_on_error: true
                           - *delay_boot
 
-                      - alias: Climate entity
+                      # The panel's own motion sensor (ESPectre add-on): a binding to it, such as a home page chip,
+                      # is then driven by the panel itself, also without Home Assistant.
+                      # Sent also when none is found, to clear an earlier one; ignored by panels without the add-on.
+                      - alias: Local motion entity
                         sequence:
+                          - variables:
+                              local_motion_entity: >-
+                                {#- The device's binary sensor of the motion device class. With several of them, the one with
+                                    the default `_espectre_motion` suffix, and none when that is not conclusive -#}
+                                {%- set ns = namespace(found=[]) -%}
+                                {%- for e in nspanel_entities if e is match("binary_sensor\\.")
+                                      and state_attr(e, "device_class") == "motion" -%}
+                                  {%- set ns.found = ns.found + [e] -%}
+                                {%- endfor -%}
+                                {%- set espectre = ns.found | select("search", "_espectre_motion$") | list -%}
+                                {{ ns.found[0] if ns.found | count == 1 else (espectre[0] if espectre | count == 1 else "") }}
+                          - action: 'esphome.{{ action_prefix }}_component_text_list'
+                            data:
+                              page: mem
+                              id: local_motion_entity
+                              txt_list:
+                                - '{{ local_motion_entity }}'
+                            continue_on_error: true
+                          - *delay_boot
+
+                      - alias: Climate entity
+                        sequence: &climate_entity_settings
                           - variables:
                               climate_entity_id_valid: '{{ climate is string and climate is match "climate." }}'
                               climate_friendly_name: '{{ state_attr(climate, "friendly_name") if climate_entity_id_valid else "" }}'
@@ -9871,19 +10551,12 @@ actions:
                             continue_on_error: true
                           - *delay_boot
 
-                      # Must stay the last call: tells the panel that its settings arrived completely. Without it,
-                      # the panel requests them again (#664).
-                      # The value also carries the number of NSPanel Easy panels and this panel's position among
-                      # them (count << 8 | index), so each panel can make its requests in its own slot instead of
-                      # all panels at once (#636). The panels are the ESPHome devices whose model is NSPanel-Easy
-                      # (from the firmware's project name), sorted by device id so every panel finds the same order.
-                      # A panel not found is counted as one more. An older firmware ignores the value.
-                      - alias: End of settings
-                        action: 'esphome.{{ action_prefix }}_component_val'
-                        data:
-                          page: mem
-                          id: settings_end
-                          val: >-
+                      # The NSPanel Easy panels, for the end of the settings and the next panel's turn below. They
+                      # are the ESPHome devices whose model is NSPanel-Easy (from the firmware's project name),
+                      # sorted by device id so every panel finds the same order. A panel not found is counted as
+                      # one more.
+                      - variables:
+                          settings_panels: >-
                             {%- set ns = namespace(ids=[]) -%}
                             {%- for device in integration_entities('esphome') | map('device_id')
                                   | reject('none') | unique -%}
@@ -9891,11 +10564,41 @@ actions:
                                 {%- set ns.ids = ns.ids + [device] -%}
                               {%- endif -%}
                             {%- endfor -%}
-                            {%- set ids = ns.ids | sort -%}
-                            {%- set index = ids.index(nspanel_deviceid) if nspanel_deviceid in ids else ids | count -%}
-                            {%- set count = [ids | count, index + 1] | max -%}
-                            {{ ([count, 255] | min) * 256 + ([index, 254] | min) }}
+                            {{ ns.ids | sort }}
+                          settings_panel_index: >-
+                            {{
+                              settings_panels.index(nspanel_deviceid)
+                              if nspanel_deviceid in settings_panels
+                              else settings_panels | count
+                            }}
+
+                      # Must stay the last call to the panel: tells it that its settings arrived completely.
+                      # Without it, the panel requests them again (#664).
+                      # The value also carries the number of NSPanel Easy panels and this panel's position among
+                      # them (count << 8 | index), so each panel can make its requests in its own slot instead of
+                      # all panels at once (#636). An older firmware ignores the value.
+                      - alias: End of settings
+                        action: 'esphome.{{ action_prefix }}_component_val'
+                        data:
+                          page: mem
+                          id: settings_end
+                          val: >-
+                            {%- set count = [settings_panels | count, settings_panel_index + 1] | max -%}
+                            {{ ([count, 255] | min) * 256 + ([settings_panel_index, 254] | min) }}
                         continue_on_error: true
+
+                      # This panel's send is over: the next panel in the order may make its request now instead of
+                      # waiting for the end of its slot, so the sends follow each other without overlapping or
+                      # leaving the time between them unused. Only the next panel's automation hears it (its
+                      # device id); it passes the turn to its panel ("Settings turn"). A panel that is not waiting
+                      # for its slot ignores it, and the slot stays the deadline, so a missing or older panel only
+                      # brings the panels after it back to their slots.
+                      - alias: Settings - Next panel's turn
+                        if: '{{ settings_panel_index + 1 < settings_panels | count }}'
+                        then:
+                          - event: nspanel_easy_settings_turn
+                            event_data:
+                              device_id: '{{ settings_panels[settings_panel_index + 1] }}'
 
               # The panel asks for the icon names one block at a time, in codepoint order, so it resolves any icon
               # name itself. Each reply carries the total, so the panel knows when the list is complete; a block
@@ -10144,7 +10847,7 @@ actions:
                               ((nspanel_event.icon.split("mdi:") | last) in special_icons or ("," ~ (nspanel_event.icon.split("mdi:") | last) ~ ",") in all_icon_names)
                             else None
                           }}
-                        icon_color: '{{ None }}'
+                        icon_color: null
                         name: >-
                           {{
                             nspanel_event.title
@@ -10166,9 +10869,9 @@ actions:
                               - variables:
                                   entity_id: '{{ climate }}'
                                   overlap:
-                                    icon: '{{ None }}'
-                                    icon_color: '{{ None }}'
-                                    name: '{{ None }}'
+                                    icon: null
+                                    icon_color: null
+                                    name: null
                               - *variable_entity
                               - condition: '{{ entity_id_valid }}'
                               - variables:
@@ -12584,6 +13287,55 @@ actions:
                                       entity_id: '{{ nspanel_event.entity }}'
                                     continue_on_error: true
 
+                      - alias: Actionable notification answered  # (#189)
+                        conditions:
+                          - '{{ nspanel_event.page == pages.notification }}'
+                          - '{{ nspanel_event.tag is defined and nspanel_event.component is defined }}'
+                        sequence:
+                          - variables:
+                              actionable_notification_answer: '{{ [nspanel_event.tag | string, nspanel_event.component] }}'
+                          - choose:
+                              - alias: Actionable notification 1 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["1", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification01_accept_action
+                              - alias: Actionable notification 1 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["1", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification01_dismiss_action
+                              - alias: Actionable notification 2 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["2", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification02_accept_action
+                              - alias: Actionable notification 2 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["2", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification02_dismiss_action
+                              - alias: Actionable notification 3 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["3", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification03_accept_action
+                              - alias: Actionable notification 3 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["3", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification03_dismiss_action
+                              - alias: Actionable notification 4 - Accepted
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["4", "bt_accept"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification04_accept_action
+                              - alias: Actionable notification 4 - Dismissed
+                                conditions:
+                                  - '{{ actionable_notification_answer == ["4", "bt_clear"] }}'
+                                sequence:
+                                  - sequence: !input actionable_notification04_dismiss_action
+
                       - alias: Home page custom buttons
                         conditions:
                           - '{{ nspanel_event.page == pages.home }}'
@@ -12983,6 +13735,21 @@ actions:
                               txt_list: '{{ graph_values }}'
                             continue_on_error: true
 
+      # The panel before this one in the order sent its settings: the panel may request its own now. A panel not
+      # waiting for its slot ignores it; an older firmware ignores the unknown memory value.
+      - alias: Settings turn
+        conditions:
+          - condition: trigger
+            id: settings_turn
+          - '{{ action_prefix_source != "entity_ids" }}'
+        sequence:
+          - action: 'esphome.{{ action_prefix }}_component_val'
+            data:
+              page: mem
+              id: settings_turn
+              val: 1
+            continue_on_error: true
+
       - alias: Automation reloaded
         conditions:
           - condition: trigger
@@ -13107,16 +13874,48 @@ actions:
       - alias: Update climate page
         conditions:
           - condition: trigger
-            id: climate_state
+            id:
+              - climate_state
+              - climate_switch
+          # Only the climate entity in use: the other one changes the panel only once it is switched to
+          - '{{ trigger.id == "climate_switch" or trigger.entity_id == climate }}'
         sequence:
+          # The alternative climate was switched on or off (#327): send the settings of the climate entity now in use.
+          # A climate page already open keeps the previous entity until it is opened again (expected to change rarely).
+          - if: '{{ trigger.id == "climate_switch" }}'
+            then: *climate_entity_settings
           - *update_home_page_climate_chip
+          - alias: Hardware buttons set to the main climate entity
+            # They follow the alternative climate entity (#327). The bar of the main entity is updated by its own trigger,
+            # so this is needed only when switching and while the alternative is in use.
+            if: '{{ trigger.id == "climate_switch" or climate != climate_main }}'
+            then:
+              - *variables_hardware
+              - repeat:
+                  for_each: >-
+                    {%- set ns = namespace(buttons=[]) -%}
+                    {%- for button in ["left", "right"]
+                          if climate_main is string
+                          and (hw_button_left_entity if button == "left" else hw_button_right_entity) == climate_main
+                          and not hardware.buttons[button].state_entity_is_valid -%}
+                      {%- set ns.buttons = ns.buttons + [button] -%}
+                    {%- endfor -%}
+                    {{ ns.buttons }}
+                  sequence:
+                    - action: 'esphome.{{ action_prefix }}_component_val'
+                      data:
+                        page: mem
+                        id: 'hw_bt_{{ repeat.item }}'
+                        val: '{{ 1 if states(climate) in enum.states.on else 0 }}'
+                      continue_on_error: true
           - if:
               - >-
                 {{
-                  trigger.event.data.new_state.state not in enum.states.unknown and
+                  trigger.id == "climate_state" and
+                  trigger.to_state.state not in enum.states.unknown and
                   pages.current == pages.climate and
                   detailed_entity | length > 0 and
-                  trigger.event.data.entity_id == states(detailed_entity)
+                  trigger.entity_id == states(detailed_entity)
                 }}
             then:
               # The page opened from the home page has no entity of its own, so the refresh loop does not follow it
@@ -13124,6 +13923,16 @@ actions:
                   page_constructor: false
                   refresh_settled: false
                   current_page_from_sensor: '{{ pages.climate }}'
+                  # Read by `get_entity_id_from_event_or_trigger`; otherwise set only by the page refresh run (#928)
+                  original_state:
+                    page: '{{ pages.climate }}'
+                    entity_id: '{{ trigger.entity_id }}'
+                    entity_id_valid: true
+                    entity_domain: climate
+                  details_overlap:
+                    icon: null
+                    icon_color: null
+                    name: null
               - sequence: *refresh_page_climate
 
       - alias: Update entities pages
@@ -13268,6 +14077,87 @@ actions:
                       else ""
                     }}
               - *graph_value_now
+
+      - alias: Show actionable notification  # (#189)
+        conditions:
+          - condition: trigger
+            id:
+              - actionable_notification_1
+              - actionable_notification_2
+              - actionable_notification_3
+              - actionable_notification_4
+        sequence:
+          - variables:
+              # Tags 1 to 4 are the notification numbers. The trigger already went through only for the first
+              # notification set for this entity and state (see the conditions of the automation)
+              actionable_notification_tag: '{{ trigger.id | replace("actionable_notification_", "") | int(0) }}'
+              actionable_notification: {}
+          # Only the inputs of this notification are rendered, at this moment: a template in another notification
+          # (e.g. reading an attribute only its own entity has) cannot stop this one
+          - choose:
+              - conditions: '{{ actionable_notification_tag == 1 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification01_label
+                        message: !input actionable_notification01_message
+                        sound: !input actionable_notification01_sound
+                        timeout: !input actionable_notification01_timeout
+                        keep_on: !input actionable_notification01_keep_on
+              - conditions: '{{ actionable_notification_tag == 2 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification02_label
+                        message: !input actionable_notification02_message
+                        sound: !input actionable_notification02_sound
+                        timeout: !input actionable_notification02_timeout
+                        keep_on: !input actionable_notification02_keep_on
+              - conditions: '{{ actionable_notification_tag == 3 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification03_label
+                        message: !input actionable_notification03_message
+                        sound: !input actionable_notification03_sound
+                        timeout: !input actionable_notification03_timeout
+                        keep_on: !input actionable_notification03_keep_on
+              - conditions: '{{ actionable_notification_tag == 4 }}'
+                sequence:
+                  - variables:
+                      actionable_notification:
+                        label: !input actionable_notification04_label
+                        message: !input actionable_notification04_message
+                        sound: !input actionable_notification04_sound
+                        timeout: !input actionable_notification04_timeout
+                        keep_on: !input actionable_notification04_keep_on
+          # Templates can render as numbers, so the title and message are taken as strings
+          - condition: '{{ actionable_notification.message is not none and actionable_notification.message | string | length > 0 }}'
+          # One-shot options, applied by the panel to the next notification only
+          - repeat:
+              for_each:
+                - id: notification_timeout
+                  val: '{{ actionable_notification.timeout | int(0) }}'
+                - id: notification_keep_on
+                  val: '{{ actionable_notification.keep_on | int(0) }}'
+                - id: notification_sound_force
+                  val: '{{ 0 if actionable_notification.sound == "panel" else 1 }}'
+                - id: notification_sound_repeat
+                  val: '{{ 5 if actionable_notification.sound in ["repeat", "repeat_1m", "repeat_5m"] else 0 }}'
+                - id: notification_sound_duration
+                  val: '{{ {"repeat_1m": 60, "repeat_5m": 300}.get(actionable_notification.sound, 0) }}'
+                - id: notification_tag
+                  val: '{{ actionable_notification_tag | int }}'
+              sequence:
+                - action: 'esphome.{{ action_prefix }}_component_val'
+                  data:
+                    page: mem
+                    id: '{{ repeat.item.id }}'
+                    val: '{{ repeat.item.val }}'
+          - action: 'esphome.{{ action_prefix }}_notification_show'
+            data:
+              label: '{{ actionable_notification.label | string if actionable_notification.label is not none else "" }}'
+              message: '{{ actionable_notification.message | string }}'
 
       - alias: Update QR code
         conditions:
