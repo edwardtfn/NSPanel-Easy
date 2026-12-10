@@ -1,5 +1,5 @@
 {
-  "commit": "60273e4b2cf3e30501dbc049563f23b748b8f56e",
+  "commit": "003d5b1a853e5b57ab72f70eef60099d5c49d758",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1203136,
@@ -22,37 +22,37 @@
       "ram_used": 88321
     },
     "Climate Cool": {
-      "flash_used": 1235616,
+      "flash_used": 1235696,
       "flash_total": 1835008,
       "ram_used": 65621
     },
     "Climate Cool + Bluetooth Proxy": {
-      "flash_used": 1663424,
+      "flash_used": 1663456,
       "flash_total": 1835008,
       "ram_used": 89289
     },
     "Climate Dual": {
-      "flash_used": 1236048,
+      "flash_used": 1236064,
       "flash_total": 1835008,
       "ram_used": 65629
     },
     "Climate Heat": {
-      "flash_used": 1235616,
+      "flash_used": 1235696,
       "flash_total": 1835008,
       "ram_used": 65621
     },
     "Climate Heat + Backup": {
-      "flash_used": 1236912,
+      "flash_used": 1236944,
       "flash_total": 1835008,
       "ram_used": 65781
     },
     "Climate PID Dual": {
-      "flash_used": 1249008,
+      "flash_used": 1249056,
       "flash_total": 1835008,
       "ram_used": 67581
     },
     "Climate PID Single": {
-      "flash_used": 1255040,
+      "flash_used": 1255104,
       "flash_total": 1835008,
       "ram_used": 68685
     },
@@ -67,7 +67,7 @@
       "ram_used": 65589
     },
     "Customizations": {
-      "flash_used": 1355232,
+      "flash_used": 1355280,
       "flash_total": 1835008,
       "ram_used": 68325
     },
@@ -92,7 +92,7 @@
       "ram_used": 62061
     },
     "Wall Display - Pre-built": {
-      "flash_used": 1609632,
+      "flash_used": 1609680,
       "flash_total": 1835008,
       "ram_used": 85949
     }
