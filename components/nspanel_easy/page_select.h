@@ -4,6 +4,8 @@
 
 #ifdef NSPANEL_EASY_PAGE_SELECT
 
+#include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -11,21 +13,32 @@
 
 namespace esphome::nspanel_easy {
 
-/// @brief Last local select request and the latest state received while its picker is open.
+/// @brief One outstanding choice per entity, shared by the picker and subscription-driven buttons.
 struct SelectFeedback {
-  std::string entity;     ///< Entity with a pending tap, empty when idle.
-  std::string requested;  ///< Raw option sent to Home Assistant.
-  std::string reported;   ///< Last reported option, including intermediate updates.
+  struct Request {
+    std::string option;  ///< Raw option sent to Home Assistant.
+    uint32_t started;    ///< Time of the latest tap in milliseconds.
+  };
+  std::map<std::string, Request, std::less<>> pending;  ///< Only entities tapped in the last four seconds.
+  std::string reported;  ///< Latest snapshot value for the open picker, including intermediate updates.
 
   /**
-   * @brief Record an update and decide whether to repaint the picker.
-   * @param id Entity in the snapshot.
+   * @brief Acknowledge a matching report without disturbing requests for other entities.
+   * @param id Entity in the snapshot or button subscription.
    * @param value Raw option, empty when unavailable.
-   * @return False while an older value would overwrite a pending tap.
    */
-  bool accept(const std::string &id, const std::string &value);
+  void confirm(const char *id, const std::string &value);
+
+  /**
+   * @brief Drop expired requests, including those whose picker has closed.
+   * @param now Current time in milliseconds.
+   * @param open_entity Entity currently displayed in the picker.
+   * @return True if the open picker needs to restore its reported option.
+   */
+  bool expire(uint32_t now, const std::string &open_entity);
 };
 
+/// @brief Pending select requests and the current picker's fallback value.
 extern SelectFeedback select_feedback;
 
 /**

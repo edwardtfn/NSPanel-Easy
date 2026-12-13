@@ -10,14 +10,24 @@ namespace esphome::nspanel_easy {
 
 SelectFeedback select_feedback;
 
-bool SelectFeedback::accept(const std::string &id, const std::string &value) {
-  this->reported = value;
-  if (this->entity == id && !value.empty() && value != this->requested) {
-    return false;
-  }  // if (still waiting for the requested option)
-  this->entity.clear();
-  this->requested.clear();
-  return true;
+void SelectFeedback::confirm(const char *id, const std::string &value) {
+  const auto it = this->pending.find(id);
+  if (it != this->pending.end() && !value.empty() && value == it->second.option) {
+    this->pending.erase(it);
+  }  // if (confirmed)
+}
+
+bool SelectFeedback::expire(uint32_t now, const std::string &open_entity) {
+  bool restore = false;
+  for (auto it = this->pending.begin(); it != this->pending.end();) {
+    if (now - it->second.started >= 4000U) {
+      restore |= it->first == open_entity;
+      it = this->pending.erase(it);
+    } else {
+      ++it;
+    }  // if (expired)
+  }  // for each request
+  return restore;
 }
 
 std::string select_current_option(const std::string &state) {

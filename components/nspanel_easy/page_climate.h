@@ -286,17 +286,21 @@ ClimateView climate_view(const SnapshotEntity &entity);
 
 /// @brief Independent local edits on the Home Assistant climate page. Never used for the embedded thermostat.
 struct ClimateFeedback {
-  std::string entity;
-  ClimateView reported;
-  std::string reported_mode;
-  std::string requested_mode;
-  bool editing{false};  ///< Hold the slider during the display's own delay before it sends the target.
-  optional<int32_t> requested_tenths;
+  std::string entity;                  ///< Home Assistant climate currently displayed.
+  ClimateView reported;                ///< Last confirmed view to restore on timeout.
+  std::string reported_mode;           ///< Latest HVAC mode from a snapshot.
+  std::string requested_mode;          ///< Pending HVAC mode, empty when idle.
+  bool editing{false};                 ///< Hold the slider during the display's own delay before it sends the target.
+  optional<int32_t> requested_tenths;  ///< Pending single setpoint in tenths of a degree.
 };
 
+/// @brief Local edits and fallback values for the current Home Assistant climate.
 extern ClimateFeedback climate_feedback;
 
-/// @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
+/**
+ * @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
+ * @param mode Raw HVAC mode to highlight.
+ */
 void climate_highlight_mode(const std::string &mode);
 
 /**
