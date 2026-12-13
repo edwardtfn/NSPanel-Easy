@@ -12,6 +12,7 @@ substitutions:
   ## local yaml substitutions ##
   ##############################
   TAG_API: nspanel.api
+  edit_feedback_timeout_ms: 4000  # Wait for select and climate reports before restoring the last known state
   EVENT_NAME: esphome.nspanel_easy
   api_stale_grace_period: '30s'  # Time without Home Assistant before the values on display are indicated as stale
   api_encryption_key: ""  # Encrypts the communication with Home Assistant (see docs/customization.md#api-encryption)

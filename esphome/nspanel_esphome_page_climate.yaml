@@ -77,7 +77,13 @@ script:
             if (current_page_id == get_page_id("climate") && climate_feedback.entity == detailed_entity->state) {
               climate_feedback.requested_mode = value;
               climate_highlight_mode(value);
-              climate_mode_timeout->execute();
+              App.scheduler.set_timeout(&climate_feedback.requested_mode, ${edit_feedback_timeout_ms}, []() {
+                climate_feedback.requested_mode.clear();
+                if (current_page_id == get_page_id("climate") && !climate_embedded_visible &&
+                    climate_feedback.entity == detailed_entity->state) {
+                  climate_highlight_mode(climate_feedback.reported_mode);
+                }  // if (same climate)
+              });
             }  // if (same climate)
             fire_ha_event("action_call", {
               {"action", "climate.set_hvac_mode"},
@@ -200,7 +206,7 @@ script:
           if (entity_snapshot.constructor || feedback.entity != entity->entity_id ||
               !entity->exists || entity->state == "unknown" || entity->state == "unavailable") {
             climate_target_timeout->stop();
-            climate_mode_timeout->stop();
+            App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
             feedback = ClimateFeedback{};
           }  // if (new or unavailable climate)
           feedback.entity = entity->entity_id;
@@ -214,7 +220,7 @@ script:
           }  // if (target confirmed or no longer supported)
           if (feedback.requested_mode == entity->state) {
             feedback.requested_mode.clear();
-            climate_mode_timeout->stop();
+            App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
           }  // if (mode confirmed)
           ESP_LOGV("${TAG_PAGE_CLIMATE}", "Snapshot: entity=%s state=%s features=%" PRIu32, entity->entity_id.c_str(),
                    entity->state.c_str(), view.supported_features);
@@ -291,7 +297,7 @@ script:
   - id: climate_target_timeout
     mode: restart
     then:
-      - delay: 4s
+      - delay: ${edit_feedback_timeout_ms}ms
       - lambda: |-
           climate_feedback.editing = false;
           climate_feedback.requested_tenths.reset();
@@ -302,22 +308,11 @@ script:
                                view.target_temp_low, static_cast<uint8_t>(view.temp_step),
                                static_cast<uint16_t>(view.total_steps), view.temp_offset, std::string(view.icon));
 
-  - id: climate_mode_timeout
-    mode: restart
-    then:
-      - delay: 4s
-      - lambda: |-
-          climate_feedback.requested_mode.clear();
-          if (current_page_id == get_page_id("climate") && !climate_embedded_visible &&
-              climate_feedback.entity == detailed_entity->state) {
-            climate_highlight_mode(climate_feedback.reported_mode);
-          }  // if (same climate)
-
   - id: !extend reset_globals
     then:
       - lambda: |-
           climate_target_timeout->stop();
-          climate_mode_timeout->stop();
+          App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
           climate_feedback = ClimateFeedback{};
           if (new_page_id != get_page_id("climate")) return;
           display_entity_keep = true;
@@ -389,18 +384,19 @@ script:
           if (current_page_id != get_page_id("climate")) return;
 
           // Room temperature can keep updating while the TFT shows the user's latest setpoint.
-          if (!climate_embedded_visible && (climate_feedback.editing || climate_feedback.requested_tenths.has_value())) return;
           uint8_t active_slider = UINT8_MAX;
 
           if (target_temp > -999) {  // Target temp enabled
             active_slider = 0;
 
-            snprintf(buffer, sizeof(buffer), (useDecimal) ? "%.1f%s${temp_units}" : "%.0f%s${temp_units}",
-                                                                                    target_temp,
-                                                                                    id(units_separator).c_str());
-            disp1->set_component_text("target_high", adjustDecimalSeparator(buffer, dec_sep).c_str());
+            if (climate_embedded_visible || (!climate_feedback.editing && !climate_feedback.requested_tenths.has_value())) {
+              snprintf(buffer, sizeof(buffer), (useDecimal) ? "%.1f%s${temp_units}" : "%.0f%s${temp_units}",
+                                                                                      target_temp,
+                                                                                      id(units_separator).c_str());
+              disp1->set_component_text("target_high", adjustDecimalSeparator(buffer, dec_sep).c_str());
 
-            disp1->set_component_value("climateslider", round(((10*target_temp) - temp_offset) / temp_step));
+              disp1->set_component_value("climateslider", round(((10*target_temp) - temp_offset) / temp_step));
+            }  // if (single target can be redrawn)
 
             disp1->hide_component("slider_high");
             disp1->hide_component("slider_low");
@@ -411,7 +407,7 @@ script:
 
           } else {
 
-            disp1->hide_component("slider_high");
+            disp1->hide_component("climateslider");
 
             if (target_temp_low > -999) {  // Target temp low enabled
               active_slider = 2;

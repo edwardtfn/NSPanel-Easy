@@ -593,8 +593,8 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
 #ifdef NSPANEL_EASY_PAGE_SELECT
   // The user can return before the subscription catches up. Never present a request as a confirmed value.
-  const auto pending = select_feedback.pending.find(entity_id);
-  slot.waiting_for_option = pending != select_feedback.pending.end() && pending->second.option != entity_state;
+  const auto *pending = select_feedback.option_for(entity_id);
+  slot.waiting_for_option = pending != nullptr && *pending != entity_state;
   if (slot.waiting_for_option) {
     strcpy(bri, "...");
   }  // if (waiting for the selected option)
@@ -666,7 +666,7 @@ void buttons_loop() {
     ButtonSlot &slot = slots[idx];
 #ifdef NSPANEL_EASY_PAGE_SELECT
     if (slot.waiting_for_option && (slot.main == 0 || slot.main > sub_count || sub_bindings == nullptr ||
-                                    select_feedback.pending.count(sub_bindings[slot.main - 1].entity) == 0)) {
+                                    select_feedback.option_for(sub_bindings[slot.main - 1].entity) == nullptr)) {
       slot.waiting_for_option = false;
       button_mark_dirty(slot);
     }  // if (selection confirmed or timed out)
@@ -753,7 +753,7 @@ void buttons_sub_render(const SubBinding &binding, const SubRuntime &rt, const c
       slot.main = idx + 1;
 #ifdef NSPANEL_EASY_PAGE_SELECT
       // An open picker confirms from snapshots, which may lag behind the button subscription.
-      if (!select_feedback.pending.empty() && !api_stale &&
+      if (!api_stale &&
           !(current_page_id == get_page_id("popup_select") && popup_select_cache_entity == binding.entity) &&
           strcmp(rt.state, "unknown") != 0 && strcmp(rt.state, "unavailable") != 0) {
         select_feedback.confirm(binding.entity, rt.state);

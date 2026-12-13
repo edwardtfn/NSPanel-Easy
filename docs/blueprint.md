@@ -183,9 +183,11 @@ When you assign the entity here, its icon will be shown as a button on the Home 
 
 ## Climate
 
-While a Home Assistant climate catches up, the mode highlight and single target temperature keep your latest edit for up to four seconds.
+While a Home Assistant climate catches up, the mode highlight and single target temperature keep your latest edit for up to four seconds by default.
 The panel then returns to the latest reported values. Room temperature still updates during the wait.
 This does not affect the embedded thermostat or dual setpoint controls.
+To change the wait for both climate edits and select pickers, set `edit_feedback_timeout_ms` under `substitutions` in the panel's ESPHome YAML.
+Use a positive number of milliseconds, for example `edit_feedback_timeout_ms: 6000` for six seconds, then recompile the firmware.
 
 ### Climate to Control (Optional)
 
@@ -399,7 +401,7 @@ Button labels are sent once, when the Blueprint starts, so a template in a label
 
 When you tap several options quickly in a `select` or `input_select` picker, the highlight follows your latest tap.
 If you return before Home Assistant reports that option, the button value can show `...` while waiting.
-After four seconds from the last tap, the panel shows the latest reported value even if the request failed.
+After the feedback timeout (four seconds by default) from the last tap, the panel shows the latest reported value even if the request failed.
 This affects display feedback only. Each selection still goes to Home Assistant.
 
 The light page shows the active effect under its effect button, and the fan page shows the active preset mode under its mode button, so the current mode is visible without opening the list.

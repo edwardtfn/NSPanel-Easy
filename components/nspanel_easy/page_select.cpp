@@ -4,30 +4,70 @@
 
 #include "page_select.h"
 
+#include <algorithm>
+
+#include "esphome/core/application.h"  // For App.scheduler
+#include "esphome/core/hal.h"          // For millis
 #include "page_popup_select.h"
 
 namespace esphome::nspanel_easy {
 
 SelectFeedback select_feedback;
 
-void SelectFeedback::confirm(const char *id, const std::string &value) {
-  const auto it = this->pending.find(id);
-  if (it != this->pending.end() && !value.empty() && value == it->second.option) {
-    this->pending.erase(it);
-  }  // if (confirmed)
+const std::string *SelectFeedback::option_for(const char *id) const {
+  for (const auto &request : this->pending_) {
+    if (request.entity == id)
+      return &request.option;
+  }
+  return nullptr;
 }
 
-bool SelectFeedback::expire(uint32_t now, const std::string &open_entity) {
-  bool restore = false;
-  for (auto it = this->pending.begin(); it != this->pending.end();) {
-    if (now - it->second.started >= 4000U) {
-      restore |= it->first == open_entity;
-      it = this->pending.erase(it);
-    } else {
-      ++it;
-    }  // if (expired)
-  }  // for each request
-  return restore;
+void SelectFeedback::request(const std::string &id, const std::string &option, uint32_t timeout_ms,
+                             void (*restore)(const std::string &)) {
+  this->restore_ = restore;
+  auto &queue = this->pending_;
+  const auto it = std::find_if(queue.begin(), queue.end(), [&](const Request &r) { return r.entity == id; });
+  const bool rearm = it == queue.begin();
+  if (it != queue.end())
+    queue.erase(it);
+  queue.push_back({id, option, millis() + timeout_ms});
+  if (rearm)
+    this->schedule_();
+}
+
+void SelectFeedback::confirm(const char *id, const char *value) {
+  if (value[0] == '\0')
+    return;
+  auto &queue = this->pending_;
+  for (auto it = queue.begin(); it != queue.end(); ++it) {
+    if (it->entity == id && it->option == value) {
+      const bool first = it == queue.begin();
+      queue.erase(it);
+      if (first)
+        this->schedule_();
+      return;
+    }  // if (confirmed)
+  }
+}
+
+void SelectFeedback::schedule_() {
+  if (this->pending_.empty()) {
+    App.scheduler.cancel_timeout(this);
+    return;
+  }  // if (no outstanding taps)
+  // Signed differences keep the ordering valid across millis() rollover.
+  const int32_t remaining = static_cast<int32_t>(this->pending_.front().deadline - millis());
+  App.scheduler.set_timeout(this, remaining > 0 ? remaining : 0, [this]() {
+    const uint32_t now = millis();
+    auto &queue = this->pending_;
+    while (!queue.empty() && static_cast<int32_t>(now - queue.front().deadline) >= 0) {
+      std::string entity = std::move(queue.front().entity);
+      queue.erase(queue.begin());
+      this->restore_(entity);
+    }
+    if (!queue.empty())
+      this->schedule_();
+  });
 }
 
 std::string select_current_option(const std::string &state) {

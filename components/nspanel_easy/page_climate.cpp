@@ -217,7 +217,20 @@ void climate_highlight_mode(const std::string &mode) {
       const ClimateModeButton &button = CLIMATE_MODE_BUTTONS[entry.index];
       nextion_display->set_component_font_color(CLIMATE_MODE_BUTTONS[slot].font_color_path,
                                                 mode == button.hvac_mode ? button.color_active : button.color_inactive);
-    }  // if (mode)
+    } else if (entry.kind == ClimateSlotKind::PRESET && entry.index < climate_preset_modes.size()) {
+      const auto &button = CLIMATE_MODE_BUTTONS[slot];
+      const auto &preset = climate_preset_modes[entry.index];
+      const optional<uint16_t> mode_color = climate_mode_active_color(mode);
+      if (preset == climate_preset_mode && mode_color.has_value()) {
+        // The active preset in the color of the active mode, so it stands out like it (#876)
+        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
+      } else {
+        // Theme colors from the display, so the button follows the light and dark themes
+        nextion_display->send_command_printf(
+            "%s.pco=%s", button.font_color_path,
+            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      }  // if (active preset with a known mode)
+    }  // if (mode or preset)
   }  // for each slot
 }
 
@@ -280,16 +293,6 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
     } else if (entry.kind == ClimateSlotKind::PRESET) {
       const std::string &preset = climate_preset_modes[entry.index];
       nextion_display->set_component_text(button.name, climate_preset_icon(preset));
-      const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
-      if (preset == climate_preset_mode && mode_color.has_value()) {
-        // The active preset in the color of the active mode, so it stands out like it (#876)
-        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
-      } else {
-        // Theme colors from the display, so the button follows the light and dark themes
-        nextion_display->send_command_printf(
-            "%s.pco=%s", button.font_color_path,
-            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
-      }  // if (active preset with a known mode)
       nextion_display->show_component(button.name);
     } else {
       nextion_display->hide_component(button.name);
