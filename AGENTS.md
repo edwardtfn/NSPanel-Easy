@@ -62,7 +62,7 @@ esphome compile .test/esphome_idf_basic.yaml
 
 # Dynamic translations: validation unit tests, then the generated table and lookups (after generating the Customizations build)
 python3 .github/scripts/dynamic_translations_tests.py validator
-python3 .github/scripts/dynamic_translations_tests.py table .test
+.github/scripts/dynamic_translations_tests.sh .test  # Needs g++
 ```
 
 CI builds every configuration in `.test/` against ESPHome latest and dev, except `esphome_idf_qemu.yaml`.

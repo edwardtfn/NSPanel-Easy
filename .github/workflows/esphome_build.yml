@@ -221,7 +221,7 @@ jobs:
         if: matrix.firmware.name == 'Customizations'
         env:
           YAML_FILE: ${{ matrix.firmware.yaml-file }}
-        run: python3 .github/scripts/dynamic_translations_tests.py table "$(dirname "$YAML_FILE")"
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # ESPHome Dev
@@ -262,7 +262,7 @@ jobs:
         if: matrix.firmware.name == 'Customizations'
         env:
           YAML_FILE: ${{ matrix.firmware.yaml-file }}
-        run: python3 .github/scripts/dynamic_translations_tests.py table "$(dirname "$YAML_FILE")"
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # Pre-built firmware - ESPHome Latest

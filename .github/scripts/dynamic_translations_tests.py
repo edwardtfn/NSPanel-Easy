@@ -10,30 +10,28 @@ Two parts, each run where its requirements are available:
       table and every error message. Requires ESPHome (`pip install esphome`), as the component imports it.
       Run by .github/workflows/validate_python.yml.
 
-  table SEARCH_DIR
-      End-to-end test of the code generation and the lookup: takes the table ESPHome generated in main.cpp
-      for the Customizations build (found under SEARCH_DIR/.esphome/build), checks it holds exactly the
-      entries of the sample in .test/esphome_common_customizations.yaml, in order, then compiles it with
-      components/nspanel_easy/translations.cpp for the host and runs the lookups (matches, misses, invalid
-      arguments, fallbacks), once with the table and once without it (no substitution). Requires g++ (C++17)
-      on the host. Run by .github/workflows/esphome_build.yml after the Customizations build.
+  table SEARCH_DIR OUT_DIR
+      Checks the table ESPHome generated in main.cpp for the Customizations build (found under
+      SEARCH_DIR/.esphome/build): it must hold exactly the entries of the sample in
+      .test/esphome_common_customizations.yaml, in order. Then writes, under OUT_DIR, the sources of two test
+      programs for the lookup (matches, misses, invalid arguments, fallbacks): `with_table` with the generated
+      table, and `without_table` as with no substitution, each with a stand-in for ESPHome's defines.h.
+      Only reads and writes files: dynamic_translations_tests.sh compiles the programs with
+      components/nspanel_easy/translations.cpp and runs them, after the Customizations builds of
+      .github/workflows/esphome_build.yml.
 
 Usage:
   dynamic_translations_tests.py validator
-  dynamic_translations_tests.py table .test
+  dynamic_translations_tests.py table .test OUT_DIR    (usually through dynamic_translations_tests.sh .test)
 
 Exit code: 0 when every test passes, 1 otherwise.
 """
 
 import os
 import re
-import subprocess
 import sys
-import tempfile
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-COMPONENT_DIR = os.path.join(REPO_ROOT, "components", "nspanel_easy")
-TRANSLATIONS_CPP = os.path.join(COMPONENT_DIR, "translations.cpp")
 
 # The sample in .test/esphome_common_customizations.yaml, as the firmware must hold it: sorted by entity ID
 # and state (UTF-8 bytes), with unquoted `on` mapped back to the state. Keep both in sync.
@@ -206,44 +204,25 @@ def decode_c_string(literal: str) -> str:
     return raw.decode("utf-8")
 
 
-def compile_and_run(work_dir: str, name: str, source: str, with_table: bool) -> bool:
-    """Compile a test program with translations.cpp for the host and run it.
+def write_program(out_dir: str, name: str, source: str, with_table: bool) -> None:
+    """Write the sources of a test program, to be compiled with translations.cpp.
 
     Args:
-        work_dir: Temporary directory for the sources and the binary.
-        name: Name of the test, for the output.
-        source: C++ source of the test program.
+        out_dir: Directory for the test programs.
+        name: Name of the test program (its subdirectory).
+        source: C++ source of the test program (`test.cpp`).
         with_table: Whether USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS is defined, as with the substitution set.
-
-    Returns:
-        True when it compiled and every check passed.
     """
-    include_dir = os.path.join(work_dir, name, "include")
-    os.makedirs(os.path.join(include_dir, "esphome", "core"), exist_ok=True)
+    core_dir = os.path.join(out_dir, name, "include", "esphome", "core")
+    os.makedirs(core_dir, exist_ok=True)
     # Stand-in for ESPHome's generated defines.h
-    with open(os.path.join(include_dir, "esphome", "core", "defines.h"), "w", encoding="utf-8") as file:
+    with open(os.path.join(core_dir, "defines.h"), "w", encoding="utf-8") as file:
         file.write("#pragma once\n")
         if with_table:
             file.write("#define USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS\n")
-    test_cpp = os.path.join(work_dir, name, "test.cpp")
-    with open(test_cpp, "w", encoding="utf-8") as file:
+    with open(os.path.join(out_dir, name, "test.cpp"), "w", encoding="utf-8") as file:
         file.write(source)
-    binary = os.path.join(work_dir, name, "test")
-    # Argument lists, never a shell: the paths come from this repository and a temporary directory (opengrep's
-    # subprocess audit rules are false positives here, reviewed in PR #947)
-    build = subprocess.run(  # nosemgrep
-        ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", f"-I{include_dir}", f"-I{COMPONENT_DIR}",
-         test_cpp, TRANSLATIONS_CPP, "-o", binary],
-        capture_output=True, text=True, check=False)
-    if build.returncode != 0:
-        print(f"FAIL {name}: compilation failed\n{build.stdout}{build.stderr}")
-        return False
-    run = subprocess.run([binary], capture_output=True, text=True, check=False)  # nosemgrep
-    print(run.stdout, end="")
-    if run.returncode != 0:
-        print(f"FAIL {name}: {run.returncode} check(s) failed\n{run.stderr}")
-        return False
-    return True
+    print(f"Wrote {os.path.join(out_dir, name)}")
 
 
 def lookup_program(table_block: str, table: list) -> str:
@@ -297,11 +276,12 @@ int main() {{
 """
 
 
-def run_table_tests(search_dir: str) -> int:
-    """Check the generated table and run the lookup tests with and without it.
+def run_table_tests(search_dir: str, out_dir: str) -> int:
+    """Check the generated table and write the lookup test programs, with and without it.
 
     Args:
         search_dir: Directory of the Customizations test YAML, after its build.
+        out_dir: Directory for the test programs.
 
     Returns:
         Number of failed tests.
@@ -322,13 +302,8 @@ def run_table_tests(search_dir: str) -> int:
         print(f"FAIL DYNAMIC_TRANSLATIONS_COUNT does not match the {len(entries)} entries")
         failures += 1
 
-    with tempfile.TemporaryDirectory() as work_dir:
-        print("Lookups with the generated table:")
-        if not compile_and_run(work_dir, "with_table", lookup_program(table_block, CUSTOMIZATIONS_TABLE), True):
-            failures += 1
-        print("Lookups without a table (no substitution):")
-        if not compile_and_run(work_dir, "without_table", lookup_program("", []), False):
-            failures += 1
+    write_program(out_dir, "with_table", lookup_program(table_block, CUSTOMIZATIONS_TABLE), True)
+    write_program(out_dir, "without_table", lookup_program("", []), False)
     return failures
 
 
@@ -336,12 +311,15 @@ def main() -> int:
     """Run the part of the tests given on the command line."""
     if len(sys.argv) == 2 and sys.argv[1] == "validator":
         failures = run_validator_tests()
-    elif len(sys.argv) == 3 and sys.argv[1] == "table":
-        failures = run_table_tests(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "table":
+        failures = run_table_tests(sys.argv[2], sys.argv[3])
     else:
         print(__doc__)
         return 2
-    print(f"\n{'All tests passed' if failures == 0 else f'{failures} test(s) failed'}")
+    if sys.argv[1] == "validator":
+        print(f"\n{'All tests passed' if failures == 0 else f'{failures} test(s) failed'}")
+    elif failures != 0:  # table: the lookups are run by dynamic_translations_tests.sh
+        print(f"\n{failures} check(s) of the generated table failed")
     return 0 if failures == 0 else 1
 
 
