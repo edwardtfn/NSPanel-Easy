@@ -47,7 +47,7 @@ PSRAM_CS_PIN = "psram_cs_pin"
 REQUIRE_DISARM_BEFORE_REARM = "require_disarm_before_rearm"
 
 NSPanelEasyComponent = nspanel_easy_ns.class_("NSPanelEasyComponent", cg.Component)
-_ENTITY_ID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+$")
+_ENTITY_ID_RE = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")  # Used with fullmatch (no trailing newline)
 
 
 def _translation_state(key):
@@ -103,7 +103,7 @@ def _validate_dynamic_translations(value):
         raise cv.Invalid("dynamic_translations must be a mapping of entity IDs to their translated states")
     entries = []
     for entity_id, states in value.items():
-        if not isinstance(entity_id, str) or not _ENTITY_ID_RE.match(entity_id):
+        if not isinstance(entity_id, str) or not _ENTITY_ID_RE.fullmatch(entity_id):
             raise cv.Invalid(f"dynamic_translations: '{entity_id}' is not a valid entity ID (e.g. 'select.room_mode')")
         if not isinstance(states, dict) or not states:
             raise cv.Invalid(f"dynamic_translations: '{entity_id}' must map its states to texts, e.g. 'cool: Cooling'")

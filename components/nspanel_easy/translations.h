@@ -54,7 +54,12 @@ extern const size_t DYNAMIC_TRANSLATIONS_COUNT;          ///< Number of entries 
  */
 const char *dynamic_translation(const char *entity_id, const char *state);
 
-/// @brief As dynamic_translation(const char *, const char *), for std::string arguments.
+/**
+ * @brief As dynamic_translation(const char *, const char *), for std::string arguments.
+ * @param entity_id Entity ID, e.g. "select.room_mode".
+ * @param state Raw state (or select option), e.g. "cool".
+ * @return The text to show, or nullptr when there is no translation for that entity and state.
+ */
 inline const char *dynamic_translation(const std::string &entity_id, const std::string &state) {
   return dynamic_translation(entity_id.c_str(), state.c_str());
 }
@@ -68,7 +73,10 @@ inline const char *dynamic_translation(const std::string &entity_id, const std::
  */
 std::string translate_state(const std::string &entity_id, const std::string &state, const std::string &fallback);
 
-/// @brief Number of dynamic translations compiled into the firmware (0 without the substitution).
+/**
+ * @brief Number of dynamic translations compiled into the firmware.
+ * @return Number of entries in the table, 0 without the substitution.
+ */
 size_t dynamic_translations_count();
 
 }  // namespace esphome::nspanel_easy

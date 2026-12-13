@@ -130,6 +130,7 @@ substitutions:
 - States without a translation are shown as before.
 - Quote texts that YAML could read as something else, such as `"Yes"`, `"No"`, `"On"` or `"Off"`; the firmware build stops with an error when a text was read as a boolean.
   Unquoted `on` and `off` work as states, but quoting them is clearer.
+  Quote other states YAML could read as booleans, such as `"yes"` or `"no"`.
 - The translations are compiled into the firmware, so a change takes effect after the next install. They take a little flash space only when set.
 
 > [!NOTE]
