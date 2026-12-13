@@ -4,14 +4,18 @@
 
 #include "page_select.h"
 
+#include "page_popup_select.h"
+
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
 #include <algorithm>
 
 #include "esphome/core/application.h"  // For App.scheduler
 #include "esphome/core/hal.h"          // For millis
-#include "page_popup_select.h"
+#endif                                 // NSPANEL_EASY_EDIT_FEEDBACK
 
 namespace esphome::nspanel_easy {
 
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
 SelectFeedback select_feedback;
 
 const std::string *SelectFeedback::option_for(const char *id) const {
@@ -69,6 +73,7 @@ void SelectFeedback::schedule_() {
       this->schedule_();
   });
 }
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 
 std::string select_current_option(const std::string &state) {
   if (state.empty() || state == "unknown" || state == "unavailable") {

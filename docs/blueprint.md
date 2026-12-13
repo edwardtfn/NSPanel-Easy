@@ -183,11 +183,9 @@ When you assign the entity here, its icon will be shown as a button on the Home 
 
 ## Climate
 
-While a Home Assistant climate catches up, the mode highlight and single target temperature keep your latest edit for up to four seconds by default.
-The panel then returns to the latest reported values. Room temperature still updates during the wait.
+With the opt-in [edit feedback](substitutions.md#pages) enabled, the mode highlight and single target temperature keep your latest edit while a Home Assistant climate catches up.
+The panel returns to the latest reported values after the timeout. Room temperature still updates during the wait.
 This does not affect the embedded thermostat or dual setpoint controls.
-To change the wait for both climate edits and select pickers, set `edit_feedback_timeout_ms` under `substitutions` in the panel's ESPHome YAML.
-Use a positive number of milliseconds, for example `edit_feedback_timeout_ms: 6000` for six seconds, then recompile the firmware.
 
 ### Climate to Control (Optional)
 
@@ -399,9 +397,9 @@ and the current option of a `select` or `input_select`.
 A longer value, such as a select's option, is shown in a smaller font, on up to two lines of about 7 characters (fewer for wide characters, such as Chinese); the rest is not shown.
 Button labels are sent once, when the Blueprint starts, so a template in a label keeps that first value: to show the button's own state, use its value instead.
 
-When you tap several options quickly in a `select` or `input_select` picker, the highlight follows your latest tap.
-If you return before Home Assistant reports that option, the button value can show `...` while waiting.
-After the feedback timeout (four seconds by default) from the last tap, the panel shows the latest reported value even if the request failed.
+With the opt-in [edit feedback](substitutions.md#pages) enabled, the highlight in a `select` or `input_select` picker follows your latest tap, even when you tap several options quickly.
+If you return before Home Assistant reports that option, the button value shows `...` while waiting.
+After the timeout from the last tap, the panel shows the latest reported value even if the request failed.
 This affects display feedback only. Each selection still goes to Home Assistant.
 
 The light page shows the active effect under its effect button, and the fan page shows the active preset mode under its mode button, so the current mode is visible without opening the list.

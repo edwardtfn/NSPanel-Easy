@@ -12,6 +12,7 @@
 
 namespace esphome::nspanel_easy {
 
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
 /// @brief One outstanding choice per entity, shared by the picker and subscription-driven buttons.
 struct SelectFeedback {
   std::string reported;  ///< Latest snapshot for the open picker, including intermediate reports.
@@ -53,6 +54,7 @@ struct SelectFeedback {
 
 /// @brief Pending select requests and the current picker's fallback value.
 extern SelectFeedback select_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 
 /**
  * @brief Option currently selected, from the entity state.

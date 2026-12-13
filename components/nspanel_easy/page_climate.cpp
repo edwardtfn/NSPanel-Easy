@@ -28,7 +28,9 @@ namespace esphome::nspanel_easy {
 static const char *const TAG = "nspanel.page.climate";
 
 bool climate_embedded_visible = false;
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
 ClimateFeedback climate_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 
 /// @brief What a slot of the mode row does: a kind, and an index for it.
 struct ClimateSlot {
@@ -207,6 +209,14 @@ ClimateSlotAction climate_slot_action(const uint8_t slot) {
   return action;
 }
 
+bool climate_target_redraw_allowed() {
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+  return climate_embedded_visible || (!climate_feedback.editing && !climate_feedback.requested_tenths.has_value());
+#else   // NSPANEL_EASY_EDIT_FEEDBACK
+  return true;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
+}
+
 void climate_highlight_mode(const std::string &mode) {
   if (nextion_display == nullptr) {
     return;
@@ -298,7 +308,11 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
       nextion_display->hide_component(button.name);
     }  // if (mode, preset or not used)
   }  // for each slot
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
   climate_highlight_mode(climate_feedback.requested_mode.empty() ? entity.state : climate_feedback.requested_mode);
+#else   // NSPANEL_EASY_EDIT_FEEDBACK
+  climate_highlight_mode(entity.state);
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 }
 
 void climate_presets_render(const SnapshotEntity &entity) {

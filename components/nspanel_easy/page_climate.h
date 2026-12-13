@@ -284,6 +284,7 @@ struct ClimateView {
  */
 ClimateView climate_view(const SnapshotEntity &entity);
 
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
 /// @brief Independent local edits on the Home Assistant climate page. Never used for the embedded thermostat.
 struct ClimateFeedback {
   std::string entity;                  ///< Home Assistant climate currently displayed.
@@ -296,6 +297,16 @@ struct ClimateFeedback {
 
 /// @brief Local edits and fallback values for the current Home Assistant climate.
 extern ClimateFeedback climate_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
+
+/**
+ * @brief Whether the single target text and slider may be redrawn from a report.
+ *
+ * With the opt-in edit feedback, a Home Assistant climate keeps the user's pending setpoint on display.
+ * Kept in C++ because lambdas with Jinja expressions cannot hold preprocessor lines.
+ * @return False while a local single-setpoint edit is pending; always true without the edit feedback.
+ */
+bool climate_target_redraw_allowed();
 
 /**
  * @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
