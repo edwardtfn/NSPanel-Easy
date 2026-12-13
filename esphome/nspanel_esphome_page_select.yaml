@@ -27,7 +27,12 @@ script:
             ESP_LOGW("${TAG_PAGE_SELECT}", "Snapshot without a main entity, ignored");
             return;
           }  // if (no main entity)
-          details_render_title(*entity);  // Title and icon, as the Blueprint wrote them
+          if (current_page_id == get_page_id("select")) {
+            details_render_title(*entity);  // Title and icon, as the Blueprint wrote them
+          }  // if (the picker is not covering the page)
+          if (entity_snapshot.constructor) {
+            select_feedback = SelectFeedback{};
+          }  // if (new picker session)
           const std::string current = select_current_option(entity->state);
           if (entity_snapshot.constructor) {
             const std::vector<std::string> *options = entity->list("options");
@@ -41,6 +46,8 @@ script:
                 select_picker_title(*entity, details_overlap.entity, details_overlap.title)});
           }  // if (page opened)
           blueprint_setting_received();
+          if (!select_feedback.accept(entity->entity_id, current)) return;
+          select_feedback_timeout->stop();
           action_component_text_list->execute("mem", "popup_select_current", std::vector<std::string>{current});
 
   - id: !extend picker_selected
@@ -58,6 +65,9 @@ script:
           }
           const std::string domain = entity.substr(0, dot);
           const std::string service = domain + ".select_option";
+          select_feedback.entity = entity;
+          select_feedback.requested = value;
+          select_feedback_timeout->execute();
           ESP_LOGD("${TAG_PAGE_SELECT}", "Dispatch: %s entity=%s option=%s",
                                           service.c_str(), entity.c_str(), value.c_str());
           fire_ha_event("action_call", {
@@ -66,6 +76,21 @@ script:
             {"key", "option"},
             {"value", value.c_str()}
           });
+
+  # A rejected command may produce no state change. Reconcile even without another snapshot.
+  - id: select_feedback_timeout
+    mode: restart
+    then:
+      - delay: 4s
+      - lambda: |-
+          const bool still_open = current_page_id == get_page_id("popup_select") &&
+                                  popup_select_cache_context == "select_option" &&
+                                  popup_select_cache_entity == select_feedback.entity;
+          select_feedback.entity.clear();
+          select_feedback.requested.clear();
+          if (still_open) {
+            action_component_text_list->execute("mem", "popup_select_current", std::vector<std::string>{select_feedback.reported});
+          }  // if (same picker)
 
   - id: !extend reset_globals
     then:

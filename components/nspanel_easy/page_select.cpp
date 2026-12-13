@@ -8,6 +8,18 @@
 
 namespace esphome::nspanel_easy {
 
+SelectFeedback select_feedback;
+
+bool SelectFeedback::accept(const std::string &id, const std::string &value) {
+  this->reported = value;
+  if (this->entity == id && !value.empty() && value != this->requested) {
+    return false;
+  }  // if (still waiting for the requested option)
+  this->entity.clear();
+  this->requested.clear();
+  return true;
+}
+
 std::string select_current_option(const std::string &state) {
   if (state.empty() || state == "unknown" || state == "unavailable") {
     return "";

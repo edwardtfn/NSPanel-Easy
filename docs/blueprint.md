@@ -393,6 +393,11 @@ and the current option of a `select` or `input_select`.
 A longer value, such as a select's option, is shown in a smaller font, on up to two lines of about 7 characters (fewer for wide characters, such as Chinese); the rest is not shown.
 Button labels are sent once, when the Blueprint starts, so a template in a label keeps that first value: to show the button's own state, use its value instead.
 
+When you tap several options quickly in a `select` or `input_select` picker, the highlight follows your latest tap.
+If you return before Home Assistant reports that option, the button value can show `...` while waiting.
+After four seconds from the last tap, the panel shows the latest reported value even if the request failed.
+This affects display feedback only. Each selection still goes to Home Assistant.
+
 The light page shows the active effect under its effect button, and the fan page shows the active preset mode under its mode button, so the current mode is visible without opening the list.
 A fan with up to five preset modes and no speed control shows its preset modes as buttons instead, with the active one highlighted.
 

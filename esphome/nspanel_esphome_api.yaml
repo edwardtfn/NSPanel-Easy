@@ -237,7 +237,18 @@ api:
                      entity_snapshot.page.c_str(), entity_snapshot.entities.size(),
                      YESNO(entity_snapshot.constructor));
             // A snapshot sent just before the user left the page would draw over the page now shown
-            if (current_page_id != get_page_id(entity_snapshot.page.c_str())) {
+            bool page_matches = current_page_id == get_page_id(entity_snapshot.page.c_str());
+            #if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_PAGE_POPUP_SELECT)
+            // The Blueprint keeps refreshing "select" while its picker is on top. Never reopen it
+            // from a late constructor or send a select update to another page's picker.
+            if (current_page_id == get_page_id("popup_select") && entity_snapshot.page == "select") {
+              const auto *picker = entity_snapshot.find("main");
+              page_matches = !entity_snapshot.constructor && popup_select_cache_context == "select_option" &&
+                             picker != nullptr && !popup_select_cache_entity.empty() &&
+                             picker->entity_id == popup_select_cache_entity;
+            }  // if (select picker overlay)
+            #endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_PAGE_POPUP_SELECT
+            if (!page_matches) {
               ESP_LOGD("${TAG_API}", "Page '%s' is no longer shown; snapshot ignored", entity_snapshot.page.c_str());
               return;
             }  // if (page not shown)

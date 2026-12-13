@@ -11,6 +11,23 @@
 
 namespace esphome::nspanel_easy {
 
+/// @brief Last local select request and the latest state received while its picker is open.
+struct SelectFeedback {
+  std::string entity;     ///< Entity with a pending tap, empty when idle.
+  std::string requested;  ///< Raw option sent to Home Assistant.
+  std::string reported;   ///< Last reported option, including intermediate updates.
+
+  /**
+   * @brief Record an update and decide whether to repaint the picker.
+   * @param id Entity in the snapshot.
+   * @param value Raw option, empty when unavailable.
+   * @return False while an older value would overwrite a pending tap.
+   */
+  bool accept(const std::string &id, const std::string &value);
+};
+
+extern SelectFeedback select_feedback;
+
 /**
  * @brief Option currently selected, from the entity state.
  * @param state Entity state.

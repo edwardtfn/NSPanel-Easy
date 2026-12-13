@@ -19,6 +19,10 @@
 #include "pages.h"
 #include "text.h"
 
+#ifdef NSPANEL_EASY_PAGE_SELECT
+#include "page_select.h"  // For select_feedback
+#endif                    // NSPANEL_EASY_PAGE_SELECT
+
 #ifdef NSPANEL_EASY_HW_DISPLAY
 #include "hw_display.h"
 #endif  // NSPANEL_EASY_HW_DISPLAY
@@ -184,6 +188,7 @@ struct ButtonSlot {
   char icon_attr[SUB_STATE_LEN];     ///< Last `icon` attribute, to detect changes
   uint32_t flash_until;              ///< End of a momentary flash, in millis(); 0 when none
   bool has_state_entity;             ///< A State Indicator Entity is bound
+  bool waiting_for_option;           ///< Redraw the value when the pending select tap expires.
   bool dirty;                        ///< Needs drawing
   bool page_render;                  ///< The next draw is a full page render (labels included)
 };
@@ -585,6 +590,14 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
 
   char bri[BUTTON_VALUE_MAX_BYTES + 1];  // A select's option, the longest value, and its terminator
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
+#ifdef NSPANEL_EASY_PAGE_SELECT
+  // The user can return before the subscription catches up. Never present a request as a confirmed value.
+  slot.waiting_for_option = available && !select_feedback.entity.empty() && select_feedback.entity == entity_id &&
+                            select_feedback.requested != entity_state && strcmp(entity_state, "unknown") != 0;
+  if (slot.waiting_for_option) {
+    strcpy(bri, "...");
+  }  // if (waiting for the selected option)
+#endif  // NSPANEL_EASY_PAGE_SELECT
 
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
            color, bri, YESNO(available));
@@ -650,6 +663,12 @@ void buttons_loop() {
   const uint32_t now = millis();
   for (uint16_t idx = 0; idx < BUTTON_PAGES * BUTTONS_PER_PAGE; ++idx) {
     ButtonSlot &slot = slots[idx];
+#ifdef NSPANEL_EASY_PAGE_SELECT
+    if (slot.waiting_for_option && select_feedback.entity.empty()) {
+      slot.waiting_for_option = false;
+      button_mark_dirty(slot);
+    }  // if (selection confirmed or timed out)
+#endif  // NSPANEL_EASY_PAGE_SELECT
     if (slot.flash_until != 0 && static_cast<int32_t>(now - slot.flash_until) >= 0) {
       slot.flash_until = 0;
       button_mark_dirty(slot);
