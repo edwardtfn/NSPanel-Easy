@@ -15,8 +15,8 @@ Two parts, each run where its requirements are available:
       for the Customizations build (found under SEARCH_DIR/.esphome/build), checks it holds exactly the
       entries of the sample in .test/esphome_common_customizations.yaml, in order, then compiles it with
       components/nspanel_easy/translations.cpp for the host and runs the lookups (matches, misses, invalid
-      arguments, fallbacks), once with the table and once without it (no substitution). Requires a host C++17
-      compiler (g++). Run by .github/workflows/esphome_build.yml after the Customizations build.
+      arguments, fallbacks), once with the table and once without it (no substitution). Requires g++ (C++17)
+      on the host. Run by .github/workflows/esphome_build.yml after the Customizations build.
 
 Usage:
   dynamic_translations_tests.py validator
@@ -229,9 +229,9 @@ def compile_and_run(work_dir: str, name: str, source: str, with_table: bool) -> 
     with open(test_cpp, "w", encoding="utf-8") as file:
         file.write(source)
     binary = os.path.join(work_dir, name, "test")
-    compiler = os.environ.get("CXX", "g++")
+    # Argument lists, never a shell: the paths come from this repository and a temporary directory
     build = subprocess.run(
-        [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", f"-I{include_dir}", f"-I{COMPONENT_DIR}",
+        ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", f"-I{include_dir}", f"-I{COMPONENT_DIR}",
          test_cpp, TRANSLATIONS_CPP, "-o", binary],
         capture_output=True, text=True, check=False)
     if build.returncode != 0:
