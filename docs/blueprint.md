@@ -183,6 +183,10 @@ When you assign the entity here, its icon will be shown as a button on the Home 
 
 ## Climate
 
+While a Home Assistant climate catches up, the mode highlight and single target temperature keep your latest edit for up to four seconds.
+The panel then returns to the latest reported values. Room temperature still updates during the wait.
+This does not affect the embedded thermostat or dual setpoint controls.
+
 ### Climate to Control (Optional)
 
 Here you select the main climate entity controlled by your panel.

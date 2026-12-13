@@ -45,6 +45,9 @@ namespace hmi::climate {
  * Names have no page prefix: the page has local scope, and `vis` does not accept one.
  */
 
+constexpr HMIComponent DECREASE_TEMP = {"decrease_temp", 4};   ///< Lower the target temperature
+constexpr HMIComponent INCREASE_TEMP = {"increase_temp", 5};   ///< Raise the target temperature
+constexpr HMIComponent TARGET_SLIDER = {"climateslider", 41};  ///< Single target slider
 constexpr HMIComponent PRESET_BUTTON = {"preset_button", 51};  ///< Preset mode button (3 chars max)
 constexpr HMIComponent FAN_BUTTON = {"fan_button", 52};        ///< Fan mode button (3 chars max)
 
@@ -280,6 +283,21 @@ struct ClimateView {
  * @return The values for `set_climate`.
  */
 ClimateView climate_view(const SnapshotEntity &entity);
+
+/// @brief Independent local edits on the Home Assistant climate page. Never used for the embedded thermostat.
+struct ClimateFeedback {
+  std::string entity;
+  ClimateView reported;
+  std::string reported_mode;
+  std::string requested_mode;
+  bool editing{false};  ///< Hold the slider during the display's own delay before it sends the target.
+  optional<int32_t> requested_tenths;
+};
+
+extern ClimateFeedback climate_feedback;
+
+/// @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
+void climate_highlight_mode(const std::string &mode);
 
 /**
  * @brief Draw the HVAC mode buttons of a Home Assistant climate: only its modes, the current one highlighted.

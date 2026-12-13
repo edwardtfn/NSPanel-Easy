@@ -28,6 +28,7 @@ namespace esphome::nspanel_easy {
 static const char *const TAG = "nspanel.page.climate";
 
 bool climate_embedded_visible = false;
+ClimateFeedback climate_feedback;
 
 /// @brief What a slot of the mode row does: a kind, and an index for it.
 struct ClimateSlot {
@@ -206,6 +207,20 @@ ClimateSlotAction climate_slot_action(const uint8_t slot) {
   return action;
 }
 
+void climate_highlight_mode(const std::string &mode) {
+  if (nextion_display == nullptr) {
+    return;
+  }  // if (no display)
+  for (uint8_t slot = 0; slot < CLIMATE_SLOTS; ++slot) {
+    const ClimateSlot &entry = climate_slots[slot];
+    if (entry.kind == ClimateSlotKind::MODE) {
+      const ClimateModeButton &button = CLIMATE_MODE_BUTTONS[entry.index];
+      nextion_display->set_component_font_color(CLIMATE_MODE_BUTTONS[slot].font_color_path,
+                                                mode == button.hvac_mode ? button.color_active : button.color_inactive);
+    }  // if (mode)
+  }  // for each slot
+}
+
 void climate_mode_buttons_render(const SnapshotEntity &entity) {
   climate_presets_update(entity);
 
@@ -261,8 +276,6 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
     if (entry.kind == ClimateSlotKind::MODE) {
       const ClimateModeButton &mode = CLIMATE_MODE_BUTTONS[entry.index];
       nextion_display->set_component_text(button.name, mode.icon);
-      nextion_display->set_component_font_color(
-          button.font_color_path, (entity.state == mode.hvac_mode) ? mode.color_active : mode.color_inactive);
       nextion_display->show_component(button.name);
     } else if (entry.kind == ClimateSlotKind::PRESET) {
       const std::string &preset = climate_preset_modes[entry.index];
@@ -282,6 +295,7 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
       nextion_display->hide_component(button.name);
     }  // if (mode, preset or not used)
   }  // for each slot
+  climate_highlight_mode(climate_feedback.requested_mode.empty() ? entity.state : climate_feedback.requested_mode);
 }
 
 void climate_presets_render(const SnapshotEntity &entity) {
