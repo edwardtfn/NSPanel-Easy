@@ -28,6 +28,9 @@ namespace esphome::nspanel_easy {
 static const char *const TAG = "nspanel.page.climate";
 
 bool climate_embedded_visible = false;
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+ClimateFeedback climate_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 
 /// @brief What a slot of the mode row does: a kind, and an index for it.
 struct ClimateSlot {
@@ -206,6 +209,41 @@ ClimateSlotAction climate_slot_action(const uint8_t slot) {
   return action;
 }
 
+bool climate_target_redraw_allowed() {
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+  return climate_embedded_visible || (!climate_feedback.editing && !climate_feedback.requested_tenths.has_value());
+#else   // NSPANEL_EASY_EDIT_FEEDBACK
+  return true;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
+}
+
+void climate_highlight_mode(const std::string &mode) {
+  if (nextion_display == nullptr) {
+    return;
+  }  // if (no display)
+  for (uint8_t slot = 0; slot < CLIMATE_SLOTS; ++slot) {
+    const ClimateSlot &entry = climate_slots[slot];
+    if (entry.kind == ClimateSlotKind::MODE) {
+      const ClimateModeButton &button = CLIMATE_MODE_BUTTONS[entry.index];
+      nextion_display->set_component_font_color(CLIMATE_MODE_BUTTONS[slot].font_color_path,
+                                                mode == button.hvac_mode ? button.color_active : button.color_inactive);
+    } else if (entry.kind == ClimateSlotKind::PRESET && entry.index < climate_preset_modes.size()) {
+      const auto &button = CLIMATE_MODE_BUTTONS[slot];
+      const auto &preset = climate_preset_modes[entry.index];
+      const optional<uint16_t> mode_color = climate_mode_active_color(mode);
+      if (preset == climate_preset_mode && mode_color.has_value()) {
+        // The active preset in the color of the active mode, so it stands out like it (#876)
+        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
+      } else {
+        // Theme colors from the display, so the button follows the light and dark themes
+        nextion_display->send_command_printf(
+            "%s.pco=%s", button.font_color_path,
+            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
+      }  // if (active preset with a known mode)
+    }  // if (mode or preset)
+  }  // for each slot
+}
+
 void climate_mode_buttons_render(const SnapshotEntity &entity) {
   climate_presets_update(entity);
 
@@ -261,27 +299,20 @@ void climate_mode_buttons_render(const SnapshotEntity &entity) {
     if (entry.kind == ClimateSlotKind::MODE) {
       const ClimateModeButton &mode = CLIMATE_MODE_BUTTONS[entry.index];
       nextion_display->set_component_text(button.name, mode.icon);
-      nextion_display->set_component_font_color(
-          button.font_color_path, (entity.state == mode.hvac_mode) ? mode.color_active : mode.color_inactive);
       nextion_display->show_component(button.name);
     } else if (entry.kind == ClimateSlotKind::PRESET) {
       const std::string &preset = climate_preset_modes[entry.index];
       nextion_display->set_component_text(button.name, climate_preset_icon(preset));
-      const optional<uint16_t> mode_color = climate_mode_active_color(entity.state);
-      if (preset == climate_preset_mode && mode_color.has_value()) {
-        // The active preset in the color of the active mode, so it stands out like it (#876)
-        nextion_display->set_component_font_color(button.font_color_path, mode_color.value());
-      } else {
-        // Theme colors from the display, so the button follows the light and dark themes
-        nextion_display->send_command_printf(
-            "%s.pco=%s", button.font_color_path,
-            (preset == climate_preset_mode) ? "color_pco_main" : "color_pco_secondary");
-      }  // if (active preset with a known mode)
       nextion_display->show_component(button.name);
     } else {
       nextion_display->hide_component(button.name);
     }  // if (mode, preset or not used)
   }  // for each slot
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+  climate_highlight_mode(climate_feedback.requested_mode.empty() ? entity.state : climate_feedback.requested_mode);
+#else   // NSPANEL_EASY_EDIT_FEEDBACK
+  climate_highlight_mode(entity.state);
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
 }
 
 void climate_presets_render(const SnapshotEntity &entity) {

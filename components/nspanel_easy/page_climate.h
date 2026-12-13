@@ -45,6 +45,9 @@ namespace hmi::climate {
  * Names have no page prefix: the page has local scope, and `vis` does not accept one.
  */
 
+constexpr HMIComponent DECREASE_TEMP = {"decrease_temp", 4};   ///< Lower the target temperature
+constexpr HMIComponent INCREASE_TEMP = {"increase_temp", 5};   ///< Raise the target temperature
+constexpr HMIComponent TARGET_SLIDER = {"climateslider", 41};  ///< Single target slider
 constexpr HMIComponent PRESET_BUTTON = {"preset_button", 51};  ///< Preset mode button (3 chars max)
 constexpr HMIComponent FAN_BUTTON = {"fan_button", 52};        ///< Fan mode button (3 chars max)
 
@@ -280,6 +283,36 @@ struct ClimateView {
  * @return The values for `set_climate`.
  */
 ClimateView climate_view(const SnapshotEntity &entity);
+
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+/// @brief Independent local edits on the Home Assistant climate page. Never used for the embedded thermostat.
+struct ClimateFeedback {
+  std::string entity;                  ///< Home Assistant climate currently displayed.
+  ClimateView reported;                ///< Last confirmed view to restore on timeout.
+  std::string reported_mode;           ///< Latest HVAC mode from a snapshot.
+  std::string requested_mode;          ///< Pending HVAC mode, empty when idle.
+  bool editing{false};                 ///< Hold the slider during the display's own delay before it sends the target.
+  optional<int32_t> requested_tenths;  ///< Pending single setpoint in tenths of a degree.
+};
+
+/// @brief Local edits and fallback values for the current Home Assistant climate.
+extern ClimateFeedback climate_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
+
+/**
+ * @brief Whether the single target text and slider may be redrawn from a report.
+ *
+ * With the opt-in edit feedback, a Home Assistant climate keeps the user's pending setpoint on display.
+ * Kept in C++ because lambdas with Jinja expressions cannot hold preprocessor lines.
+ * @return False while a local single-setpoint edit is pending; always true without the edit feedback.
+ */
+bool climate_target_redraw_allowed();
+
+/**
+ * @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
+ * @param mode Raw HVAC mode to highlight.
+ */
+void climate_highlight_mode(const std::string &mode);
 
 /**
  * @brief Draw the HVAC mode buttons of a Home Assistant climate: only its modes, the current one highlighted.

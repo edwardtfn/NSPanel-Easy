@@ -19,6 +19,11 @@
 #include "pages.h"
 #include "text.h"
 
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+#include "page_select.h"        // For select_feedback
+#include "page_popup_select.h"  // For popup_select_cache_entity
+#endif                          // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
+
 #ifdef NSPANEL_EASY_HW_DISPLAY
 #include "hw_display.h"
 #endif  // NSPANEL_EASY_HW_DISPLAY
@@ -184,6 +189,7 @@ struct ButtonSlot {
   char icon_attr[SUB_STATE_LEN];     ///< Last `icon` attribute, to detect changes
   uint32_t flash_until;              ///< End of a momentary flash, in millis(); 0 when none
   bool has_state_entity;             ///< A State Indicator Entity is bound
+  bool waiting_for_option;           ///< Redraw the value when the pending select tap expires.
   bool dirty;                        ///< Needs drawing
   bool page_render;                  ///< The next draw is a full page render (labels included)
 };
@@ -585,6 +591,14 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
 
   char bri[BUTTON_VALUE_MAX_BYTES + 1];  // A select's option, the longest value, and its terminator
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+  // The user can return before the subscription catches up. Never present a request as a confirmed value.
+  const auto *pending = select_feedback.option_for(entity_id);
+  slot.waiting_for_option = pending != nullptr && *pending != entity_state;
+  if (slot.waiting_for_option) {
+    strcpy(bri, "...");
+  }  // if (waiting for the selected option)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
 
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
            color, bri, YESNO(available));
@@ -650,6 +664,13 @@ void buttons_loop() {
   const uint32_t now = millis();
   for (uint16_t idx = 0; idx < BUTTON_PAGES * BUTTONS_PER_PAGE; ++idx) {
     ButtonSlot &slot = slots[idx];
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+    if (slot.waiting_for_option && (slot.main == 0 || slot.main > sub_count || sub_bindings == nullptr ||
+                                    select_feedback.option_for(sub_bindings[slot.main - 1].entity) == nullptr)) {
+      slot.waiting_for_option = false;
+      button_mark_dirty(slot);
+    }  // if (selection confirmed or timed out)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
     if (slot.flash_until != 0 && static_cast<int32_t>(now - slot.flash_until) >= 0) {
       slot.flash_until = 0;
       button_mark_dirty(slot);
@@ -730,6 +751,14 @@ void buttons_sub_render(const SubBinding &binding, const SubRuntime &rt, const c
   switch (role) {
     case '\0': {  // The entity's state
       slot.main = idx + 1;
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+      // An open picker confirms from snapshots, which may lag behind the button subscription.
+      if (!api_stale &&
+          !(current_page_id == get_page_id("popup_select") && popup_select_cache_entity == binding.entity) &&
+          strcmp(rt.state, "unknown") != 0 && strcmp(rt.state, "unavailable") != 0) {
+        select_feedback.confirm(binding.entity, rt.state);
+      }  // if (usable subscription update)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
       if (button_state_activation(binding.entity, slot.state_prev, rt.state)) {
         slot.flash_until = (millis() + BUTTON_MOMENTARY_MS) | 1;  // Never 0, which means no flash
       }
