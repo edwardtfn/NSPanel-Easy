@@ -9040,7 +9040,7 @@ actions:
           # JSON with the state, name and selected attributes of each entity in snapshot_roles.
           # "constructor" is always a JSON boolean, so Home Assistant never reads the text
           # as a Python literal and always passes it on as a string.
-          snapshot: >-
+          snapshot: &entity_snapshot_json >-
             {%- set ns = namespace(entities=[]) -%}
             {%- for role, entity in snapshot_roles.items() -%}
               {%- set valid = entity is string and entity.split(".") | count == 2 and states[entity] is not none -%}
@@ -9053,9 +9053,6 @@ actions:
                     {%- set ns_attributes.values = dict(ns_attributes.values, **{name: value.isoformat() if value is datetime else value}) -%}
                   {%- endif -%}
                 {%- endfor -%}
-              {%- endif -%}
-              {%- if page_constructor and current_page_from_sensor == pages.select and picker_labels is defined and picker_labels -%}
-                {%- set ns_attributes.values = dict(ns_attributes.values, option_labels=picker_labels) -%}
               {%- endif -%}
               {%- set ns.entities = ns.entities + [{
                     "role": role,
@@ -12189,18 +12186,35 @@ actions:
                                       select: ["options", "icon", "device_class"]
                                       input_select: ["options", "icon", "device_class"]
                                     select_option_labels: !input select_option_labels
-                                    # Keep labels parallel to the raw options, including gaps in a partial mapping.
-                                    picker_labels: >-
+                                    raw_snapshot: *entity_snapshot_json
+                                - alias: Send select snapshot with optional display labels
+                                  action: 'esphome.{{ action_prefix }}_entity_snapshot'
+                                  data:
+                                    snapshot: >-
                                       {%- set labels = select_option_labels.get(entity_id) if select_option_labels is mapping else none -%}
-                                      {%- set ns = namespace(items=[]) -%}
-                                      {%- if page_constructor and labels is mapping and labels and entity_id is string and "." in entity_id and states[entity_id] is not none -%}
-                                        {%- for option in state_attr(entity_id, "options") | default([], true) -%}
+                                      {%- set result = raw_snapshot -%}
+                                      {%- if page_constructor and labels is mapping and labels -%}
+                                        {#- Derive labels from the exact options being sent, even if the entity changes meanwhile. -#}
+                                        {%- set data = raw_snapshot | from_json -%}
+                                        {%- set main = data.entities[0] -%}
+                                        {%- set ns = namespace(items=[], matched=false) -%}
+                                        {%- for option in main.attributes.get("options", []) -%}
                                           {%- set label = labels.get(option) -%}
-                                          {%- set ns.items = ns.items + [label | trim if label is string else ""] -%}
+                                          {%- set text = label | trim if label is string else "" -%}
+                                          {%- set ns.items = ns.items + [text] -%}
+                                          {%- set ns.matched = ns.matched or text != "" -%}
                                         {%- endfor -%}
+                                        {%- if ns.matched -%}
+                                          {%- set attrs = dict(main.attributes, option_labels=ns.items) -%}
+                                          {%- set candidate = dict(data, entities=[dict(main, attributes=attrs)]) | to_json -%}
+                                          {#- The firmware rejects snapshots above ENTITY_SNAPSHOT_MAX_SIZE bytes. Keep raw options first. -#}
+                                          {%- if candidate.encode("utf-8") | length <= 8192 -%}
+                                            {%- set result = candidate -%}
+                                          {%- endif -%}
+                                        {%- endif -%}
                                       {%- endif -%}
-                                      {{ ns.items }}
-                                - *send_entity_snapshot
+                                      {{ result }}
+                                  continue_on_error: true
                             - alias: Timer page
                               conditions:
                                 - >-

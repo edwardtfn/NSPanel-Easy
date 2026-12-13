@@ -457,6 +457,7 @@ input_select.scene:
 
 Only the picker text changes. For example, tapping **制冷** still sends `cool` to Home Assistant.
 The panel keeps the original text for missing or blank labels. Give each option a distinct label so you can tell them apart.
+If adding the labels would exceed the 8192-byte snapshot limit, the picker falls back to the original option names.
 Labels are configured per panel and require both the updated Blueprint and ESPHome firmware.
 
 ## Actionable notifications
