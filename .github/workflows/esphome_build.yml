@@ -215,6 +215,13 @@ jobs:
           "$RUNNER_TEMP/esp-idf-size/bin/pip" install --quiet -r .github/requirements-esp-idf-size.txt
           "$RUNNER_TEMP/esp-idf-size/bin/python" .github/scripts/esphome_size_breakdown.py --name "$BUILD_NAME" \
             --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY"
+      # The Customizations build carries the sample translations of .test/esphome_common_customizations.yaml: checks the table
+      # generated for them and runs the lookups, compiled for the host, with and without it
+      - name: Test dynamic translations
+        if: matrix.firmware.name == 'Customizations'
+        env:
+          YAML_FILE: ${{ matrix.firmware.yaml-file }}
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # ESPHome Dev
@@ -249,6 +256,13 @@ jobs:
         run: |
           python3 .github/scripts/esphome_size_guard.py --name "$BUILD_NAME" \
             --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY"
+      # The Customizations build carries the sample translations of .test/esphome_common_customizations.yaml: checks the table
+      # generated for them and runs the lookups, compiled for the host, with and without it
+      - name: Test dynamic translations
+        if: matrix.firmware.name == 'Customizations'
+        env:
+          YAML_FILE: ${{ matrix.firmware.yaml-file }}
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # Pre-built firmware - ESPHome Latest

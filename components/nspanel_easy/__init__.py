@@ -10,6 +10,7 @@ Supported configuration keys
 - ``psram_clk_pin``            - GPIO number for the PSRAM clock signal.
 - ``psram_cs_pin``             - GPIO number for the PSRAM chip-select signal.
 - ``require_disarm_before_rearm`` - Gate re-arm on an explicit disarm first.
+- ``dynamic_translations``     - Display text of entity states (and select options), by entity ID.
 - ``on_setup``                 - Automation trigger fired once on device setup.
 - ``on_dump_config``           - Automation trigger fired on config dump.
 """
@@ -23,7 +24,9 @@ from esphome.const import (CONF_ID, CONF_TRIGGER_ID)
 from esphome.core import CORE, coroutine_with_priority
 import esphome.codegen as cg
 import esphome.config_validation as cv
+from esphome.helpers import cpp_string_escape
 import logging
+import re
 
 AUTO_LOAD = ["json"]  # Entity snapshots from the Blueprint are JSON (entity_snapshot.cpp)
 CODEOWNERS = ["@edwardtfn"]
@@ -34,6 +37,7 @@ nspanel_easy_ns = cg.esphome_ns.namespace('nspanel_easy')
 
 CONF_DECIMAL_SEPARATOR_ID = "decimal_separator_id"
 CONF_DETAILED_ENTITY_ID = "detailed_entity_id"
+CONF_DYNAMIC_TRANSLATIONS = "dynamic_translations"
 CONF_NEXTION_ID = "nextion_id"
 CONF_ON_DUMP_CONFIG = "on_dump_config"
 CONF_ON_SETUP = "on_setup"
@@ -43,6 +47,81 @@ PSRAM_CS_PIN = "psram_cs_pin"
 REQUIRE_DISARM_BEFORE_REARM = "require_disarm_before_rearm"
 
 NSPanelEasyComponent = nspanel_easy_ns.class_("NSPanelEasyComponent", cg.Component)
+_ENTITY_ID_RE = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")  # Used with fullmatch (no trailing newline)
+
+
+def _translation_state(key):
+    """Return the raw state a ``dynamic_translations`` key stands for.
+
+    YAML reads unquoted ``on``/``off`` (and ``yes``/``no``, ``true``/``false``) as booleans.
+    Home Assistant reports binary states as ``on``/``off``, so booleans are mapped to those;
+    numbers (e.g. a select option ``1``) are used as their text. Passed through a substitution
+    (the supported way to set it), a boolean key arrives as the text ``True`` or ``False``, which
+    Home Assistant never uses as a state, so those texts are mapped the same way.
+
+    Args:
+        key: A key of an entity's mapping, as YAML loaded it.
+
+    Returns:
+        The raw state as text.
+
+    Raises:
+        cv.Invalid: When the key is empty or not a scalar.
+    """
+    if isinstance(key, bool):
+        return "on" if key else "off"
+    if key in ("True", "False"):  # A boolean key, as a substitution passes it on
+        return "on" if key == "True" else "off"
+    if isinstance(key, (int, float)):
+        return str(key)
+    if isinstance(key, str) and key != "":
+        return key
+    raise cv.Invalid(f"Invalid state '{key}': use the state (or select option) exactly as Home Assistant shows it")
+
+
+def _validate_dynamic_translations(value):
+    """Validate the ``dynamic_translations`` mapping and flatten it into sorted entries.
+
+    Expected format: ``{entity_id: {state: text}}``. Entity IDs must look like Home Assistant
+    entity IDs (``domain.object_id``). Texts must be non-empty strings; a boolean text (e.g. an
+    unquoted ``Yes``, which arrives as ``True`` through a substitution) is rejected, as YAML has
+    already changed it.
+
+    Args:
+        value: The value of ``dynamic_translations`` (an empty mapping, or ``None``, disables it).
+
+    Returns:
+        A list of ``(entity_id, state, text)`` tuples, sorted by entity ID and state, as the
+        firmware's lookup expects.
+
+    Raises:
+        cv.Invalid: When the mapping does not follow the format above.
+    """
+    if value is None or value == "":
+        return []
+    if not isinstance(value, dict):
+        raise cv.Invalid("dynamic_translations must be a mapping of entity IDs to their translated states")
+    entries = []
+    for entity_id, states in value.items():
+        if not isinstance(entity_id, str) or not _ENTITY_ID_RE.fullmatch(entity_id):
+            raise cv.Invalid(f"dynamic_translations: '{entity_id}' is not a valid entity ID (e.g. 'select.room_mode')")
+        if not isinstance(states, dict) or not states:
+            raise cv.Invalid(f"dynamic_translations: '{entity_id}' must map its states to texts, e.g. 'cool: Cooling'")
+        seen = set()
+        for key, text in states.items():
+            state = _translation_state(key)
+            if state in seen:
+                raise cv.Invalid(f"dynamic_translations: state '{state}' of '{entity_id}' is defined twice")
+            seen.add(state)
+            # A boolean text (e.g. an unquoted Yes), also as the text a substitution turns it into
+            if isinstance(text, bool) or text in ("True", "False"):
+                raise cv.Invalid(f"dynamic_translations: quote the text of '{entity_id}' state '{state}', YAML read it as {text}")
+            if isinstance(text, (dict, list)) or text is None or str(text) == "":
+                raise cv.Invalid(f"dynamic_translations: the text of '{entity_id}' state '{state}' must be a non-empty text")
+            entries.append((entity_id, state, str(text)))
+    return sorted(entries, key=lambda entry: (entry[0].encode("utf-8"), entry[1].encode("utf-8")))
+
+
 SetupTrigger = nspanel_easy_ns.class_("SetupTrigger", automation.Trigger.template())
 DumpConfigTrigger = nspanel_easy_ns.class_("DumpConfigTrigger", automation.Trigger.template())
 
@@ -50,6 +129,7 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional(CONF_ID, default="nspanel_easy_component"): cv.declare_id(NSPanelEasyComponent),
     cv.Required(CONF_DECIMAL_SEPARATOR_ID): cv.use_id(globals_component.GlobalsComponent),
     cv.Required(CONF_DETAILED_ENTITY_ID): cv.use_id(text_sensor.TextSensor),
+    cv.Optional(CONF_DYNAMIC_TRANSLATIONS, default={}): _validate_dynamic_translations,
     cv.Required(CONF_NEXTION_ID): cv.use_id(nextion.Nextion),
     cv.Optional(CONF_ON_SETUP): automation.validate_automation(
         {
@@ -114,6 +194,8 @@ async def to_code(config):
     - Emits a deprecation warning when the Arduino framework is in use.
     - Forwards optional PSRAM pin settings to the ESP-IDF sdkconfig.
     - Defines ``USE_REQUIRE_DISARM_BEFORE_REARM`` when requested
+    - Writes the ``dynamic_translations`` table into flash and defines ``USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS``,
+      only when it has entries
     - Unconditionally defines ``USE_NSPANEL_EASY`` plus the global ``esphome::nspanel_easy`` namespace alias.
 
     Args:
@@ -158,6 +240,21 @@ async def to_code(config):
 
     if REQUIRE_DISARM_BEFORE_REARM in config and config[REQUIRE_DISARM_BEFORE_REARM]:
         cg.add_define("USE_REQUIRE_DISARM_BEFORE_REARM")
+
+    translations = config.get(CONF_DYNAMIC_TRANSLATIONS, [])
+    if translations:
+        # An empty C++ array is not allowed, so the table (and its define) exists only with entries
+        rows = ",\n".join(
+            f"    {{{cpp_string_escape(entity_id)}, {cpp_string_escape(state)}, {cpp_string_escape(text)}}}"
+            for entity_id, state, text in translations
+        )
+        cg.add_define("USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS")
+        cg.add_global(cg.RawStatement(
+            "namespace esphome::nspanel_easy {\n"
+            f"const DynamicTranslation DYNAMIC_TRANSLATIONS[] = {{\n{rows}\n}};\n"
+            f"const size_t DYNAMIC_TRANSLATIONS_COUNT = {len(translations)};\n"
+            "}  // namespace esphome::nspanel_easy"
+        ))
 
     cg.add_define("USE_NSPANEL_EASY")
     cg.add_global(cg.RawExpression("using namespace esphome::nspanel_easy"))

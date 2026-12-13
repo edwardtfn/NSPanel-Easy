@@ -59,6 +59,10 @@ markdownlint-cli2 --config .rules/.markdownlint.jsonc "**/*.md"
 
 # Compile one of the CI test configurations
 esphome compile .test/esphome_idf_basic.yaml
+
+# Dynamic translations: validation unit tests, then the generated table and lookups (after generating the Customizations build)
+python3 .github/scripts/dynamic_translations_tests.py validator
+.github/scripts/dynamic_translations_tests.sh .test  # Needs g++
 ```
 
 CI builds every configuration in `.test/` against ESPHome latest and dev, except `esphome_idf_qemu.yaml`.
