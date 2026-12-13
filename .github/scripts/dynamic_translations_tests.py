@@ -229,15 +229,16 @@ def compile_and_run(work_dir: str, name: str, source: str, with_table: bool) -> 
     with open(test_cpp, "w", encoding="utf-8") as file:
         file.write(source)
     binary = os.path.join(work_dir, name, "test")
-    # Argument lists, never a shell: the paths come from this repository and a temporary directory
-    build = subprocess.run(
+    # Argument lists, never a shell: the paths come from this repository and a temporary directory (opengrep's
+    # subprocess audit rules are false positives here, reviewed in PR #947)
+    build = subprocess.run(  # nosemgrep
         ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", f"-I{include_dir}", f"-I{COMPONENT_DIR}",
          test_cpp, TRANSLATIONS_CPP, "-o", binary],
         capture_output=True, text=True, check=False)
     if build.returncode != 0:
         print(f"FAIL {name}: compilation failed\n{build.stdout}{build.stderr}")
         return False
-    run = subprocess.run([binary], capture_output=True, text=True, check=False)
+    run = subprocess.run([binary], capture_output=True, text=True, check=False)  # nosemgrep
     print(run.stdout, end="")
     if run.returncode != 0:
         print(f"FAIL {name}: {run.returncode} check(s) failed\n{run.stderr}")
