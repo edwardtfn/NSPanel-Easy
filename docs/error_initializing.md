@@ -55,6 +55,9 @@ The lines roughly follow the order of a normal start, from the display down to t
 | **Icon names** (**Icons** in portrait) | The [icon names](api_subscribe.md#api_subscribe_icon_names) received from the Blueprint. | Still arriving (orange), or the panel gave up asking (red): then touch it to retry. |
 | **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
 
+A firmware not built from a release (e.g. from `dev`) shows the commit of its source after the version on the **Firmware** line,
+like `2026.12.0+3021766`.
+
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).
 If the display does not respond at the configured rate within a couple of minutes of boot,

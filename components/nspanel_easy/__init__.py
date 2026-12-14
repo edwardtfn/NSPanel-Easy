@@ -26,7 +26,9 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.helpers import cpp_string_escape
 import logging
+from pathlib import Path
 import re
+import subprocess
 
 AUTO_LOAD = ["json"]  # Entity snapshots from the Blueprint are JSON (entity_snapshot.cpp)
 CODEOWNERS = ["@edwardtfn"]
@@ -48,6 +50,36 @@ REQUIRE_DISARM_BEFORE_REARM = "require_disarm_before_rearm"
 
 NSPanelEasyComponent = nspanel_easy_ns.class_("NSPanelEasyComponent", cg.Component)
 _ENTITY_ID_RE = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")  # Used with fullmatch (no trailing newline)
+_COMMIT_RE = re.compile(r"[0-9a-f]{7,40}")  # Used with fullmatch on the abbreviated commit hash
+
+
+def _source_commit():
+    """Return the abbreviated commit hash of the source this component was built from.
+
+    ESPHome fetches a ``git`` external component into a clone checked out at the requested ``ref``,
+    and a local source is usually a clone too, so the commit tells exactly which code a build is made of,
+    even when the ``ref`` is a branch (issue #960).
+
+    Returns:
+        The abbreviated commit hash, or ``None`` when the source is not a git clone or git is not available.
+    """
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short=7", "HEAD"],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as err:
+        _LOGGER.debug("Source commit not available: %s", err)
+        return None
+    commit = result.stdout.strip()
+    if result.returncode != 0 or not _COMMIT_RE.fullmatch(commit):
+        _LOGGER.debug("Source commit not available: %s", result.stderr.strip())
+        return None
+    return commit
 
 
 def _translation_state(key):
@@ -196,6 +228,7 @@ async def to_code(config):
     - Defines ``USE_REQUIRE_DISARM_BEFORE_REARM`` when requested
     - Writes the ``dynamic_translations`` table into flash and defines ``USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS``,
       only when it has entries
+    - Defines ``NSPANEL_EASY_SOURCE_COMMIT`` with the commit of the source, when it is known
     - Unconditionally defines ``USE_NSPANEL_EASY`` plus the global ``esphome::nspanel_easy`` namespace alias.
 
     Args:
@@ -255,6 +288,10 @@ async def to_code(config):
             f"const size_t DYNAMIC_TRANSLATIONS_COUNT = {len(translations)};\n"
             "}  // namespace esphome::nspanel_easy"
         ))
+
+    commit = _source_commit()
+    if commit:
+        cg.add_define("NSPANEL_EASY_SOURCE_COMMIT", commit)
 
     cg.add_define("USE_NSPANEL_EASY")
     cg.add_global(cg.RawExpression("using namespace esphome::nspanel_easy"))

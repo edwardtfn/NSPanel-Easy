@@ -165,6 +165,11 @@ script:
           // Report ESPHome
           ESP_LOGCONFIG("${TAG_VERSIONING}", "ESPHome:");
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Version: ${version}");
+          #ifdef NSPANEL_EASY_SOURCE_COMMIT
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Source: ${ref_name} (" NSPANEL_EASY_SOURCE_COMMIT ")");
+          #else   // Source commit not known
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Source: ${ref_name}");
+          #endif  // NSPANEL_EASY_SOURCE_COMMIT
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Compiler: %s", ESPHOME_VERSION);
 
           // Report framework
