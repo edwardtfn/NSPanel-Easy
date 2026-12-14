@@ -788,7 +788,7 @@
 - id: media_player_volume_slider_inactive
   note: "Volume slider - track (inactive/gray)"
   dark: 30
-  light: null
+  light: 16
   landscape:
     src: media_player/media_player_volume_slider_inactive_landscape.png
     coordinates: "143,271"
@@ -800,7 +800,7 @@
 - id: media_player_volume_slider_active
   note: "Volume slider - filled part (active/blue)"
   dark: 31
-  light: null
+  light: 32
   landscape:
     src: media_player/media_player_volume_slider_active_landscape.png
     coordinates: "143,271"
@@ -812,7 +812,7 @@
 - id: media_player_progress_bar_inactive
   note: "Progress bar - background (inactive/gray)"
   dark: 65
-  light: null
+  light: 136
   landscape:
     src: media_player/media_player_progress_bar_inactive_landscape.png
     coordinates: "14,218"
@@ -824,7 +824,7 @@
 - id: media_player_progress_bar_active
   note: "Progress bar - progress (active/blue)"
   dark: 66
-  light: null
+  light: 137
   landscape:
     src: media_player/media_player_progress_bar_active_landscape.png
     coordinates: "14,218"
@@ -1228,21 +1228,9 @@
 # -----------------------------------------------------------------------------
 # Unused / placeholders
 # -----------------------------------------------------------------------------
-- id: unused_16
-  note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
-  dark: 16
-  light: null
-  copy: true
-  placeholder: true
 - id: unused_18
   note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
   dark: 18
-  light: null
-  copy: true
-  placeholder: true
-- id: unused_32
-  note: "Unused - was the splash / boot screen until the status page got a plain background (#832)."
-  dark: 32
   light: null
   copy: true
   placeholder: true
