@@ -112,6 +112,7 @@ nav:
       - Localization: localization.md
       - Network: network.md
       - Customization: customization.md
+      - Custom backgrounds: custom_tft.md
       - Pin customization: pins_customization.md
       - Hardware UART: hw_uart.md
   - Add-ons:

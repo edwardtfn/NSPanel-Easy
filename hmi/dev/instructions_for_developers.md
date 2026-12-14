@@ -226,6 +226,16 @@ up to 2 per channel, transparency included (ImageMagick versions round different
 When a picture changes, change its source in `hmi/dev/pics` (or `mapping.yaml`), run `generate_images.sh`,
 and bring the result into the display source with `python3 hmi/dev/scripts/pics_check.py --update`.
 
+The project's own "Build custom TFT" workflow (`.github/workflows/custom_tft.yml`, for users' forks, see
+[Custom backgrounds and pictures](../../docs/custom_tft.md)) builds each release from its tag with the release's own tools,
+so it relies on the same interface, plus:
+
+- `hmi/dev/scripts/pics_check.py --update` replacing the display pictures that differ from the generated ones,
+  and printing `source updated` for each of them.
+- `hmi/dev/scripts/hmi_build.sh nspanel_landscape nspanel_portrait` building `hmi/nspanel_landscape.tft`,
+  `hmi/nspanel_landscape_left.tft` and `hmi/nspanel_portrait.tft`, and `hmi/nspanel_blank.tft` committed at the release tag.
+- `.github/requirements-pictures.txt` holding the Python packages of the picture tools.
+
 ### Reporting to ESPHome
 
 Report events to ESPHome with the Nextion custom protocol, handled by ESPHome's `on_custom_*` triggers
