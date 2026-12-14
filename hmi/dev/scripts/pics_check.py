@@ -16,8 +16,10 @@ Usage:
     pics_check.py [--update] [orientation ...]   (default: landscape portrait)
 
 With --update, the source pictures that differ are replaced by the generated
-ones, keeping their image mode, so a change in the generator can be brought
-into the display source.
+ones, so a change in the generator can be brought into the display source.
+Each keeps its image mode when that mode can hold the generated picture
+(e.g. a grayscale picture stays grayscale), and becomes RGB or RGBA otherwise
+(e.g. a custom coloured picture replacing a grayscale one).
 """
 import argparse
 import os
