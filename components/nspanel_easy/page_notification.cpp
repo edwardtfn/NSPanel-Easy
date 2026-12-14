@@ -23,6 +23,7 @@ NotificationOptions notification_options_next;
 NotificationOptions notification_options;
 uint32_t notification_serial = 0;
 uint32_t notification_shown_ms = 0;
+bool notification_page_reached = false;
 
 bool notification_sound_duration_reached() {
   const uint32_t duration_ms = static_cast<uint32_t>(notification_options.sound_duration) * 1000;

@@ -46,6 +46,10 @@ extern uint32_t notification_serial;
 /// Time (`millis()`) the current notification was shown, to stop its repeated sound after `sound_duration`.
 extern uint32_t notification_shown_ms;
 
+/// The display reported the notification page since the current notification was shown. Until then, a page report
+/// still on its way from before (another page) is not the user leaving the page, so it does not end the alerts.
+extern bool notification_page_reached;
+
 /**
  * @brief Check whether the repeated sound of the current notification has played for its whole duration.
  * @return true when the notification has a sound duration and that time has passed since it was shown.
