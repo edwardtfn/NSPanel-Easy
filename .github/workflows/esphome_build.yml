@@ -80,7 +80,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request'
           || (github.event_name == 'push' && steps.sizes_commit.outputs.commit != '')
-        uses: step-security/changed-files@v47.0.5
+        uses: step-security/changed-files@v47.0.6
         with:
           base_sha: ${{ steps.sizes_commit.outputs.commit }}
           files: |
