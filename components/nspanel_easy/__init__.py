@@ -58,15 +58,26 @@ def _source_commit():
 
     ESPHome fetches a ``git`` external component into a clone checked out at the requested ``ref``,
     and a local source is usually a clone too, so the commit tells exactly which code a build is made of,
-    even when the ``ref`` is a branch (issue #960).
+    even when the ``ref`` is a branch (issue #960). When the component's files differ from that commit
+    (a local source with changes), ``-dirty`` is appended, so the commit is not taken for the code built.
 
     Returns:
         The abbreviated commit hash, or ``None`` when the source is not a git clone or git is not available.
     """
+    component_dir = Path(__file__).resolve().parent
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--short=7", "HEAD"],
-            cwd=Path(__file__).resolve().parent,
+            cwd=component_dir,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        # Only the component's own files: the rest of a clone does not change the code it builds
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--", "."],
+            cwd=component_dir,
             capture_output=True,
             text=True,
             timeout=10,
@@ -79,6 +90,11 @@ def _source_commit():
     if result.returncode != 0 or not _COMMIT_RE.fullmatch(commit):
         _LOGGER.debug("Source commit not available: %s", result.stderr.strip())
         return None
+    if status.returncode != 0:
+        _LOGGER.debug("Source status not available: %s", status.stderr.strip())
+        return None
+    if status.stdout.strip():
+        return f"{commit}-dirty"
     return commit
 
 

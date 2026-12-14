@@ -449,7 +449,8 @@ script:
             const std::string differs = firmware + ", TFT differs";
             show(2, STATUS_WARN, differs.size() <= line_chars ? differs : firmware);
           } else {
-            // The first form that fits the line: the long one only fits in landscape (not a dev build of ESPHome)
+            // The first form that fits the line: the long one only fits in landscape, and up to the 32 bytes of the
+            // line (not a dev build of ESPHome)
             const std::string full = firmware + ", ESPHome " ESPHOME_VERSION;
             const std::string short_form = firmware + " / " ESPHOME_VERSION;
             if (!portrait and full.size() <= line_chars) {

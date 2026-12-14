@@ -56,7 +56,7 @@ The lines roughly follow the order of a normal start, from the display down to t
 | **Blueprint** | The Blueprint version and its settings: `complete`, `receiving`, `waiting` or `gave up`. | Not complete yet (orange), no answer (red), or given up (red): then touch it to retry. |
 
 A firmware not built from a release (e.g. from `dev`) shows the commit of its source after the version on the **Firmware** line,
-like `2026.12.0+3021766`.
+like `2026.12.0+3021766` (with `-dirty` after it when built from a local copy with changes).
 
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).
