@@ -127,6 +127,8 @@ packages:
 ```
 
 - `dev` changes often. `refresh: 300s` makes ESPHome download the newest `dev` when you install after 5 minutes or more since the last download.
+- The **Firmware** line of the [status page](error_initializing.md) shows the commit the firmware was built from after the version
+  (e.g. `2026.12.0+3021766`), so you can tell which `dev` code a panel runs. It is the commit of the external component, so it needs `ref_name: dev`.
 - If you build from a fork, set `url:` to your fork, add `ref_url:` with your fork's URL to the substitutions,
   point `nextion_update_base_url` to your fork's `hmi` folder (e.g. `https://raw.githubusercontent.com/<your-user>/NSPanel-Easy/dev/hmi`),
   and keep your fork up to date with `dev`.
