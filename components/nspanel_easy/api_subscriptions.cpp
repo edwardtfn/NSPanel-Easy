@@ -723,6 +723,29 @@ static uint8_t sub_local_source_of(const SubBinding &binding) {
 bool sub_binding_is_local(const SubBinding &binding) { return sub_local_source_of(binding) < SUB_LOCAL_COUNT; }
 
 /**
+ * @brief Find a persisted appearance slot whose target no longer has a local binding.
+ *
+ * A local binding moved to another target (e.g. from one chip to another) leaves its old slot behind.
+ *
+ * @return The slot index, or SUB_LOCAL_LOOKS when every slot belongs to a current local binding.
+ */
+static uint8_t sub_local_look_find_obsolete() {
+  for (uint8_t slot = 0; slot < SUB_LOCAL_LOOKS; ++slot) {
+    const SubLocalLook &look = sub_local_looks.looks[slot];
+    bool in_use = false;
+    for (uint16_t idx = 0; idx < sub_count && !in_use; ++idx) {
+      const SubBinding &binding = sub_bindings[idx];
+      in_use = strcmp(binding.page, look.page) == 0 && strcmp(binding.component, look.component) == 0 &&
+               sub_binding_is_local(binding);
+    }  // for each binding
+    if (!in_use) {
+      return slot;
+    }  // if (obsolete)
+  }  // for each slot
+  return SUB_LOCAL_LOOKS;
+}
+
+/**
  * @brief Store the appearance of a local binding, when it changed.
  *
  * @param idx Index of the binding.
@@ -735,6 +758,9 @@ static void sub_local_look_store(uint16_t idx) {
   if (slot >= SUB_LOCAL_LOOKS) {
     slot = sub_local_look_find("", "");  // A free slot
   }  // if (not stored yet)
+  if (slot >= SUB_LOCAL_LOOKS) {
+    slot = sub_local_look_find_obsolete();  // The slot of a target that no longer has a local binding
+  }  // if (no free slot)
   if (slot >= SUB_LOCAL_LOOKS) {
     ESP_LOGW(TAG, "%s.%s: more than %" PRIu8 " local bindings; its appearance is not kept over restarts", binding.page,
              binding.component, SUB_LOCAL_LOOKS);
