@@ -209,13 +209,22 @@ They rely on the following, so treat it as a stable interface and announce any c
 
 - `hmi/nspanel_landscape.hmi` and `hmi/nspanel_portrait.hmi` as the HMI sources.
 - `hmi/dev/pics/background/background_<theme>_<orientation>.png` as the background sources,
-  with `<theme>` as `dark`, `light` or `splash` and `<orientation>` as `landscape` or `portrait`.
+  with `<theme>` as `dark` or `light` and `<orientation>` as `landscape` or `portrait`.
+  The `splash` backgrounds are no longer used, since the status page has a plain background (#832);
+  their files are kept for the tools that still write them.
   Backgrounds are opaque PNG files, 480x320 for landscape and 320x480 for portrait.
 - `hmi/dev/pics/generate_images.sh <orientation>` generating `hmi/dev/pics/<orientation>/<slot>.png`,
   where `<slot>` is the picture id in the HMI file, numbered without gaps from `0`.
   The script must run from a complete checkout, as it also reads `hmi/dev/pics/mapping.yaml` and the source images,
   and exits with a non-zero status if any picture fails to generate.
 - `hmi/dev/pics/misc/placeholder.png` as the filler for unused slots.
+
+The generated pictures must stay the pictures of the display source (`hmi/src/*/pictures`),
+or these tools would silently revert display changes in their builds.
+The "Validate pictures" workflow checks it with `hmi/dev/scripts/pics_check.py`, which accepts differences of
+up to 2 per channel, transparency included (ImageMagick versions round differently).
+When a picture changes, change its source in `hmi/dev/pics` (or `mapping.yaml`), run `generate_images.sh`,
+and bring the result into the display source with `python3 hmi/dev/scripts/pics_check.py --update`.
 
 ### Reporting to ESPHome
 
