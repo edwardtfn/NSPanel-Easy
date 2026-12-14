@@ -71,18 +71,6 @@
     src: background/background_light_landscape.png
   portrait:
     src: background/background_light_portrait.png
-- id: splash
-  note: "Splash / boot screen"
-  dark: 32
-  light: 32
-  landscape:
-    src: background/background_splash_landscape.png
-    coordinates: "0,0"
-    dimensions: "480x320"
-  portrait:
-    src: background/background_splash_portrait.png
-    coordinates: "0,0"
-    dimensions: "320x480"
 
 # -----------------------------------------------------------------------------
 # Buttons page
@@ -347,10 +335,10 @@
   light: 75
   landscape:
     coordinates: "183,67"
-    dimensions: "83x233"
+    dimensions: "85x235"
   portrait:
     coordinates: "119,143"
-    dimensions: "83x233"
+    dimensions: "85x235"
 - id: fan_slider_inactive
   src: fan/fan_slider_inactive.png
   note: "Fan slider - inactive state"
@@ -358,10 +346,10 @@
   light: 74
   landscape:
     coordinates: "183,67"
-    dimensions: "83x233"
+    dimensions: "85x235"
   portrait:
     coordinates: "119,143"
-    dimensions: "83x233"
+    dimensions: "85x235"
 
 - id: fan_mode_1_active
   src: fan/fan_mode_active.png
@@ -1209,6 +1197,12 @@
 - id: unused_31
   note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
   dark: 31
+  light: null
+  copy: true
+  placeholder: true
+- id: unused_32
+  note: "Unused - was the splash / boot screen until the status page got a plain background (#832)."
+  dark: 32
   light: null
   copy: true
   placeholder: true

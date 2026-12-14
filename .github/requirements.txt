@@ -9,6 +9,8 @@
 #     and PyYAML and Jinja2 for the equivalence tests .github/scripts/test_*.py)
 #   - .github/workflows/validate_yamllint.yml
 #   - .github/workflows/validate_python.yml (flake8)
+#   - .github/workflows/validate_pictures.yml (Pillow and PyYAML for hmi/dev/scripts/pics_check.py
+#     and hmi/dev/pics/generate_images.sh)
 #
 # Note: ESPHome itself is intentionally absent — its version is resolved
 # dynamically by the workflow (latest/dev tracks) and must not be pinned.
@@ -18,5 +20,6 @@
 
 flake8==7.5.0
 jinja2==3.1.6
+pillow==13.0.0
 yamllint==1.38.0
 pyyaml==6.0.4
