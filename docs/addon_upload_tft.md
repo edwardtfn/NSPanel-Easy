@@ -274,8 +274,8 @@ and override `nextion_update_base_url` instead of `nextion_update_url`. This kee
    Press **Update TFT display** on the device's page in Home Assistant only if the automatic upload is disabled or did not happen.
 5. Every time you update the firmware, first download the TFT files of the new version to the same folder, replacing the old ones, and only then install the firmware.
    The firmware version is not part of the local URL, so the files must match the version being installed.
-   For a TFT of another version, the automatic upload runs at most 3 times per firmware version: if it uploads old files, replace them and press **Update TFT display**.
-   A TFT older than the minimum version the firmware requires is uploaded again at every start, until the files are replaced.
+   The automatic upload runs at most 3 times per firmware version, also for a TFT older than the minimum version the firmware requires,
+   and not again after a successful upload: if it uploads old files, replace them and press **Update TFT display**.
 
 ```yaml
 substitutions:
@@ -311,12 +311,13 @@ When `upload_tft_automatically` is set to `true` (the default), the device will:
    (`upload_tft_wait_ms_after_setup`) after display setup completes.
 5. Automatically start the TFT upload.
 
-A TFT older than the minimum version required by the firmware is always updated.
-A TFT that only differs from the firmware version, but still meets that minimum,
-is updated at most 3 times for each firmware version, and not again after a successful
+A TFT is updated at most 3 times for each firmware version, and not again after a successful
 upload for that firmware version. This keeps a TFT that never matches the firmware
 (e.g. a custom TFT set with `nextion_update_url`, or one uploaded manually) from
-being uploaded on every boot. Updating the firmware starts the count again, and the
+being uploaded on every boot, and a download that keeps failing from restarting the panel in a loop.
+This also applies to a TFT older than the minimum version required by the firmware: if it is still
+below that version after the automatic uploads, the log shows an error; check that the TFT URL serves the
+firmware's version, then press **Update TFT display**. Updating the firmware starts the count again, and the
 "Update TFT display" button always uploads, whatever the count.
 
 A TFT built from the `dev` branch carries the development version `9999.99.9` and is never

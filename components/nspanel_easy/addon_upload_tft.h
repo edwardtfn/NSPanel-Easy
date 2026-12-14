@@ -42,8 +42,9 @@ bool tft_auto_upload_allowed(const char *firmware_version);
  * @param completed        true for a successful upload (automatic or manual), which ends the automatic
  *                         updates for this firmware version; false for the start of an automatic upload,
  *                         which counts one attempt.
+ * @return true when the record was stored in flash.
  */
-void tft_auto_upload_register(const char *firmware_version, bool completed);
+bool tft_auto_upload_register(const char *firmware_version, bool completed);
 
 }  // namespace esphome::nspanel_easy
 

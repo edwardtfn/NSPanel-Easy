@@ -215,9 +215,10 @@ script:
             // restarts the panel, so without a limit it would restart in a loop
             if (!tft_auto_upload_allowed("${version}")) {
               if (below_min_version) {
-                ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT v${min_tft_version} is required, but the automatic upload failed "
-                                              "for this firmware version; check the TFT URL, then press "
-                                              "'Update TFT display' to try again");
+                ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT v${min_tft_version} is required, but the display reports '%s' after "
+                                              "the automatic uploads for this firmware version; check that the TFT "
+                                              "URL serves this version, then press 'Update TFT display'",
+                                              version_tft->state.c_str());
               } else {
                 ESP_LOGW("${TAG_UPLOAD_TFT}", "TFT version '%s' differs from the firmware, but it was already "
                                               "uploaded for this firmware version; press 'Update TFT display' to "
@@ -225,7 +226,12 @@ script:
               }  // if (below_min_version)
               return;
             }  // if (!tft_auto_upload_allowed)
-            tft_auto_upload_register("${version}", false);
+            // An upload that is not counted could restart the panel in a loop
+            if (!tft_auto_upload_register("${version}", false)) {
+              ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT upload not started: its attempt could not be stored; "
+                                            "press 'Update TFT display' to upload it");
+              return;
+            }  // if (attempt not stored)
 
             ESP_LOGI("${TAG_UPLOAD_TFT}", "Auto updating TFT from '%s' to '${version}'", version_tft->state.c_str());
             upload_tft->execute("");
