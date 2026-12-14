@@ -51,7 +51,7 @@ def compare(generated_path: str, source_path: str) -> str:
     difference = ImageChops.difference(generated, source)
     largest = max(high for _low, high in difference.getextrema())
     if largest > TOLERANCE:
-        return f"content differs by up to {largest} in {difference.getbbox()}"
+        return f"content differs by up to {largest} in {difference.getbbox(alpha_only=False)}"
     # end if content
     return ""
 
