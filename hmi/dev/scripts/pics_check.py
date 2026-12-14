@@ -10,7 +10,7 @@ round) would be silently reverted in their builds.
 Run generate_images.sh for each orientation first. Each generated slot is then
 compared with hmi/src/<project>/pictures/picture-<slot>.png. ImageMagick
 versions round a few colour values differently, so differences up to
-TOLERANCE in a colour channel are accepted.
+TOLERANCE in a channel (colours and alpha) are accepted.
 
 Usage:
     pics_check.py [--update] [orientation ...]   (default: landscape portrait)
@@ -25,7 +25,7 @@ import sys
 
 from PIL import Image, ImageChops
 
-# Largest difference accepted in a colour channel (ImageMagick rounding)
+# Largest difference accepted in a channel (ImageMagick rounding)
 TOLERANCE = 2
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
@@ -41,9 +41,10 @@ PROJECTS = {
 
 def compare(generated_path: str, source_path: str) -> str:
     """Returns why the two pictures differ, or an empty string when they match."""
+    # RGBA, as the TFT keeps the transparency of a picture, not only its colours
     with Image.open(generated_path) as generated_file, Image.open(source_path) as source_file:
-        generated = generated_file.convert("RGB")
-        source = source_file.convert("RGB")
+        generated = generated_file.convert("RGBA")
+        source = source_file.convert("RGBA")
     if generated.size != source.size:
         return f"size {generated.size[0]}x{generated.size[1]}, source has {source.size[0]}x{source.size[1]}"
     # end if size
@@ -56,19 +57,29 @@ def compare(generated_path: str, source_path: str) -> str:
 
 
 def update(generated_path: str, source_path: str) -> None:
-    """Replaces the source picture with the generated one, in the source picture's mode."""
+    """Replaces the source picture with the generated one, in the source picture's mode,
+    or in RGBA when the generated picture has transparency the source mode cannot hold."""
     with Image.open(source_path) as source_file:
         mode = source_file.mode
     with Image.open(generated_path) as generated_file:
-        generated_file.convert(mode).save(source_path)
+        generated = generated_file.convert("RGBA")
+    if mode not in ("RGBA", "LA") and generated.getchannel("A").getextrema()[0] < 255:
+        mode = "RGBA"
+    # end if transparency
+    generated.convert(mode).save(source_path)
 
 
-def check(orientation: str, apply: bool) -> int:
-    """Compares every slot of one orientation and returns the number of differences."""
+def check(orientation: str, apply: bool) -> tuple:
+    """Compares every slot of one orientation.
+
+    Returns (differences, unfixable): every difference found, and those --update
+    cannot repair (a slot not generated, a generated picture without a slot).
+    """
     generated_dir = os.path.join(PICS_DIR, orientation)
     pictures_dir = os.path.join(SRC_DIR, PROJECTS[orientation], "pictures")
     sources = sorted(name for name in os.listdir(pictures_dir) if name.endswith(".png"))
     problems = 0
+    unfixable = 0
 
     for name in sources:
         slot = int(name[len("picture-"):-len(".png")])
@@ -77,6 +88,7 @@ def check(orientation: str, apply: bool) -> int:
         if not os.path.isfile(generated_path):
             print(f"{orientation} {slot}: not generated")
             problems += 1
+            unfixable += 1
             continue
         # end if not generated
         reason = compare(generated_path, source_path)
@@ -97,8 +109,9 @@ def check(orientation: str, apply: bool) -> int:
     if extra > 0:
         print(f"{orientation}: {extra} generated picture(s) without a slot in the display source")
         problems += 1
+        unfixable += 1
     # end if extra
-    return problems
+    return problems, unfixable
 
 
 def main() -> int:
@@ -115,16 +128,27 @@ def main() -> int:
         # end if unknown
     # end for orientation
 
-    problems = sum(check(orientation, args.update) for orientation in orientations)
-    if problems and not args.update:
-        print(f"ERROR: {problems} picture(s) differ between hmi/dev/pics and the display source. "
-              "Fix the generator sources or mapping.yaml, or bring the change into the display "
-              "source with hmi/dev/scripts/pics_check.py --update.", file=sys.stderr)
-        return 1
-    # end if problems
-    print("The generated pictures match the display source." if not problems
-          else f"Updated {problems} source picture(s).")
-    return 0
+    results = [check(orientation, args.update) for orientation in orientations]
+    problems = sum(result[0] for result in results)
+    unfixable = sum(result[1] for result in results)
+
+    if not problems:
+        print("The generated pictures match the display source.")
+        return 0
+    # end if no problems
+    if args.update:
+        print(f"Updated {problems - unfixable} source picture(s).")
+        if unfixable:
+            print(f"ERROR: {unfixable} difference(s) cannot be updated: the slots of the display source and "
+                  "mapping.yaml do not match.", file=sys.stderr)
+            return 1
+        # end if unfixable
+        return 0
+    # end if update
+    print(f"ERROR: {problems} picture(s) differ between hmi/dev/pics and the display source. "
+          "Fix the generator sources or mapping.yaml, or bring the change into the display "
+          "source with hmi/dev/scripts/pics_check.py --update.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

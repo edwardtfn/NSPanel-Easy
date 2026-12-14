@@ -745,7 +745,7 @@ For guidance on Nextion development:
 > [!TIP]
 > To replace the background images without installing Nextion Editor, the community project
 > [Nextion Editor Docker](https://github.com/sztupy/nextion-editor-docker) provides a Home Assistant add-on
-> that builds an NSPanel Easy TFT with your own dark, light and splash backgrounds.
+> that builds an NSPanel Easy TFT with your own dark and light backgrounds.
 > It also allows compiling TFT files from the command line.
 > The add-on requires an amd64 host (not Raspberry Pi or Home Assistant Green) with at least 4 GB of RAM.
 

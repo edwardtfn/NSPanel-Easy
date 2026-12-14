@@ -222,7 +222,7 @@ They rely on the following, so treat it as a stable interface and announce any c
 The generated pictures must stay the pictures of the display source (`hmi/src/*/pictures`),
 or these tools would silently revert display changes in their builds.
 The "Validate pictures" workflow checks it with `hmi/dev/scripts/pics_check.py`, which accepts differences of
-up to 2 per colour channel (ImageMagick versions round differently).
+up to 2 per channel, transparency included (ImageMagick versions round differently).
 When a picture changes, change its source in `hmi/dev/pics` (or `mapping.yaml`), run `generate_images.sh`,
 and bring the result into the display source with `python3 hmi/dev/scripts/pics_check.py --update`.
 
