@@ -34,10 +34,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
-
 env:
   # Custom TFT tags kept in the fork, newest first (older firmware versions are not used anymore)
   KEEP_TAGS: '3'
@@ -72,7 +68,13 @@ jobs:
             exit 0
           fi  # not a fork
 
-          if ! gh api "repos/${REPO}/contents/custom/pics?ref=${GITHUB_SHA}" --silent 2>/dev/null; then
+          # Only a confirmed "not found" means no folder; any other API error fails the run
+          if ! gh api "repos/${REPO}/contents/custom/pics?ref=${GITHUB_SHA}" --silent 2>/tmp/contents.err; then
+            if ! grep -q "HTTP 404" /tmp/contents.err; then
+              cat /tmp/contents.err >&2
+              echo "::error::Could not read custom/pics from the GitHub API."
+              exit 1
+            fi  # other API error
             if [[ "${EVENT}" == "schedule" ]]; then
               echo "::notice::No custom/pics folder: nothing to build."
               exit 0
@@ -94,11 +96,16 @@ jobs:
           custom_tag="custom-${tag}"
 
           # A scheduled run only builds a release that has no custom TFT yet
-          if [[ "${EVENT}" == "schedule" ]] &&
-             gh api "repos/${REPO}/git/ref/tags/${custom_tag}" --silent 2>/dev/null; then
-            echo "::notice::${custom_tag} is already built."
-            exit 0
-          fi  # already built
+          if [[ "${EVENT}" == "schedule" ]]; then
+            if gh api "repos/${REPO}/git/ref/tags/${custom_tag}" --silent 2>/tmp/tag.err; then
+              echo "::notice::${custom_tag} is already built."
+              exit 0
+            elif ! grep -q "HTTP 404" /tmp/tag.err; then
+              cat /tmp/tag.err >&2
+              echo "::error::Could not check the tag ${custom_tag} from the GitHub API."
+              exit 1
+            fi  # tag lookup
+          fi  # scheduled run
 
           echo "Building ${upstream} ${tag} into ${custom_tag}"
           {
@@ -117,6 +124,10 @@ jobs:
     if: needs.plan.outputs.build == 'true'
     permissions:
       contents: read
+    # One run per release at a time; runs for different releases never replace each other
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Check out your pictures
@@ -199,6 +210,13 @@ jobs:
               errors=$((errors + 1))
               continue
             fi  # wrong size
+            # The display shows backgrounds as they are: a transparent area would not show the background
+            opaque="$("${identify_command[@]}" -format '%[opaque]' "${file}[0]")"  # True/true, by version
+            if [[ "${relative}" == background/* && "${opaque,,}" != "true" ]]; then
+              echo "::error::${relative}: backgrounds must be opaque (no transparency)."
+              errors=$((errors + 1))
+              continue
+            fi  # transparent background
             cp "${file}" "${target}"
             echo "Replaced ${relative}"
             count=$((count + 1))
@@ -255,6 +273,9 @@ jobs:
     needs: [plan, build]
     permissions:
       contents: write
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.plan.outputs.tag }}-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Download the TFT files
@@ -296,14 +317,16 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Firmware versions older than the newest few never ask for their TFT again
+      # The tag just published is always kept, also when it is an older release built by hand
       - name: Remove old custom tags
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          CUSTOM_TAG: ${{ needs.plan.outputs.custom_tag }}
         run: |
           set -euo pipefail
           gh api "repos/${REPO}/git/matching-refs/tags/custom-v" --paginate --jq '.[].ref' |
-            sed 's#^refs/tags/##' | sort -V -r | tail -n +$((KEEP_TAGS + 1)) |
+            sed 's#^refs/tags/##' | sort -V -r | tail -n +$((KEEP_TAGS + 1)) | { grep -vxF "${CUSTOM_TAG}" || true; } |
             while read -r old_tag; do
               echo "Removing ${old_tag}"
               gh api -X DELETE "repos/${REPO}/git/refs/tags/${old_tag}" --silent

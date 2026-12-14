@@ -47,7 +47,7 @@ The light theme is still under construction.
 
 ## Requirements
 
-- A free [GitHub account](https://github.com/signup).
+- A free [GitHub account](https://docs.github.com/en/get-started/start-your-journey/creating-an-account-on-github).
 - NSPanel Easy firmware with the [Upload TFT add-on](addon_upload_tft.md), included by default.
 - A release that supports custom pictures: the build tells you when a release is too old.
 
@@ -136,6 +136,7 @@ and press **Update TFT display**.
 | `Add your pictures to custom/pics first` | The folder `custom/pics` is missing or empty, or the pictures are in another folder. |
 | `no picture with this path in hmi/dev/pics of this release` | The path or the file name has a typo. Compare it with [`hmi/dev/pics`](https://github.com/edwardtfn/NSPanel-Easy/tree/main/hmi/dev/pics) (names are case sensitive). |
 | `... must be 480x320 like the picture it replaces` | Resize your picture to the size given in the message. |
+| `backgrounds must be opaque` | Remove the transparency of your background (for example, flatten it on a color in your image editor). |
 | `only PNG pictures are supported` | Save your picture as PNG (a JPEG renamed to `.png` is not enough). |
 | `these folders are generated` | Replace the picture sources instead (see [What you can change](#what-you-can-change)). |
 | `This release is too old for custom pictures` | Build a newer release. |
