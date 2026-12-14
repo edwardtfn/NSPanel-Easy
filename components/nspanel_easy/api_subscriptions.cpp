@@ -778,8 +778,11 @@ static void sub_local_look_store(uint16_t idx) {
   if (memcmp(&look, &sub_local_looks.looks[slot], sizeof(look)) == 0) {
     return;
   }  // if (unchanged)
+  const SubLocalLook previous = sub_local_looks.looks[slot];
   sub_local_looks.looks[slot] = look;
   if (!sub_local_looks_pref().save(&sub_local_looks)) {
+    // Back to what is stored, so the next push tries again instead of finding the slot unchanged
+    sub_local_looks.looks[slot] = previous;
     ESP_LOGW(TAG, "%s.%s: could not store the appearance of the local binding", binding.page, binding.component);
   }  // if (save failed)
 }
