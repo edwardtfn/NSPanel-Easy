@@ -41,11 +41,17 @@ api:
             notification_shown_ms = millis();
             notification_options_next = NotificationOptions{};
             notification_refresh->execute(true);
-            if (current_page_id == get_page_id("notification")) {
+            // Already shown, or not until the display reports the page (a report from before must not end the alerts)
+            notification_page_reached = (current_page_id == get_page_id("notification") and !id(page_change_pending));
+            if (notification_page_reached) {
               page_notification->execute();
+            } else if (current_page_id == get_page_id("notification")) {
+              // Leaving the notification page right now: open it again (goto_page refuses the current page)
+              id(page_change_pending) = true;
+              disp1->goto_page(get_page_id("notification"));
             } else {
               goto_page->execute(get_page_id("notification"));
-            }
+            }  // if (notification_page_reached)
             // Only when buzzer is available
             #ifdef NSPANEL_EASY_HW_BUZZER
             notification_play_sound->execute();
@@ -62,11 +68,23 @@ binary_sensor:
 
 display:
   - id: !extend disp1
+    on_page:
+      then:
+        - lambda: |-
+            // Right away: page_change can be restarted by the next report before it gets to the notification page
+            if (x == get_page_id("notification")) notification_page_reached = true;
     on_touch:
       then:
         - lambda: |-
             if (page_id != get_page_id("notification")) return;
             if (component_id != 7 and component_id != 8) return;  // Only bt_accept and bt_clear
+            #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+            // A release after the panel locked (the finger was still on the button) must not answer the notification
+            if (!panel_lock_allows_display_event("notification")) {
+              ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Panel locked: notification button ignored");
+              return;
+            }  // if (!panel_lock_allows_display_event)
+            #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
             // The button answers the notification shown when it was pressed: a notification shown between the
             // press and the release, even with the same tag, is not answered by it
             static bool pressed = false;           // A press was seen on these buttons
@@ -266,6 +284,11 @@ script:
     then:
       - lambda: |-
           if (new_page_id != get_page_id("notification")) {
+            // A page reported right after the notification was shown, before the notification page, was sent before it
+            if (!notification_page_reached and millis() - notification_shown_ms < NOTIFICATION_PAGE_REPORT_GRACE_MS) {
+              ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Page reported before the notification page: alerts kept");
+              return;
+            }  // if (report from before the notification)
             // Leaving the notification page ends its alert: no more sound, and the display dims and sleeps again
             notification_sound_repeat_run->stop();
             notification_keep_on_release->execute();

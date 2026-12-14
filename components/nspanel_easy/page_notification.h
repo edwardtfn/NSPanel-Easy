@@ -47,6 +47,17 @@ extern uint32_t notification_serial;
 extern uint32_t notification_shown_ms;
 
 /**
+ * @brief The display reported the notification page since the current notification was shown.
+ *
+ * Until then, and for at most NOTIFICATION_PAGE_REPORT_GRACE_MS after the notification was shown, a page report still
+ * on its way from before (another page) is not the user leaving the page, so it does not end the alerts.
+ */
+extern bool notification_page_reached;
+
+/// Time after a notification is shown in which a report of another page is taken as one sent before it
+static constexpr uint32_t NOTIFICATION_PAGE_REPORT_GRACE_MS = 2000;
+
+/**
  * @brief Check whether the repeated sound of the current notification has played for its whole duration.
  * @return true when the notification has a sound duration and that time has passed since it was shown.
  */
