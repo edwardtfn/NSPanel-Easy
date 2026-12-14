@@ -43,11 +43,15 @@ api:
             notification_refresh->execute(true);
             // Already shown, or not until the display reports the page (a report from before must not end the alerts)
             notification_page_reached = (current_page_id == get_page_id("notification") and !id(page_change_pending));
-            if (current_page_id == get_page_id("notification")) {
+            if (notification_page_reached) {
               page_notification->execute();
+            } else if (current_page_id == get_page_id("notification")) {
+              // Leaving the notification page right now: open it again (goto_page refuses the current page)
+              id(page_change_pending) = true;
+              disp1->goto_page(get_page_id("notification"));
             } else {
               goto_page->execute(get_page_id("notification"));
-            }
+            }  // if (notification_page_reached)
             // Only when buzzer is available
             #ifdef NSPANEL_EASY_HW_BUZZER
             notification_play_sound->execute();
@@ -64,6 +68,11 @@ binary_sensor:
 
 display:
   - id: !extend disp1
+    on_page:
+      then:
+        - lambda: |-
+            // Right away: page_change can be restarted by the next report before it gets to the notification page
+            if (x == get_page_id("notification")) notification_page_reached = true;
     on_touch:
       then:
         - lambda: |-
@@ -275,14 +284,16 @@ script:
     then:
       - lambda: |-
           if (new_page_id != get_page_id("notification")) {
-            // A page reported before the notification page was reached is not the user leaving it
-            if (!notification_page_reached) return;
+            // A page reported right after the notification was shown, before the notification page, was sent before it
+            if (!notification_page_reached and millis() - notification_shown_ms < NOTIFICATION_PAGE_REPORT_GRACE_MS) {
+              ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Page reported before the notification page: alerts kept");
+              return;
+            }  // if (report from before the notification)
             // Leaving the notification page ends its alert: no more sound, and the display dims and sleeps again
             notification_sound_repeat_run->stop();
             notification_keep_on_release->execute();
             return;
           }  // if (new_page_id != get_page_id("notification"))
-          notification_page_reached = true;
           page_notification->execute();
 
   - id: page_notification
