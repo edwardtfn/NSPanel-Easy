@@ -67,6 +67,11 @@ climate:
     # A custom preset's mode is not known here: `climate_season_update` corrects it within a minute.
     on_control:
       - lambda: |-
+          // The "Home" preset has no mode of its own: the thermostat applies a preset's mode, and acts on it, before
+          // the mode of the call, so in a season it could briefly start the other direction. Its heat/cool mode is
+          // set on the call instead, so it is corrected below before the thermostat acts on it.
+          if (!x.get_mode().has_value() and x.get_preset().has_value() and *x.get_preset() == climate::CLIMATE_PRESET_HOME)
+            x.set_mode(climate::CLIMATE_MODE_HEAT_COOL);
           if (${_heating_season_start} == 0 and ${_cooling_season_start} == 0) return;  // No seasons set
           const auto season = static_cast<nspanel_easy::ClimateSeason>(id(climate_season));
           climate::ClimateMode allowed;
@@ -78,10 +83,7 @@ climate:
             return;  // Unknown yet, or outside both seasons: any mode
           }  // if (season)
 
-          optional<climate::ClimateMode> mode = x.get_mode();
-          const optional<climate::ClimatePreset> preset = x.get_preset();
-          if (!mode.has_value() and preset.has_value() and *preset == climate::CLIMATE_PRESET_HOME)
-            mode = climate::CLIMATE_MODE_HEAT_COOL;  // The mode of the "Home" preset, applied by the preset itself
+          const optional<climate::ClimateMode> mode = x.get_mode();
           if (!mode.has_value() or *mode == climate::CLIMATE_MODE_OFF or *mode == allowed) return;
 
           if (*mode == climate::CLIMATE_MODE_HEAT_COOL) {
@@ -102,10 +104,9 @@ climate:
         default_target_temperature_high: ${target_high} ${temp_units}
         default_target_temperature_low: ${target_low} ${temp_units}
         mode: "off"
-      - name: Home
+      - name: Home  # Heat/cool, set by `on_control` (see there)
         default_target_temperature_high: ${target_high} ${temp_units}
         default_target_temperature_low: ${target_low} ${temp_units}
-        mode: "heat_cool"
 
 globals:
   - id: climate_season  # Season applied last (nspanel_easy::ClimateSeason), kept so a restart doesn't apply it again
