@@ -16,8 +16,10 @@ Usage:
     pics_check.py [--update] [orientation ...]   (default: landscape portrait)
 
 With --update, the source pictures that differ are replaced by the generated
-ones, keeping their image mode, so a change in the generator can be brought
-into the display source.
+ones, so a change in the generator can be brought into the display source.
+Each keeps its image mode when that mode can hold the generated picture
+(e.g. a grayscale picture stays grayscale), and becomes RGB or RGBA otherwise
+(e.g. a custom coloured picture replacing a grayscale one).
 """
 import argparse
 import os
@@ -58,15 +60,19 @@ def compare(generated_path: str, source_path: str) -> str:
 
 def update(generated_path: str, source_path: str) -> None:
     """Replaces the source picture with the generated one, in the source picture's mode,
-    or in RGBA when the generated picture has transparency the source mode cannot hold."""
+    unless that mode cannot hold it: then in RGBA (with transparency) or RGB.
+    E.g. a custom coloured picture replacing a grayscale one keeps its colours."""
     with Image.open(source_path) as source_file:
         mode = source_file.mode
     with Image.open(generated_path) as generated_file:
         generated = generated_file.convert("RGBA")
-    if mode not in ("RGBA", "LA") and generated.getchannel("A").getextrema()[0] < 255:
-        mode = "RGBA"
-    # end if transparency
-    generated.convert(mode).save(source_path)
+    converted = generated.convert(mode)
+    lost = max(high for _low, high in ImageChops.difference(converted.convert("RGBA"), generated).getextrema())
+    if lost > TOLERANCE:
+        mode = "RGBA" if generated.getchannel("A").getextrema()[0] < 255 else "RGB"
+        converted = generated.convert(mode)
+    # end if the source mode loses content
+    converted.save(source_path)
 
 
 def check(orientation: str, apply: bool) -> tuple:
