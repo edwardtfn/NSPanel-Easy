@@ -1,5 +1,5 @@
 {
-  "commit": "e9c15e659eafed75887f3caca6889718f3b912a4",
+  "commit": "13415c2fe7ee5011610cd7bf1bbb1a9b2b91136b",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1203312,
@@ -32,7 +32,7 @@
       "ram_used": 89289
     },
     "Climate Dual": {
-      "flash_used": 1239648,
+      "flash_used": 1239728,
       "flash_total": 1835008,
       "ram_used": 65901
     },
