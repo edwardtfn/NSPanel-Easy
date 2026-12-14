@@ -743,7 +743,9 @@ For guidance on Nextion development:
 - [Nextion Editor Guide](https://nextion.tech/editor_guide/)
 
 > [!TIP]
-> To replace the background images without installing Nextion Editor, the community project
+> To replace the background images, see [Custom backgrounds and pictures](custom_tft.md):
+> GitHub builds the TFT files with your pictures in your own fork, for every release.
+> The community project
 > [Nextion Editor Docker](https://github.com/sztupy/nextion-editor-docker) provides a Home Assistant add-on
 > that builds an NSPanel Easy TFT with your own dark and light backgrounds.
 > It also allows compiling TFT files from the command line.

@@ -33,6 +33,8 @@ matches your situation:
   input booleans, updating Wi-Fi credentials, and more.
 - [Localization](localization.md) — supported languages and how to change the
   panel's display language.
+- [Custom backgrounds and pictures](custom_tft.md) — build the display file with
+  your own background, in your own fork, for every release.
 - [Version Compatibility Matrix](version_compatibility.md) — supported versions
   of Home Assistant and ESPHome.
 
