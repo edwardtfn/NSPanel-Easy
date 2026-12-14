@@ -783,6 +783,58 @@
     dimensions: "40x250"
 
 # -----------------------------------------------------------------------------
+# Media player page
+# -----------------------------------------------------------------------------
+- id: media_player_volume_slider_inactive
+  note: "Volume slider - track (inactive/gray)"
+  dark: 30
+  light: null
+  landscape:
+    src: media_player/media_player_volume_slider_inactive_landscape.png
+    coordinates: "143,271"
+    dimensions: "254x25"
+  portrait:
+    src: media_player/media_player_volume_slider_inactive_portrait.png
+    coordinates: "75,373"
+    dimensions: "170x25"
+- id: media_player_volume_slider_active
+  note: "Volume slider - filled part (active/blue)"
+  dark: 31
+  light: null
+  landscape:
+    src: media_player/media_player_volume_slider_active_landscape.png
+    coordinates: "143,271"
+    dimensions: "254x25"
+  portrait:
+    src: media_player/media_player_volume_slider_active_portrait.png
+    coordinates: "75,373"
+    dimensions: "170x25"
+- id: media_player_progress_bar_inactive
+  note: "Progress bar - background (inactive/gray)"
+  dark: 65
+  light: null
+  landscape:
+    src: media_player/media_player_progress_bar_inactive_landscape.png
+    coordinates: "14,218"
+    dimensions: "430x10"
+  portrait:
+    src: media_player/media_player_progress_bar_inactive_portrait.png
+    coordinates: "15,303"
+    dimensions: "290x10"
+- id: media_player_progress_bar_active
+  note: "Progress bar - progress (active/blue)"
+  dark: 66
+  light: null
+  landscape:
+    src: media_player/media_player_progress_bar_active_landscape.png
+    coordinates: "14,218"
+    dimensions: "430x10"
+  portrait:
+    src: media_player/media_player_progress_bar_active_portrait.png
+    coordinates: "15,303"
+    dimensions: "290x10"
+
+# -----------------------------------------------------------------------------
 # Vacuum page
 # -----------------------------------------------------------------------------
 - id: vacuum_active
@@ -1188,18 +1240,6 @@
   light: null
   copy: true
   placeholder: true
-- id: unused_30
-  note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
-  dark: 30
-  light: null
-  copy: true
-  placeholder: true
-- id: unused_31
-  note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
-  dark: 31
-  light: null
-  copy: true
-  placeholder: true
 - id: unused_32
   note: "Unused - was the splash / boot screen until the status page got a plain background (#832)."
   dark: 32
@@ -1215,18 +1255,6 @@
 - id: unused_34
   note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
   dark: 34
-  light: null
-  copy: true
-  placeholder: true
-- id: unused_65
-  note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
-  dark: 65
-  light: null
-  copy: true
-  placeholder: true
-- id: unused_66
-  note: "Unused - replaced with 1x1 placeholder to reclaim HMI flash space."
-  dark: 66
   light: null
   copy: true
   placeholder: true

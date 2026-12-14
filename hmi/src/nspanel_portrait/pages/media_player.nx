@@ -12,16 +12,15 @@ on media_player.load:
   icon_state.picc=pic_background_main
   icon_state.pco=color_pco_main
   // Volume row text components (ids 5..8) — vol_slider (id 4) is
-  // intentionally skipped; its colors are managed at design time.
+  // intentionally skipped; its pictures are set at design time.
   for(sys0=5;sys0<=8;sys0++)
   {
     b[sys0].picc=pic_background_main
     b[sys0].pco=color_pco_main
   }
   // Track / artist / playback controls (ids 10..17) — time_progress
-  // (id 9) is intentionally skipped; its color is managed by the
-  // ESPHome runtime which sets active blue or theme-aware dim per
-  // playback state.
+  // (id 9) is intentionally skipped; its pictures are set at design
+  // time, and ESPHome only sets its value.
   for(sys0=10;sys0<=17;sys0++)
   {
     b[sys0].picc=pic_background_main
