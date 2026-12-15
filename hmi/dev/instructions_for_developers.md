@@ -184,7 +184,7 @@ target.txt=home.tenths_txt.txt+temp_unit.txt
 #### `report_display`
 
 Reports the display settings to ESPHome: the display mode, the default display mode of the TFT file,
-whether the display's EEPROM was already initialized, and the TFT version.
+whether the display's EEPROM was already initialized, the TFT version and the display source the TFT was built from.
 
 The display sends nothing by itself. ESPHome asks for the report with `call report_display` when it connects to the display
 and when the display tells that it restarted (`display_report_request` in `esphome/nspanel_esphome_page_boot.yaml`),
@@ -192,9 +192,10 @@ so it also works when ESPHome restarts while the display keeps running, on any p
 
 - Inputs: none
 - Output: each value on its own, with the Nextion custom protocol (see [Reporting to ESPHome](#reporting-to-esphome)):
-  the custom sensors `display_mode`, `hard_coded_mode` and `magic_flag`, the custom text sensor `tft_version`,
-  and then the custom binary sensor `display_report`, which tells that the report is complete.
-- Also uses: `boot.version`, a global-scope variable of the `boot` page
+  the custom sensors `display_mode`, `hard_coded_mode` and `magic_flag`, the custom text sensors `tft_version`
+  and `tft_source_id`, and then the custom binary sensor `display_report`, which tells that the report is complete.
+  `tft_source_id` is empty in the source; `hmi_build.sh` sets it in each TFT it builds (#965).
+- Also uses: `boot.version` and `boot.source_id`, global-scope variables of the `boot` page
 
 To report another value, add it to the macro before `display_report` and handle its key in `on_custom_sensor`
 (or `on_custom_text_sensor`) in the same ESPHome package.

@@ -174,7 +174,13 @@ struct DisplayReport {
   void reset() { *this = DisplayReport(); }
 };
 extern DisplayReport display_report;
-extern std::string tft_source_id;  ///< Display source the running TFT was built from; empty = not known (#965)
+/**
+ * @brief Display source the running TFT was built from, as it reported it (#965).
+ *
+ * Set by the TFT build (`hmi_build.sh`) and compared with `NSPANEL_EASY_HMI_SOURCE_ID` to tell whether a
+ * development TFT matches the firmware. Empty when not known (a TFT built before it existed, or outside git).
+ */
+extern std::string tft_source_id;
 
 /**
  * @brief Title and icon override for the entity details page.

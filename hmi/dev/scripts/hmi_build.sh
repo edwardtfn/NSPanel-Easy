@@ -36,26 +36,33 @@ nxwright_install
 nxwright_check_firmware_reference
 nxwright_index_fonts
 
-# The source id, as the firmware reads it from its own source (the first 7 characters of the tree id of hmi/src).
-# A copy of the index takes the files as they are on disk, changes included, without touching the real index.
-SOURCE_ID=""
-if REPO_ROOT="$(git -C "${HMI_DIR}" rev-parse --show-toplevel 2>/dev/null)" &&
-   [[ "${SRC_ROOT}" == "${REPO_ROOT}/"* ]]; then
-    SRC_PREFIX="${SRC_ROOT#"${REPO_ROOT}/"}"
-    ID_INDEX="$(mktemp)"
-    GIT_INDEX="$(git -C "${REPO_ROOT}" rev-parse --path-format=absolute --git-path index)"
-    if [[ -f "${GIT_INDEX}" ]]; then
-        cp "${GIT_INDEX}" "${ID_INDEX}"
+# Prints the source id, as the firmware reads it from its own source (the first 7 characters of the tree id of
+# hmi/src), or nothing outside a git clone. A copy of the index takes the files as they are on disk, changes
+# included, without touching the real index.
+source_id() {
+    local repo_root prefix id_index git_index tree
+
+    if ! repo_root="$(git -C "${HMI_DIR}" rev-parse --show-toplevel 2>/dev/null)" ||
+       [[ "${SRC_ROOT}" != "${repo_root}/"* ]]; then
+        return 0
+    fi  # not a git clone
+    prefix="${SRC_ROOT#"${repo_root}/"}"
+    id_index="$(mktemp)"
+    git_index="$(git -C "${repo_root}" rev-parse --path-format=absolute --git-path index)"
+    if [[ -f "${git_index}" ]]; then
+        cp "${git_index}" "${id_index}"
     else
-        rm -f "${ID_INDEX}"
+        rm -f "${id_index}"
     fi  # index exists
-    if SOURCE_TREE="$(cd "${REPO_ROOT}" &&
-                      GIT_INDEX_FILE="${ID_INDEX}" git add --all -- "${SRC_PREFIX}" &&
-                      GIT_INDEX_FILE="${ID_INDEX}" git write-tree --prefix="${SRC_PREFIX}/")"; then
-        SOURCE_ID="${SOURCE_TREE:0:7}"
+    if tree="$(cd "${repo_root}" &&
+               GIT_INDEX_FILE="${id_index}" git add --all -- "${prefix}" &&
+               GIT_INDEX_FILE="${id_index}" git write-tree --prefix="${prefix}/")"; then
+        echo "${tree:0:7}"
     fi  # tree written
-    rm -f "${ID_INDEX}"
-fi  # git clone
+    rm -f "${id_index}"
+}
+
+SOURCE_ID="$(source_id)"
 if [[ -n "${SOURCE_ID}" ]]; then
     echo "Source id: ${SOURCE_ID}"
 else
@@ -154,6 +161,12 @@ for name in "${NAMES[@]}"; do
         BUILT_VARIANTS+=("${variant_name}")
     done  # for variant
 done  # for name
+
+# A source changed while it was being built would make the id tell another source than the one built
+if [[ "$(source_id)" != "${SOURCE_ID}" ]]; then
+    echo "ERROR: The source changed during the build; build it again." >&2
+    exit 1
+fi  # source changed
 
 # Replace the tracked files only after every build succeeded.
 for name in "${NAMES[@]}"; do
