@@ -218,7 +218,8 @@ script:
                 }
                 break;
               case 2:  // v2026.4.10+: boot,params,<display_mode>,<hard_coded_mode>,<version>,<magic_flag_found_at_boot>
-                display_params_apply->execute(display_mode_from_tft, parse_uint8_strict(params[3]), params[4],
+                // No source id: those TFTs were built before it existed (#965)
+                display_params_apply->execute(display_mode_from_tft, parse_uint8_strict(params[3]), params[4], "",
                                               parse_uint8_strict(params[5]));
                 return;
             }
