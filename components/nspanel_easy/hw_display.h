@@ -168,11 +168,13 @@ struct DisplayReport {
   uint8_t hard_coded_mode{0};  ///< Default display mode of the TFT file; 0 = not received
   uint8_t magic_flag{0};       ///< 1 when the display's EEPROM was already initialized when it started
   std::string tft_version;     ///< Version of the TFT file; empty = not received
+  std::string tft_source_id;   ///< Display source the TFT file was built from; empty = not received (#965)
 
   /// @brief Forget the values, before a new report.
   void reset() { *this = DisplayReport(); }
 };
 extern DisplayReport display_report;
+extern std::string tft_source_id;  ///< Display source the running TFT was built from; empty = not known (#965)
 
 /**
  * @brief Title and icon override for the entity details page.

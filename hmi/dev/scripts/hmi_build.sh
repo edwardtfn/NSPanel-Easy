@@ -14,6 +14,13 @@
 # The output depends only on the source, the fonts, the firmware reference
 # and the nxwright pin, so a rebuild without changes gives identical files.
 #
+# Each TFT with a "source_id" variable gets the id of the source it is built
+# from: the start of the git tree id of hmi/src as it is on disk. Development
+# TFTs show it on the status page, and the firmware compares it with the
+# source it was built from (#965). It comes from the files, not from a commit,
+# so the files CI commits after a build do not change it, and it is empty when
+# the source is not in a git clone.
+#
 # A variant is a TFT built from the source of another one with a few settings
 # changed (see VARIANTS). It has no source folder and no HMI file of its own,
 # and is built whenever its source is.
@@ -28,6 +35,32 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/nxwright_env.sh"
 nxwright_install
 nxwright_check_firmware_reference
 nxwright_index_fonts
+
+# The source id, as the firmware reads it from its own source (the first 7 characters of the tree id of hmi/src).
+# A copy of the index takes the files as they are on disk, changes included, without touching the real index.
+SOURCE_ID=""
+if REPO_ROOT="$(git -C "${HMI_DIR}" rev-parse --show-toplevel 2>/dev/null)" &&
+   [[ "${SRC_ROOT}" == "${REPO_ROOT}/"* ]]; then
+    SRC_PREFIX="${SRC_ROOT#"${REPO_ROOT}/"}"
+    ID_INDEX="$(mktemp)"
+    GIT_INDEX="$(git -C "${REPO_ROOT}" rev-parse --path-format=absolute --git-path index)"
+    if [[ -f "${GIT_INDEX}" ]]; then
+        cp "${GIT_INDEX}" "${ID_INDEX}"
+    else
+        rm -f "${ID_INDEX}"
+    fi  # index exists
+    if SOURCE_TREE="$(cd "${REPO_ROOT}" &&
+                      GIT_INDEX_FILE="${ID_INDEX}" git add --all -- "${SRC_PREFIX}" &&
+                      GIT_INDEX_FILE="${ID_INDEX}" git write-tree --prefix="${SRC_PREFIX}/")"; then
+        SOURCE_ID="${SOURCE_TREE:0:7}"
+    fi  # tree written
+    rm -f "${ID_INDEX}"
+fi  # git clone
+if [[ -n "${SOURCE_ID}" ]]; then
+    echo "Source id: ${SOURCE_ID}"
+else
+    echo "WARNING: The source is not in a git clone; the TFT files are built without a source id." >&2
+fi  # source id
 
 mapfile -t NAMES < <(nxwright_projects src "$@")
 if [[ ${#NAMES[@]} -eq 0 ]]; then
@@ -73,6 +106,11 @@ for name in "${NAMES[@]}"; do
         done < "${staging}/fonts.sha256"
         rm "${staging}/fonts.sha256"
     fi  # font manifest
+
+    # The source id, on the boot page (variants inherit it)
+    if [[ -n "${SOURCE_ID}" ]]; then
+        nxwright_set_source_id "${staging}" "${SOURCE_ID}"
+    fi  # source id known
 
     "${NXWRIGHT}" compile --firmware "${FIRMWARE_TFT}" \
         --project-file "${out}/${name}.hmi" --no-lock --no-backup \

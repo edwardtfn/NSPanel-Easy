@@ -30,6 +30,7 @@ uint8_t display_mode_eeprom = UINT8_MAX;  // Populated from boot report, UINT8_M
 bool display_portrait = false;
 bool display_valid = false;
 DisplayReport display_report;
+std::string tft_source_id;  // Empty = not known
 
 DetailsOverlap details_overlap;  ///< Override for the entity details page
 

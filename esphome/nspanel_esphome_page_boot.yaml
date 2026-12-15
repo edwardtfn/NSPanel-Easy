@@ -49,7 +49,11 @@ display:
     on_custom_text_sensor:
       then:
         - lambda: |-
-            if (key == "tft_version") display_report.tft_version = value.str();
+            if (key == "tft_version") {
+              display_report.tft_version = value.str();
+            } else if (key == "tft_source_id") {
+              display_report.tft_source_id = value.str();
+            }  // if (key)
     on_custom_binary_sensor:
       then:
         - lambda: |-
@@ -57,7 +61,8 @@ display:
               // Tells the display that ESPHome is connected, which ends its wait on the screensaver or boot page
               disp1->send_command("esphome=1");
               display_params_apply->execute(display_report.display_mode, display_report.hard_coded_mode,
-                                            display_report.tft_version, display_report.magic_flag);
+                                            display_report.tft_version, display_report.tft_source_id,
+                                            display_report.magic_flag);
               display_report.reset();
               return;
             }  // if (display_report)
@@ -263,6 +268,7 @@ script:
       display_mode: uint8_t      # Stored on the display (EEPROM), or the default of the TFT file
       hard_coded_mode: uint8_t   # Default display mode of the TFT file
       tft_version: string        # Version of the TFT file
+      source_id: string          # Display source the TFT file was built from; empty when not reported (#965)
       magic_flag: uint8_t        # 1 when the display's EEPROM was already initialized when it started
     then:
       - lambda: |-
@@ -294,6 +300,12 @@ script:
           const bool ver_valid = tft_ver_valid(tft_version);
           version_tft->publish_state(ver_valid ? tft_version : "");
           ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT version:   %s%s", tft_version.c_str(), ver_valid ? "" : " (INVALID)");
+          // Set by the build of the TFT file (7 hexadecimal characters); anything else is taken as not known
+          tft_source_id = (source_id.size() == 7 and
+                           std::all_of(source_id.begin(), source_id.end(), [](char c) {
+                             return (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f');
+                           })) ? source_id : "";
+          if (!tft_source_id.empty()) ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT source:    %s", tft_source_id.c_str());
 
           system_flags.display_settings_received = ver_valid && display_valid;
 
@@ -444,7 +456,13 @@ script:
           if (strcmp("${ref_name}", "v${version}") != 0) firmware += "+" NSPANEL_EASY_SOURCE_COMMIT;
           #endif  // NSPANEL_EASY_SOURCE_COMMIT
           const std::string &tft = version_tft->state;
-          if (!tft.empty() and tft != "${version}") {
+          bool tft_differs = !tft.empty() and tft != "${version}";
+          #ifdef NSPANEL_EASY_HMI_SOURCE_ID
+          // A development TFT carries no release version: it matches when built from the display source of this
+          // firmware (#965)
+          if (tft == "${TFT_VERSION_DEV}") tft_differs = (tft_source_id != NSPANEL_EASY_HMI_SOURCE_ID);
+          #endif  // NSPANEL_EASY_HMI_SOURCE_ID
+          if (tft_differs) {
             // Without room for the note, the orange mark alone tells the TFT differs
             const std::string differs = firmware + ", TFT differs";
             show(2, STATUS_WARN, differs.size() <= line_chars ? differs : firmware);

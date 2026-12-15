@@ -57,6 +57,8 @@ The lines roughly follow the order of a normal start, from the display down to t
 
 A firmware not built from a release (e.g. from `dev`) shows the commit of its source after the version on the **Firmware** line,
 like `2026.12.0+3021766` (with `-dirty` after it when built from a local copy with changes).
+A development TFT (e.g. from `dev`) has no release version, so the **Display** line shows the display source it was built from instead,
+like `dev+5f1c2a9`. The **Firmware** line is orange when that is not the display source of the firmware, as for any TFT with another version.
 
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).

@@ -51,6 +51,8 @@ REQUIRE_DISARM_BEFORE_REARM = "require_disarm_before_rearm"
 NSPanelEasyComponent = nspanel_easy_ns.class_("NSPanelEasyComponent", cg.Component)
 _ENTITY_ID_RE = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")  # Used with fullmatch (no trailing newline)
 _COMMIT_RE = re.compile(r"[0-9a-f]{7,40}")  # Used with fullmatch on the abbreviated commit hash
+_TREE_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")  # Used with fullmatch on a full tree id (SHA-1 or SHA-256)
+HMI_SOURCE_ID_LENGTH = 7  # Characters of the tree id kept, the same as hmi_build.sh
 
 
 def _source_commit():
@@ -96,6 +98,49 @@ def _source_commit():
     if status.stdout.strip():
         return f"{commit}-dirty"
     return commit
+
+
+def _hmi_source_id():
+    """Return the id of the display source (``hmi/src``) in the source this component was built from.
+
+    ``hmi_build.sh`` writes the same id into each TFT it builds (the start of the git tree id of ``hmi/src``), so a
+    development TFT built from the same display source as the firmware reports the same id (issue #965). ESPHome's
+    clone of the external component is shallow, but holds the trees of its commit, so the id is known without history.
+
+    Returns:
+        The source id, or ``None`` when the source is not a git clone with ``hmi/src``, git is not available, or the
+        display source has local changes (its tree id would not be the one a build of those files gets).
+    """
+    component_dir = Path(__file__).resolve().parent
+    try:
+        # "HEAD:<path>" is relative to the root of the clone; ":/" is the root in a pathspec
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", "HEAD:hmi/src"],
+            cwd=component_dir,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--", ":/hmi/src"],
+            cwd=component_dir,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as err:
+        _LOGGER.debug("Display source id not available: %s", err)
+        return None
+    tree = result.stdout.strip()
+    if result.returncode != 0 or not _TREE_RE.fullmatch(tree):
+        _LOGGER.debug("Display source id not available: no hmi/src in the source")
+        return None
+    if status.returncode != 0 or status.stdout.strip():
+        _LOGGER.debug("Display source id not available: hmi/src has local changes")
+        return None
+    return tree[:HMI_SOURCE_ID_LENGTH]
 
 
 def _translation_state(key):
@@ -245,6 +290,7 @@ async def to_code(config):
     - Writes the ``dynamic_translations`` table into flash and defines ``USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS``,
       only when it has entries
     - Defines ``NSPANEL_EASY_SOURCE_COMMIT`` with the commit of the source, when it is known
+    - Defines ``NSPANEL_EASY_HMI_SOURCE_ID`` with the id of the display source in it, when it is known
     - Unconditionally defines ``USE_NSPANEL_EASY`` plus the global ``esphome::nspanel_easy`` namespace alias.
 
     Args:
@@ -308,6 +354,10 @@ async def to_code(config):
     commit = _source_commit()
     if commit:
         cg.add_define("NSPANEL_EASY_SOURCE_COMMIT", commit)
+
+    hmi_source_id = _hmi_source_id()
+    if hmi_source_id:
+        cg.add_define("NSPANEL_EASY_HMI_SOURCE_ID", hmi_source_id)
 
     cg.add_define("USE_NSPANEL_EASY")
     cg.add_global(cg.RawExpression("using namespace esphome::nspanel_easy"))

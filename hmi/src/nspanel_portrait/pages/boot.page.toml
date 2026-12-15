@@ -483,3 +483,11 @@ type = "variable"
 sta = 1
 txt = ""
 txt_maxl = 24
+
+[[component]]
+name = "source_id"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 8

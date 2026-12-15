@@ -170,6 +170,9 @@ script:
           #else   // Source commit not known
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Source: %s", "${ref_name}");
           #endif  // NSPANEL_EASY_SOURCE_COMMIT
+          #ifdef NSPANEL_EASY_HMI_SOURCE_ID
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Display source: %s", NSPANEL_EASY_HMI_SOURCE_ID);
+          #endif  // NSPANEL_EASY_HMI_SOURCE_ID
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Compiler: %s", ESPHOME_VERSION);
 
           // Report framework
