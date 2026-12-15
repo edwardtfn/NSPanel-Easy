@@ -139,12 +139,16 @@ Scripts in `hmi/dev/scripts/` (run them with `bash`; they install the pinned nxw
 ### Golden pictures
 
 Each page, as [nxwright](https://github.com/nixiewright/nxwright)'s simulator draws it, is compared with its golden picture in
-`hmi/dev/tests/goldens/<project>/`, for the landscape (EU) and portrait (US) projects.
+`hmi/dev/tests/goldens/<case>/`, for EU landscape (`nspanel_landscape`), US portrait (`nspanel_portrait`) and US landscape
+(`nspanel_landscape_us`, only the pages with US units).
 This catches a page that looks different without anyone meaning it to: an old picture brought back by a merge, a component moved, a wrong font.
 
 - The page states come from [manuals_screenshots.md](manuals_screenshots.md), the instructions for the documentation screenshots:
   the session setup, then each page's block, plus the `**US units:**` and `**US portrait:**` blocks for the portrait project.
   A new `## <page>` section with a `nextion` block becomes a new test.
+  A golden picture left without its section fails the suite, so a page cannot silently stop being compared.
+- The copies of a page (`buttonpage02` to `04`, `entitypage02` to `04`) are opened with the same block and compared with
+  the first page's picture, without their page index. The weather pages are not compared this way yet: their copies differ from `weather01`.
 - The pictures show the screen the way the Nextion Editor's simulator draws it. Colours may differ by up to 2 levels, for Pillow updates.
 - When a page is meant to look different, run `bash hmi/dev/scripts/hmi_goldens.sh --update`, look at the rewritten pictures and commit them
   with the change. Only pictures whose pixels changed are rewritten.

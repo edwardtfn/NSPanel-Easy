@@ -1,11 +1,13 @@
 """Compares each display page, as nxwright's simulator draws it, with its
-golden picture in `goldens/<project>/`.
+golden picture in `goldens/<case>/`.
 
 The page states come from `hmi/dev/manuals_screenshots.md`, the same
 instructions used for the documentation screenshots, so a page is described
 in one place only. For each `## <page>` section, the first `nextion` block
 opens and fills the page; a block under a bold label (`**US units:**`,
-`**US portrait:**`) is added for the projects that list that label below.
+`**US portrait:**`) is added for the cases that list that label below.
+Copies of a page (buttonpage02, ...) are compared with the first page's
+picture, without their page index.
 
 A test fails when a page looks different from its golden picture, for
 example after a merge brought back an old picture, or after a change moved
@@ -15,12 +17,14 @@ again and look at them before committing:
     bash hmi/dev/scripts/hmi_goldens.sh --update
 
 A failed test writes the screen, and a copy with the changed pixels in
-magenta, into `differences/<project>/` (not tracked).
+magenta, into `differences/<case>/` (not tracked).
 
 Run with `nxwright test hmi/dev/tests`, or through hmi_goldens.sh, which
 installs the pinned nxwright first."""
 from pathlib import Path
+import contextlib
 import hashlib
+import os
 import re
 import shutil
 import tempfile
@@ -36,13 +40,49 @@ INSTRUCTIONS = HMI_DIR / "dev" / "manuals_screenshots.md"
 GOLDENS = HERE / "goldens"
 DIFFERENCES = HERE / "differences"
 
-# Projects to compare, with the labelled blocks each one adds after a page's
-# own block. The landscape variant (nspanel_landscape_left) is the same
-# project rotated, so it is not compared separately.
-PROJECTS = {
-    "nspanel_landscape": (),                             # EU landscape
-    "nspanel_portrait": ("US units", "US portrait"),     # US portrait
+# Cases to compare, each with its golden pictures in goldens/<case>/:
+#   - "project": the source folder in hmi/src;
+#   - "prelude": instructions sent after the session setup;
+#   - "labels": the labelled blocks added after a page's own block;
+#   - "only_with": when set, only pages with a block of that label are compared.
+# The left-hand landscape build (nspanel_landscape_left) is the same project
+# rotated, so it is not compared separately.
+CASES = {
+    "nspanel_landscape": {                               # EU landscape
+        "project": "nspanel_landscape",
+        "prelude": (),
+        "labels": (),
+        "only_with": None,
+    },
+    "nspanel_landscape_us": {                            # US landscape
+        "project": "nspanel_landscape",
+        "prelude": ("display_mode=3",),
+        "labels": ("US units",),
+        "only_with": "US units",
+    },
+    "nspanel_portrait": {                                # US portrait
+        "project": "nspanel_portrait",
+        "prelude": (),
+        "labels": ("US units", "US portrait"),
+        "only_with": None,
+    },
 }
+
+# Pages built as copies of a section's page: each is opened with the same
+# block (the first page's name replaced by its own) and compared with the
+# first page's golden picture, leaving out the page index dots, the only
+# part that differs between the copies.
+COPIES = {
+    "Buttons page": ("buttonpage01", ("buttonpage02", "buttonpage03", "buttonpage04")),
+    "Entities page": ("entitypage01", ("entitypage02", "entitypage03", "entitypage04")),
+}
+# Not the weather pages (weather02 to weather05) yet: their copies drifted from
+# weather01 (value row alignment and temperature height in portrait, icon colour
+# of weather05 in landscape), so they need aligning first.
+COPY_LEFT_OUT = ["page_index"]
+
+# Set by `nxwright test --update-goldens` (or by hand) to rewrite the golden pictures.
+UPDATE_VARIABLE = "NXWRIGHT_UPDATE_GOLDENS"
 
 # The screen's clock, so nothing drawn depends on when the test runs:
 # 12:34 on Wednesday 25 November 2026, as in the instructions.
@@ -124,8 +164,20 @@ def _stage(project: str, staging: Path, fonts: dict) -> Path:
     return folder
 
 
+@contextlib.contextmanager
+def _goldens_not_updated():
+    """Turns off the rewriting of golden pictures (NXWRIGHT_UPDATE_GOLDENS) for a block."""
+    saved = os.environ.pop(UPDATE_VARIABLE, None)
+    try:
+        yield
+    finally:
+        if saved is not None:
+            os.environ[UPDATE_VARIABLE] = saved
+        # end if was set
+
+
 class GoldenPicturesTest(unittest.TestCase):
-    """One test per project and page, added below the class."""
+    """One test per case and page, added below the class."""
 
     staging = None
     folders = {}
@@ -134,57 +186,108 @@ class GoldenPicturesTest(unittest.TestCase):
     def setUpClass(cls):
         cls.staging = tempfile.TemporaryDirectory(prefix="nspanel_goldens_")
         fonts = _fonts_by_hash()
+        projects = sorted({case["project"] for case in CASES.values()})
         cls.folders = {project: _stage(project, Path(cls.staging.name), fonts)
-                       for project in PROJECTS}
+                       for project in projects}
 
     @classmethod
     def tearDownClass(cls):
         cls.staging.cleanup()
 
-    def _run(self, app: AppSimulation, lines: list):
+    def _run(self, app: AppSimulation, lines):
+        """Sends `lines`, letting the display settle after each page change and at the end."""
         for line in lines:
             app.send(line)
+            if line.startswith("page "):
+                app.wait(SETTLE)
+            # end if page change
         # end for line
         app.wait(SETTLE)
 
-    def check_page(self, project: str, title: str):
-        """Opens the page `title` on `project` and compares it with its golden picture."""
-        sections = SECTIONS
-        app = AppSimulation(self.folders[project])
+    def check_page(self, case: str, title: str, copy: str = None):
+        """Opens the page `title` for `case` and compares it with its golden picture.
+
+        With `copy`, opens that copy of the section's page instead, and compares
+        it with the same golden picture, leaving out the page index."""
+        settings = CASES[case]
+        blocks = SECTIONS[title]
+        app = AppSimulation(self.folders[settings["project"]])
         self._run(app, ["%s=%d" % (name, value) for name, value in CLOCK.items()])
-        self._run(app, sections[SETUP_SECTION][""])
-        blocks = sections[title]
-        self._run(app, blocks[""])
-        for label in PROJECTS[project]:
-            if label in blocks:
-                self._run(app, blocks[label])
-            # end if labelled block
+        self._run(app, SECTIONS[SETUP_SECTION][""])
+        self._run(app, settings["prelude"])
+        labels = ("",) + tuple(label for label in settings["labels"] if label in blocks)
+        for label in labels:
+            lines = blocks[label]
+            if copy is not None:
+                first = COPIES[title][0]
+                # Also renames the page flags, such as is_buttonpage01 (no word boundary after "_")
+                lines = [re.sub(r"%s\b" % first, copy, line) for line in lines]
+            # end if copy
+            self._run(app, lines)
         # end for label
-        comparison = app.compare_screen(GOLDENS / project / ("%s.png" % _slug(title)),
-                                        differences=DIFFERENCES / project)
+        golden = GOLDENS / case / ("%s.png" % _slug(title))
+        if copy is None:
+            comparison = app.compare_screen(golden, differences=DIFFERENCES / case)
+        else:
+            # A copy only compares: the golden picture belongs to the first page,
+            # so it must not be rewritten from a copy, even with --update-goldens.
+            with _goldens_not_updated():
+                comparison = app.compare_screen(golden, differences=DIFFERENCES / case / copy,
+                                                left_out=COPY_LEFT_OUT)
+            # end with
+        # end if copy
         self.assertTrue(comparison.passed, comparison.summary)
+
+    def test_every_golden_has_a_page(self):
+        """Fails for a golden picture whose page state is gone from the instructions,
+        so a page removed from manuals_screenshots.md does not silently stop being compared."""
+        expected = {(case, _slug(title)) for case, title in _compared()}
+        orphans = sorted("%s/%s" % (path.parent.name, path.name)
+                         for path in GOLDENS.glob("*/*.png")
+                         if (path.parent.name, path.stem) not in expected)
+        self.assertEqual(orphans, [], "golden pictures with no page state in %s (restore the page's"
+                         " section, or delete the picture if the page is gone)" % INSTRUCTIONS.name)
 
 
 SECTIONS = _sections()
 
 
-def _add_tests():
-    """Adds test_<project>_<page> for every page section."""
+def _compared():
+    """The (case, section title) pairs to compare."""
     if SETUP_SECTION not in SECTIONS:
         raise ValueError("%s has no '## %s' section" % (INSTRUCTIONS, SETUP_SECTION))
     # end if no setup
-    for project in PROJECTS:
-        for title in SECTIONS:
+    pairs = []
+    for case, settings in CASES.items():
+        for title, blocks in SECTIONS.items():
             if title == SETUP_SECTION:
                 continue
             # end if setup
-
-            def test(self, project=project, title=title):
-                self.check_page(project, title)
-            test.__doc__ = "%s: %s" % (project, title)
-            setattr(GoldenPicturesTest, "test_%s_%s" % (project, _slug(title)), test)
+            if settings["only_with"] is not None and settings["only_with"] not in blocks:
+                continue
+            # end if not for this case
+            pairs.append((case, title))
         # end for title
-    # end for project
+    # end for case
+    return pairs
+
+
+def _add_test(name: str, doc: str, *args):
+    def test(self):
+        self.check_page(*args)
+    test.__doc__ = doc
+    setattr(GoldenPicturesTest, name, test)
+
+
+def _add_tests():
+    """Adds test_<case>_<page> for every page, and test_<case>_<copy> for its copies."""
+    for case, title in _compared():
+        _add_test("test_%s_%s" % (case, _slug(title)), "%s: %s" % (case, title), case, title)
+        for copy in COPIES.get(title, (None, ()))[1]:
+            _add_test("test_%s_%s" % (case, copy), "%s: %s (%s)" % (case, title, copy),
+                      case, title, copy)
+        # end for copy
+    # end for pair
 
 
 _add_tests()
