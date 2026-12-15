@@ -15,7 +15,7 @@
 #   - network access on the first run, to install the pinned nxwright
 
 # Pinned upstream revision of nixiewright/nxwright.
-NXWRIGHT_REF="a392a62fc16d63975990988f9d68930ed75a1ecb"
+NXWRIGHT_REF="db3853e99269168c4abc8629941c567632a8756a"
 NXWRIGHT_URL="https://codeload.github.com/nixiewright/nxwright/tar.gz/${NXWRIGHT_REF}"
 
 NX_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"

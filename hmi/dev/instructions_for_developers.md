@@ -134,6 +134,23 @@ Scripts in `hmi/dev/scripts/` (run them with `bash`; they install the pinned nxw
 - `hmi_import.sh [project ...]` brings changes made in the Nextion Editor back into the source.
 - `hmi_sync.sh BASE` is what CI runs on pull requests: for each project, it imports the HMI file when the pull request
   changed it, then builds everything from the source.
+- `hmi_goldens.sh [--update]` compares each page with its golden picture (see below).
+
+### Golden pictures
+
+Each page, as [nxwright](https://github.com/nixiewright/nxwright)'s simulator draws it, is compared with its golden picture in
+`hmi/dev/tests/goldens/<project>/`, for the landscape (EU) and portrait (US) projects.
+This catches a page that looks different without anyone meaning it to: an old picture brought back by a merge, a component moved, a wrong font.
+
+- The page states come from [manuals_screenshots.md](manuals_screenshots.md), the instructions for the documentation screenshots:
+  the session setup, then each page's block, plus the `**US units:**` and `**US portrait:**` blocks for the portrait project.
+  A new `## <page>` section with a `nextion` block becomes a new test.
+- The pictures show the screen the way the Nextion Editor's simulator draws it. Colours may differ by up to 2 levels, for Pillow updates.
+- When a page is meant to look different, run `bash hmi/dev/scripts/hmi_goldens.sh --update`, look at the rewritten pictures and commit them
+  with the change. Only pictures whose pixels changed are rewritten.
+- A failed comparison writes the screen and a copy with the changed pixels in magenta into `hmi/dev/tests/differences/` (not tracked).
+  In CI, the job "Compare pages with golden pictures" of the workflow "Build HMI" attaches them as the `golden-differences` artifact.
+  It runs on the source the build used, so an HMI file changed in the Nextion Editor is compared after its import.
 
 What CI does with the built files (workflow "Build HMI"):
 
