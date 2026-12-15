@@ -84,6 +84,28 @@ COPY_LEFT_OUT = ["page_index"]
 # Set by `nxwright test --update-goldens` (or by hand) to rewrite the golden pictures.
 UPDATE_VARIABLE = "NXWRIGHT_UPDATE_GOLDENS"
 
+# Pages of the source with no section in manuals_screenshots.md yet, so not
+# compared. Every other page must be opened by a section, or be a copy listed
+# in COPIES: a new page fails the suite until it gets a section or a line here.
+# Remove a line once its page has a section.
+NOT_COMPARED = {
+    "button": "no screenshot instructions yet",
+    "canvas": "no screenshot instructions yet",
+    "confirm": "no screenshot instructions yet",
+    "graph": "no screenshot instructions yet",
+    "home_simple": "no screenshot instructions yet",
+    "keyb_num": "no screenshot instructions yet",
+    "select": "no screenshot instructions yet",
+    "switch": "no screenshot instructions yet",
+    "timer": "no screenshot instructions yet",
+    "vacuum": "no screenshot instructions yet",
+    "water_heater": "no screenshot instructions yet",
+    "weather02": "copy of weather01 that differs from it",
+    "weather03": "copy of weather01 that differs from it",
+    "weather04": "copy of weather01 that differs from it",
+    "weather05": "copy of weather01 that differs from it",
+}
+
 # The screen's clock, so nothing drawn depends on when the test runs:
 # 12:34 on Wednesday 25 November 2026, as in the instructions.
 CLOCK = {"rtc0": 2026, "rtc1": 11, "rtc2": 25, "rtc3": 12, "rtc4": 34, "rtc5": 0}
@@ -247,6 +269,25 @@ class GoldenPicturesTest(unittest.TestCase):
                          if (path.parent.name, path.stem) not in expected)
         self.assertEqual(orphans, [], "golden pictures with no page state in %s (restore the page's"
                          " section, or delete the picture if the page is gone)" % INSTRUCTIONS.name)
+
+    def test_every_page_is_compared(self):
+        """Fails for a page of the source that no section opens and that is not a
+        listed copy or in NOT_COMPARED, so a new page cannot silently go unchecked.
+        Also fails for a NOT_COMPARED line that is no longer needed."""
+        opened = {line.split()[1] for blocks in SECTIONS.values() for lines in blocks.values()
+                  for line in lines if line.startswith("page ") and len(line.split()) == 2}
+        copies = {copy for _, names in COPIES.values() for copy in names}
+        for project in sorted({case["project"] for case in CASES.values()}):
+            pages = {path.stem for path in (SRC_ROOT / project / "pages").glob("*.nx")}
+            with self.subTest(project=project):
+                self.assertEqual(sorted(pages - opened - copies - set(NOT_COMPARED)), [],
+                                 "pages with no section in %s: add one, or a NOT_COMPARED line" % INSTRUCTIONS.name)
+                self.assertEqual(sorted(set(NOT_COMPARED) & (opened | copies)), [],
+                                 "NOT_COMPARED pages that are compared now: remove their lines")
+                self.assertEqual(sorted(set(NOT_COMPARED) - pages), [],
+                                 "NOT_COMPARED pages that are not in %s: remove their lines" % project)
+            # end with project
+        # end for project
 
 
 SECTIONS = _sections()
