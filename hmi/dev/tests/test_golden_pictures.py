@@ -82,22 +82,18 @@ COPY_LEFT_OUT = ["page_index"]
 # Set by `nxwright test --update-goldens` (or by hand) to rewrite the golden pictures.
 UPDATE_VARIABLE = "NXWRIGHT_UPDATE_GOLDENS"
 
-# Pages of the source with no section in manuals_screenshots.md yet, so not
-# compared. Every other page must be opened by a section, or be a copy listed
-# in COPIES: a new page fails the suite until it gets a section or a line here.
+# Pages of the source that are not compared, with the reason. Every other page
+# must be opened by a section of manuals_screenshots.md, or be a copy listed in
+# COPIES: a new page fails the suite until it gets a section or a line here.
 # Remove a line once its page has a section.
 NOT_COMPARED = {
-    "button": "no screenshot instructions yet",
-    "canvas": "no screenshot instructions yet",
-    "confirm": "no screenshot instructions yet",
-    "graph": "no screenshot instructions yet",
-    "home_simple": "no screenshot instructions yet",
-    "keyb_num": "no screenshot instructions yet",
-    "select": "no screenshot instructions yet",
-    "switch": "no screenshot instructions yet",
-    "timer": "no screenshot instructions yet",
-    "vacuum": "no screenshot instructions yet",
-    "water_heater": "no screenshot instructions yet",
+    # Drawn by a timer that ends with `ref touch_area`: nxwright repaints a
+    # hotspot's area with the page background on `ref`, erasing the drawing,
+    # while the panel does not. Compare them once nxwright draws them as the panel.
+    "button": "nxwright repaints a hotspot on ref",
+    "switch": "nxwright repaints a hotspot on ref",
+    # Its curve takes one `add` command per point (288), too long for the instructions.
+    "graph": "a curve needs 288 data points",
 }
 
 # The screen's clock, so nothing drawn depends on when the test runs:
