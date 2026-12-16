@@ -144,6 +144,11 @@ After installing the firmware, press **Update TFT display** (see [For Nextion TF
 The TFT from `dev` has the development version number `9999.99.9`, and the automatic TFT update never replaces it.
 Press **Update TFT display** again whenever you want the newest TFT from `dev`.
 
+To tell which TFT a panel runs, the **Display** line of the [status page](error_initializing.md) shows the display source the TFT was built from
+in place of the version (e.g. `dev+5f1c2a9`). With `ref_name: dev`, the firmware knows the display source it was built from too,
+so the **Firmware** line is orange (`TFT differs`) when the TFT was built from another one: then press **Update TFT display**.
+The TFT files on `dev` are built a few minutes after each change, so right after a change the TFT may still be the previous one.
+
 ### Blueprint
 
 Use the Blueprint from the `dev` branch, as described in [For Blueprint Component](#for-blueprint-component).

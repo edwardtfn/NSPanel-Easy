@@ -48,7 +48,7 @@ The lines roughly follow the order of a normal start, from the display down to t
 | Line | Shows | Needs attention when |
 | :-- | :-- | :-- |
 | **Display** | The TFT version and the baud rate of the display, known by the display itself. | ESPHome is connected but the display was not acknowledged (orange). |
-| **Firmware** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT has another version than the firmware (orange). |
+| **Firmware** | The firmware version, and the ESPHome version it was built with. | ESPHome is not connected to the display (red), or the TFT does not match the firmware (orange, see below). |
 | **Wi-Fi** | The IP address, the signal strength and, when it fits, the Wi-Fi channel. | Wi-Fi is not connected (red), or the signal is below -75 dBm (orange). |
 | **Home Assistant** (**HA** in portrait) | The address of Home Assistant when it fits (otherwise `connected`), and for how long the panel has been connected. | It is not connected (red). |
 | **Bindings** | The number of [API subscriptions](api_subscribe.md). | None yet, or stored but not verified yet (orange), or they could not be stored (red). |
@@ -57,6 +57,9 @@ The lines roughly follow the order of a normal start, from the display down to t
 
 A firmware not built from a release (e.g. from `dev`) shows the commit of its source after the version on the **Firmware** line,
 like `2026.12.0+3021766` (with `-dirty` after it when built from a local copy with changes).
+A release TFT matches the firmware when it has the same version.
+A development TFT (e.g. from `dev`) has no release version, so the **Display** line shows the display source it was built from instead,
+like `dev+5f1c2a9`. It matches the firmware when the firmware was built from the same display source (this needs `ref_name: dev`, see [Using the development version](different_version.md#using-the-development-version-dev)).
 
 When ESPHome does not connect to the display, the **Display** line is the first thing to check:
 the baud rate must match the one used by the firmware (921600 bps by default).

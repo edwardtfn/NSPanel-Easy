@@ -135,3 +135,39 @@ nxwright_index_fonts() {
         FONT_BY_HASH["${hash}"]="${path}"
     done < <(sha256sum "${FONTS_DIR}"/*.zi)
 }
+
+# Sets the source id of a project (#965): the txt of the "source_id" variable
+# of its boot page, in the given source folder. The build sets it to the id of
+# the source, and the import clears it again, so an HMI file opened from a
+# build does not bring the id back into the source. A project without that
+# variable (the blank TFT) is left as it is.
+#
+# Usage: nxwright_set_source_id <source folder> <id, or empty to clear it>
+nxwright_set_source_id() {
+    local folder="$1"
+    local id="$2"
+    local page="${folder}/pages/boot.page.toml"
+
+    if [[ ! -f "${page}" ]] || ! grep -q '^name = "source_id"$' "${page}"; then
+        return 0
+    fi  # no source id variable
+
+    # Only the txt of the "source_id" table: a table header ends the table
+    awk -v id="${id}" '
+        /^\[\[?[^]]*\]\]?[ \t]*$/ { in_table = 0 }
+        /^name = "source_id"$/ { in_table = 1 }
+        in_table && /^txt = "[^"]*"$/ { $0 = "txt = \"" id "\""; in_table = 0 }
+        { print }
+    ' "${page}" > "${page}.tmp"
+    mv "${page}.tmp" "${page}"
+
+    if ! awk -v id="${id}" '
+            /^\[\[?[^]]*\]\]?[ \t]*$/ { in_table = 0 }
+            /^name = "source_id"$/ { in_table = 1 }
+            in_table && $0 == "txt = \"" id "\"" { found = 1 }
+            END { exit !found }
+        ' "${page}"; then
+        echo "ERROR: ${folder}: could not set the source id on the boot page." >&2
+        return 1
+    fi  # id not set
+}

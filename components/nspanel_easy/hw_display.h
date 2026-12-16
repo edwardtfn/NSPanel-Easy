@@ -168,11 +168,19 @@ struct DisplayReport {
   uint8_t hard_coded_mode{0};  ///< Default display mode of the TFT file; 0 = not received
   uint8_t magic_flag{0};       ///< 1 when the display's EEPROM was already initialized when it started
   std::string tft_version;     ///< Version of the TFT file; empty = not received
+  std::string tft_source_id;   ///< Display source the TFT file was built from; empty = not received (#965)
 
   /// @brief Forget the values, before a new report.
   void reset() { *this = DisplayReport(); }
 };
 extern DisplayReport display_report;
+/**
+ * @brief Display source the running TFT was built from, as it reported it (#965).
+ *
+ * Set by the TFT build (`hmi_build.sh`) and compared with `NSPANEL_EASY_HMI_SOURCE_ID` to tell whether a
+ * development TFT matches the firmware. Empty when not known (a TFT built before it existed, or outside git).
+ */
+extern std::string tft_source_id;
 
 /**
  * @brief Title and icon override for the entity details page.
