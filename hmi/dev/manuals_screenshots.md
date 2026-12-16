@@ -560,8 +560,9 @@ value05.txt="29.9 inHg"
 
 ## Utilities page
 
-Home, grid and four groups, with the flow lines moving.
-Add `tm_movement.en=0` at the end to freeze them.
+Home, grid and four groups, with the flow lines.
+The last lines stop the flow animation and put each line at its start, so the picture does not depend on how long the page has been open;
+leave them out to see the lines move.
 
 ```nextion
 page utilities
@@ -618,6 +619,12 @@ vis group04_label,1
 vis group04,1
 vis group04b,1
 vis group04_line,1
+tm_movement.en=0
+home_line.val=home_line.minval
+group01_line.val=group01_line.minval
+group02_line.val=group02_line.minval
+group03_line.val=group03_line.minval
+group04_line.val=group04_line.minval
 ```
 
 **US units:**
@@ -745,13 +752,14 @@ init.en=1
 
 ## Timer page
 
-A 15-minute timer running, 12:34 left when opened (the countdown keeps running).
+A 15-minute timer paused with 12:34 left.
+Paused, so the countdown stays the same however long the page is open: running, it would count down at each tick.
 
 ```nextion
 page timer
 page_label.txt="Kitchen timer"
 icon_state.txt=""
-timer_state.val=1
+timer_state.val=2
 refresh_bts.en=1
 remaining.val=754
 duration_label.txt="15:00"
