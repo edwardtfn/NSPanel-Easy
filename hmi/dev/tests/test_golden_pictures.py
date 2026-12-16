@@ -89,7 +89,8 @@ UPDATE_VARIABLE = "NXWRIGHT_UPDATE_GOLDENS"
 NOT_COMPARED = {
     # Drawn by a timer that ends with `ref touch_area`: nxwright repaints a
     # hotspot's area with the page background on `ref`, erasing the drawing,
-    # while the panel does not. Compare them once nxwright draws them as the panel.
+    # while the panel does not (https://github.com/nixiewright/nxwright/issues/7).
+    # Compare them once nxwright draws them as the panel.
     "button": "nxwright repaints a hotspot on ref",
     "switch": "nxwright repaints a hotspot on ref",
     # Its curve takes one `add` command per point (288), too long for the instructions.
