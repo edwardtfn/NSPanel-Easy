@@ -75,10 +75,8 @@ CASES = {
 COPIES = {
     "Buttons page": ("buttonpage01", ("buttonpage02", "buttonpage03", "buttonpage04")),
     "Entities page": ("entitypage01", ("entitypage02", "entitypage03", "entitypage04")),
+    "Weather page": ("weather01", ("weather02", "weather03", "weather04", "weather05")),
 }
-# Not the weather pages (weather02 to weather05) yet: their copies drifted from
-# weather01 (value row alignment and temperature height in portrait, icon colour
-# of weather05 in landscape), so they need aligning first.
 COPY_LEFT_OUT = ["page_index"]
 
 # Set by `nxwright test --update-goldens` (or by hand) to rewrite the golden pictures.
@@ -100,10 +98,6 @@ NOT_COMPARED = {
     "timer": "no screenshot instructions yet",
     "vacuum": "no screenshot instructions yet",
     "water_heater": "no screenshot instructions yet",
-    "weather02": "copy of weather01 that differs from it",
-    "weather03": "copy of weather01 that differs from it",
-    "weather04": "copy of weather01 that differs from it",
-    "weather05": "copy of weather01 that differs from it",
 }
 
 # The screen's clock, so nothing drawn depends on when the test runs:

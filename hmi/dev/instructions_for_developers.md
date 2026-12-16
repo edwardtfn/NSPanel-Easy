@@ -149,8 +149,8 @@ This catches a page that looks different without anyone meaning it to: an old pi
   A golden picture left without its section fails the suite, so a page cannot silently stop being compared.
   Every page of the source must be compared too: a page with no section fails the suite until it gets one,
   or a line with its reason in `NOT_COMPARED` (`hmi/dev/tests/test_golden_pictures.py`).
-- The copies of a page (`buttonpage02` to `04`, `entitypage02` to `04`) are opened with the same block and compared with
-  the first page's picture, without their page index. The weather pages are not compared this way yet: their copies differ from `weather01`.
+- The copies of a page (`buttonpage02` to `04`, `entitypage02` to `04`, `weather02` to `05`) are opened with the same block and compared with
+  the first page's picture, without their page index.
 - The pictures show the screen the way the Nextion Editor's simulator draws it. Colours may differ by up to 2 levels, for Pillow updates.
 - When a page is meant to look different, run `bash hmi/dev/scripts/hmi_goldens.sh --update`, look at the rewritten pictures and commit them
   with the change. Only pictures whose pixels changed are rewritten.
