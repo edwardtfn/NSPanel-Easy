@@ -31,6 +31,8 @@ on:
       - 'hmi/dev/firmware/**'
       - 'hmi/dev/fonts/*.zi'
       - 'hmi/dev/scripts/**'
+      - 'hmi/dev/tests/**'
+      - 'hmi/dev/manuals_screenshots.md'
       - '.github/workflows/hmi_build.yml'
   push:
     branches:
@@ -44,6 +46,8 @@ on:
       - 'hmi/dev/firmware/**'
       - 'hmi/dev/fonts/*.zi'
       - 'hmi/dev/scripts/**'
+      - 'hmi/dev/tests/**'
+      - 'hmi/dev/manuals_screenshots.md'
       - '.github/workflows/hmi_build.yml'
   workflow_dispatch:
 
@@ -179,6 +183,52 @@ jobs:
             hmi/src
             hmi/dev/fonts/*.zi
           retention-days: 1
+
+  # ===========================================================================
+  # Golden pictures: each page, as nxwright's simulator draws it, must match its
+  # picture in hmi/dev/tests/goldens. Runs on the source the build used, so an
+  # HMI file changed in the Nextion Editor is compared after its import.
+  # Executes pull request code, so it stays read-only. Not a required check.
+  # ===========================================================================
+  goldens:
+    name: Compare pages with golden pictures
+    needs: build
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code to compare
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          repository: >-
+            ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # Wipe first so pages removed in the Editor disappear from the source.
+      - name: Drop the source replaced by the import
+        if: needs.build.outputs.source_changed == 'true'
+        run: rm -rf hmi/src
+
+      - name: Download the imported source
+        if: needs.build.outputs.source_changed == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: hmi-source
+          path: hmi
+
+      # Invoked through bash: the exec bit does not survive every Windows clone.
+      - name: Compare with the golden pictures
+        run: bash hmi/dev/scripts/hmi_goldens.sh
+
+      - name: Upload the differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-differences
+          path: hmi/dev/tests/differences
+          if-no-files-found: ignore
+          retention-days: 14
 
   # ===========================================================================
   # Pull requests: commit the source imported from an HMI file. Never executes

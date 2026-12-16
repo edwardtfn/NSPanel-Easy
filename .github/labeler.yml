@@ -43,4 +43,5 @@
   - changed-files:
       - any-glob-to-any-file:
           - .test/**
+          - hmi/dev/tests/**
 ...
