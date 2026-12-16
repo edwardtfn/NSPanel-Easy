@@ -853,3 +853,28 @@ xstr 16,140,44,36,2,65535,1055,1,1,1,"7"
 xstr 68,140,180,36,2,65535,6339,0,1,1,"Airport"
 xstr 252,140,52,36,2,65535,6339,2,1,1,"11 min"
 ```
+
+## Switch page
+
+A switch that is on (the firmware sends the state; the page draws the switch).
+
+```nextion
+page switch
+page_label.txt="Coffee maker"
+icon_state.txt=""
+state.val=1
+render.en=1
+```
+
+## Button page
+
+A button entity (here a doorbell chime), drawn as a round push button.
+
+```nextion
+page button
+page_label.txt="Doorbell chime"
+icon_state.txt=""
+icon.txt=""
+state.val=0
+render.en=1
+```
