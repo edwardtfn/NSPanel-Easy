@@ -7,6 +7,8 @@ Mockups for the documentation screenshots, run in the Nextion simulator (Nextion
 - The scripts are the same for every model, as the page components are the same. For US landscape, run `display_mode=3` after the session setup (hides the hardware button labels on the home page).
 - Run the session setup once after starting the simulator, then the block of each page.
 - For the US models, run the "US units" block after the page block, where there is one (on the status page, "US portrait").
+- These blocks are also the page states of the golden picture tests (`hmi/dev/tests`, see [instructions_for_developers.md](instructions_for_developers.md#golden-pictures)).
+  A change here can change a golden picture: run `bash hmi/dev/scripts/hmi_goldens.sh --update` and commit the pictures with it.
 
 ## Session setup
 
@@ -152,6 +154,7 @@ text.txt="12:34 PM"
 
 Eight buttons, four of them on.
 `is_buttonpage02` only adds a second dot to the page index.
+The firmware sets the icon font of every button (8 by default), as the portrait display has none of its own.
 
 ```nextion
 is_buttonpage01=255
@@ -165,6 +168,7 @@ button01bri.picc=47
 button01text.pco=10597
 button01bri.pco=10597
 button01icon.pco=64704
+button01icon.font=8
 button01icon.txt=""
 button01bri.txt="80 %"
 button01text.txt="Ceiling\rlights"
@@ -175,12 +179,14 @@ button02bri.picc=47
 button02text.pco=10597
 button02bri.pco=10597
 button02icon.pco=64704
+button02icon.font=8
 button02icon.txt=""
 button02bri.txt="45 %"
 button02text.txt="Floor lamp"
 button03text.pco=65535
 button03bri.pco=65535
 button03icon.pco=52857
+button03icon.font=8
 button03icon.txt=""
 button03bri.txt=" "
 button03text.txt="TV"
@@ -191,18 +197,21 @@ button04bri.picc=47
 button04text.pco=10597
 button04bri.pco=10597
 button04icon.pco=64704
+button04icon.font=8
 button04icon.txt=""
 button04bri.txt="60 %"
 button04text.txt="Blinds"
 button05text.pco=65535
 button05bri.pco=65535
 button05icon.pco=52857
+button05icon.font=8
 button05icon.txt=""
 button05bri.txt=" "
 button05text.txt="Ceiling fan"
 button06text.pco=65535
 button06bri.pco=65535
 button06icon.pco=52857
+button06icon.font=8
 button06icon.txt=""
 button06bri.txt=" "
 button06text.txt="Coffee\rmaker"
@@ -213,12 +222,14 @@ button07bri.picc=47
 button07text.pco=10597
 button07bri.pco=10597
 button07icon.pco=64164
+button07icon.font=8
 button07icon.txt=""
 button07bri.txt="21.5 °C"
 button07text.txt="Heating"
 button08text.pco=65535
 button08bri.pco=65535
 button08icon.pco=52857
+button08icon.font=8
 button08icon.txt=""
 button08bri.txt=" "
 button08text.txt="Movie time"

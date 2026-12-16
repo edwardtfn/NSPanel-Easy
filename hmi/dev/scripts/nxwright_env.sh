@@ -15,7 +15,7 @@
 #   - network access on the first run, to install the pinned nxwright
 
 # Pinned upstream revision of nixiewright/nxwright.
-NXWRIGHT_REF="a392a62fc16d63975990988f9d68930ed75a1ecb"
+NXWRIGHT_REF="db3853e99269168c4abc8629941c567632a8756a"
 NXWRIGHT_URL="https://codeload.github.com/nixiewright/nxwright/tar.gz/${NXWRIGHT_REF}"
 
 NX_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
@@ -40,6 +40,9 @@ export NXWRIGHT
 nxwright_install() {
     local python="${PYTHON:-python3}"
     local stamp="${NX_VENV}/.installed"
+    local lock="${NX_VENV}.lock"
+    local waited=0
+    local status=0
 
     if [[ -f "${stamp}" ]]; then
         return 0
@@ -55,12 +58,33 @@ nxwright_install() {
         return 1
     fi  # python too old
 
-    echo "Installing nxwright @ ${NXWRIGHT_REF:0:7}"
-    rm -rf "${NX_VENV}"
+    # Only one caller installs: another one (a build and a comparison started
+    # together on a fresh cache) waits, then finds the stamp. mkdir is atomic
+    # and works in Git Bash, where flock is missing. A complete environment
+    # (with its stamp) is never removed, so no running command loses it.
     mkdir -p "${CACHE_DIR}"
-    "${python}" -m venv "${NX_VENV}"
-    "${NX_PYTHON}" -m pip install --quiet --disable-pip-version-check "${NXWRIGHT_URL}"
-    touch "${stamp}"
+    until mkdir "${lock}" 2>/dev/null; do
+        if (( waited >= 600 )); then
+            echo "ERROR: ${lock} still held after 10 minutes; delete it if no install is running." >&2
+            return 1
+        fi  # lock held too long
+        sleep 1
+        waited=$((waited + 1))
+    done  # wait for the lock
+
+    # Steps chained with && (set -e does not apply on the left of ||), so a
+    # failed step skips the stamp and still reaches the lock release below
+    # (no trap: it would replace the callers' own EXIT traps).
+    if [[ ! -f "${stamp}" ]]; then
+        echo "Installing nxwright @ ${NXWRIGHT_REF:0:7}"
+        rm -rf "${NX_VENV}" \
+            && "${python}" -m venv "${NX_VENV}" \
+            && "${NX_PYTHON}" -m pip install --quiet --disable-pip-version-check "${NXWRIGHT_URL}" \
+            && touch "${stamp}" \
+            || status=$?
+    fi  # not installed while waiting
+    rmdir "${lock}"
+    return "${status}"
 }
 
 # Checks the firmware reference against its pinned checksum.
