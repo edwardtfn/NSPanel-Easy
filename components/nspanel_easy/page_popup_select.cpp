@@ -13,6 +13,7 @@ std::string popup_select_cache_context;
 uint8_t popup_select_cache_mode = UINT8_MAX;
 uint32_t popup_select_cache_mask = 0;
 std::vector<std::string> popup_select_cache_options;
+std::vector<std::string> popup_select_cache_labels;
 uint8_t popup_select_page = 0;
 
 uint8_t popup_select_page_count() {
@@ -53,6 +54,21 @@ std::vector<std::string> popup_select_visible_options(const std::vector<std::str
     }  // if (not the current option)
   }  // for each of the first options but one
   return shown;
+}
+
+std::vector<std::string> popup_select_visible_labels(const std::vector<std::string> &options,
+                                                     const std::vector<std::string> &labels,
+                                                     const std::vector<std::string> &shown) {
+  if (options.size() != labels.size()) {
+    return {};
+  }  // if (invalid label count)
+  std::vector<std::string> result;
+  result.reserve(shown.size());
+  for (const auto &value : shown) {
+    const auto it = std::find(options.begin(), options.end(), value);
+    result.emplace_back(it == options.end() ? "" : labels[it - options.begin()]);
+  }  // for each visible option
+  return result;
 }
 
 }  // namespace esphome::nspanel_easy
