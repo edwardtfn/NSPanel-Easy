@@ -9,6 +9,9 @@ Mockups for the documentation screenshots, run in the Nextion simulator (Nextion
 - For the US models, run the "US units" block after the page block, where there is one (on the status page, "US portrait").
 - These blocks are also the page states of the golden picture tests (`hmi/dev/tests`, see [instructions_for_developers.md](instructions_for_developers.md#golden-pictures)).
   A change here can change a golden picture: run `bash hmi/dev/scripts/hmi_goldens.sh --update` and commit the pictures with it.
+- A `waveform` block fills a waveform with the points of a data file, after the page block (the graph page's curve has 288 points, too many to list here).
+  Each line names the waveform as `page.waveform`, its channel and the file, relative to this folder, with one point (0 to 255) per line.
+  The golden picture tests send the points with nxwright's `fill_waveform`; in the Nextion simulator, send `add <waveform ID>,<channel>,<point>` for each line of the file.
 
 ## Session setup
 
@@ -877,4 +880,43 @@ icon_state.txt=""
 icon.txt=""
 state.val=0
 render.en=1
+```
+
+## Graph page
+
+The last 24 hours of a room temperature, opened from a Home page value: one point per 5 minutes, the newest (12:25) on the right edge.
+The firmware sends the points scaled to the waveform's height (0 to 179, from the minimum to the maximum shown), then draws the frame and a tick every 6 hours.
+
+```nextion
+page graph
+page_label.txt="Living room"
+icon_state.txt=""
+value_now.txt="22.0 °C"
+value_min.txt="19.5 °C"
+value_max.txt="23.0 °C"
+click draw_frame,1
+tick_x.val=66
+tick_text.txt="18"
+click draw_tick,1
+tick_x.val=138
+tick_text.txt="00"
+click draw_tick,1
+tick_x.val=210
+tick_text.txt="06"
+click draw_tick,1
+tick_x.val=282
+tick_text.txt="12"
+click draw_tick,1
+```
+
+```waveform
+graph.wave 0 tests/data/graph_temperature.txt
+```
+
+**US units:**
+
+```nextion
+value_now.txt="71.6 °F"
+value_min.txt="67.1 °F"
+value_max.txt="73.4 °F"
 ```

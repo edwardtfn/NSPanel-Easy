@@ -6,6 +6,8 @@ instructions used for the documentation screenshots, so a page is described
 in one place only. For each `## <page>` section, the first `nextion` block
 opens and fills the page; a block under a bold label (`**US units:**`,
 `**US portrait:**`) is added for the cases that list that label below.
+A `waveform` block fills waveforms with the points of data files, after the
+page's own block (see _waveforms).
 Copies of a page (buttonpage02, ...) are compared with the first page's
 picture, without their page index.
 
@@ -86,10 +88,7 @@ UPDATE_VARIABLE = "NXWRIGHT_UPDATE_GOLDENS"
 # must be opened by a section of manuals_screenshots.md, or be a copy listed in
 # COPIES: a new page fails the suite until it gets a section or a line here.
 # Remove a line once its page has a section.
-NOT_COMPARED = {
-    # Its curve takes one `add` command per point (288), too long for the instructions.
-    "graph": "a curve needs 288 data points",
-}
+NOT_COMPARED = {}
 
 # The screen's clock, so nothing drawn depends on when the test runs:
 # 12:34 on Wednesday 25 November 2026, as in the instructions.
@@ -139,6 +138,45 @@ def _sections() -> dict:
         # end if page block
     # end for chunk
     return sections
+
+
+def _waveforms() -> dict:
+    """Parses the `waveform` blocks into {title: [(page, waveform, channel, points)]}.
+
+    Each line of a block is `page.waveform channel file`, the file relative to
+    the instructions' folder, with one point (a whole number from 0 to 255) per
+    line. A section has at most one such block, sent after the page's own block.
+    Raises ValueError for a line or a file that does not follow this, so a
+    mistake fails the whole suite instead of leaving a curve out."""
+    text = INSTRUCTIONS.read_text(encoding="utf-8")
+    waveforms = {}
+    for chunk in re.split(r"^## ", text, flags=re.MULTILINE)[1:]:
+        title, _, body = chunk.partition("\n")
+        blocks = re.findall(r"^```waveform\n(.*?)^```", body, flags=re.MULTILINE | re.DOTALL)
+        if not blocks:
+            continue
+        # end if no waveform block
+        if len(blocks) > 1:
+            raise ValueError("%s: section '%s' has more than one waveform block" % (INSTRUCTIONS.name, title.strip()))
+        # end if several blocks
+        fills = []
+        for line in _instructions(blocks[0]):
+            fields = line.split()
+            if len(fields) != 3 or fields[0].count(".") != 1 or not fields[1].isdigit():
+                raise ValueError("%s: section '%s': expected `page.waveform channel file`, got `%s`"
+                                 % (INSTRUCTIONS.name, title.strip(), line))
+            # end if malformed line
+            target, channel, data = fields
+            page, waveform = target.split(".")
+            values = (INSTRUCTIONS.parent / data).read_text(encoding="utf-8").split()
+            if not all(value.isdigit() and int(value) <= 255 for value in values):
+                raise ValueError("%s: points must be whole numbers from 0 to 255" % data)
+            # end if bad point
+            fills.append((page, waveform, int(channel), [int(value) for value in values]))
+        # end for line
+        waveforms[title.strip()] = fills
+    # end for chunk
+    return waveforms
 
 
 def _fonts_by_hash() -> dict:
@@ -231,6 +269,15 @@ class GoldenPicturesTest(unittest.TestCase):
                 lines = [re.sub(r"%s\b" % first, copy, line) for line in lines]
             # end if copy
             self._run(app, lines)
+            if label == "":
+                # The page is shown now, so a fill of another page fails instead of waiting
+                for page, waveform, channel, points in WAVEFORMS.get(title, ()):
+                    app.fill_waveform(page, waveform, channel, points)
+                # end for fill
+                if title in WAVEFORMS:
+                    app.wait(SETTLE)
+                # end if filled
+            # end if page block
         # end for label
         golden = GOLDENS / case / ("%s.png" % _slug(title))
         if copy is None:
@@ -276,6 +323,7 @@ class GoldenPicturesTest(unittest.TestCase):
 
 
 SECTIONS = _sections()
+WAVEFORMS = _waveforms()
 
 
 def _compared():

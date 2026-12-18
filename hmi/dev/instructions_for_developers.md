@@ -146,6 +146,7 @@ This catches a page that looks different without anyone meaning it to: an old pi
 - The page states come from [manuals_screenshots.md](manuals_screenshots.md), the instructions for the documentation screenshots:
   the session setup, then each page's block, plus the `**US units:**` and `**US portrait:**` blocks for the portrait project.
   A new `## <page>` section with a `nextion` block becomes a new test.
+  A `waveform` block fills a waveform with the points of a data file in `hmi/dev/tests/data/`, after the page's own block (the graph page's curve).
   A golden picture left without its section fails the suite, so a page cannot silently stop being compared.
   Every page of the source must be compared too: a page with no section fails the suite until it gets one,
   or a line with its reason in `NOT_COMPARED` (`hmi/dev/tests/test_golden_pictures.py`).
