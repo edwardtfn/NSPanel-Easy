@@ -49,7 +49,11 @@ display:
     on_custom_text_sensor:
       then:
         - lambda: |-
-            if (key == "tft_version") display_report.tft_version = value.str();
+            if (key == "tft_version") {
+              display_report.tft_version = value.str();
+            } else if (key == "tft_source_id") {
+              display_report.tft_source_id = value.str();
+            }  // if (key)
     on_custom_binary_sensor:
       then:
         - lambda: |-
@@ -57,7 +61,8 @@ display:
               // Tells the display that ESPHome is connected, which ends its wait on the screensaver or boot page
               disp1->send_command("esphome=1");
               display_params_apply->execute(display_report.display_mode, display_report.hard_coded_mode,
-                                            display_report.tft_version, display_report.magic_flag);
+                                            display_report.tft_version, display_report.tft_source_id,
+                                            display_report.magic_flag);
               display_report.reset();
               return;
             }  // if (display_report)
@@ -213,7 +218,8 @@ script:
                 }
                 break;
               case 2:  // v2026.4.10+: boot,params,<display_mode>,<hard_coded_mode>,<version>,<magic_flag_found_at_boot>
-                display_params_apply->execute(display_mode_from_tft, parse_uint8_strict(params[3]), params[4],
+                // No source id: those TFTs were built before it existed (#965)
+                display_params_apply->execute(display_mode_from_tft, parse_uint8_strict(params[3]), params[4], "",
                                               parse_uint8_strict(params[5]));
                 return;
             }
@@ -263,6 +269,7 @@ script:
       display_mode: uint8_t      # Stored on the display (EEPROM), or the default of the TFT file
       hard_coded_mode: uint8_t   # Default display mode of the TFT file
       tft_version: string        # Version of the TFT file
+      source_id: string          # Display source the TFT file was built from; empty when not reported (#965)
       magic_flag: uint8_t        # 1 when the display's EEPROM was already initialized when it started
     then:
       - lambda: |-
@@ -294,6 +301,12 @@ script:
           const bool ver_valid = tft_ver_valid(tft_version);
           version_tft->publish_state(ver_valid ? tft_version : "");
           ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT version:   %s%s", tft_version.c_str(), ver_valid ? "" : " (INVALID)");
+          // Set by the build of the TFT file (7 hexadecimal characters); anything else is taken as not known
+          tft_source_id = (source_id.size() == 7 and
+                           std::all_of(source_id.begin(), source_id.end(), [](char c) {
+                             return (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f');
+                           })) ? source_id : "";
+          if (!tft_source_id.empty()) ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT source:    %s", tft_source_id.c_str());
 
           system_flags.display_settings_received = ver_valid && display_valid;
 
@@ -398,9 +411,11 @@ script:
           // Rows 2 to 7, as last sent: the mark and the value
           static std::string shown[6];
           static std::string shown_name;
+          static std::string shown_slot;
           if (force) {
             for (auto &row : shown) row.clear();
             shown_name.clear();
+            shown_slot.clear();
           }
 
           // The panel's name in the title, to tell the panels apart on photos (#841). Without ESPHome, the
@@ -429,19 +444,44 @@ script:
             disp1->send_command_printf("lbl%u.pco=%u", row, mark == STATUS_NONE ? STATUS_COLORS[STATUS_NONE] : STATUS_WHITE);
           };
 
-          // ESPHome: the firmware version and the ESPHome version it was built with (#841), orange when the TFT
-          // carries another one. Portrait (the US model) has room for the short form only.
+          // Characters that fit in a value: 32 in landscape, 22 in portrait (the US model), with a narrower line
+          const bool portrait = display_model->current_option() == "${PAGE_BOOT_PORTRAIT_MODEL}";
+          const size_t line_chars = portrait ? 22 : 32;
+
+          // Firmware: its version and the ESPHome version it was built with (#841), orange when the TFT
+          // carries another one. Portrait has room for the short form only.
+          // Not built from the release (e.g. from `dev`): the version is the last release, so the commit of the
+          // source follows it, to tell which code the panel runs (#960)
+          std::string firmware = "${version}";
+          #ifdef NSPANEL_EASY_SOURCE_COMMIT
+          if (strcmp("${ref_name}", "v${version}") != 0) firmware += "+" NSPANEL_EASY_SOURCE_COMMIT;
+          #endif  // NSPANEL_EASY_SOURCE_COMMIT
           const std::string &tft = version_tft->state;
-          if (!tft.empty() and tft != "${version}") {
-            show(2, STATUS_WARN, "${version}, TFT differs");
+          bool tft_differs = !tft.empty() and tft != "${version}";
+          #ifdef NSPANEL_EASY_HMI_SOURCE_ID
+          // A development TFT carries no release version: it matches when built from the display source of this
+          // firmware (#965)
+          if (tft == "${TFT_VERSION_DEV}") tft_differs = (tft_source_id != NSPANEL_EASY_HMI_SOURCE_ID);
+          #endif  // NSPANEL_EASY_HMI_SOURCE_ID
+          if (tft_differs) {
+            // Without room for the note, the orange mark alone tells the TFT differs
+            const std::string differs = firmware + ", TFT differs";
+            show(2, STATUS_WARN, differs.size() <= line_chars ? differs : firmware);
           } else {
-            // The long form only fits in landscape, and up to the 32 bytes of the line (not a dev build of ESPHome)
-            const std::string full = "${version}, ESPHome " ESPHOME_VERSION;
-            const bool portrait = display_model->current_option() == "${PAGE_BOOT_PORTRAIT_MODEL}";
-            show(2, STATUS_OK, (portrait or full.size() > 32) ? "${version} / " ESPHOME_VERSION : full);
+            // The first form that fits the line: the long one only fits in landscape, and up to the 32 bytes of the
+            // line (not a dev build of ESPHome)
+            const std::string full = firmware + ", ESPHome " ESPHOME_VERSION;
+            const std::string short_form = firmware + " / " ESPHOME_VERSION;
+            if (!portrait and full.size() <= line_chars) {
+              show(2, STATUS_OK, full);
+            } else if (short_form.size() <= line_chars) {
+              show(2, STATUS_OK, short_form);
+            } else {
+              show(2, STATUS_OK, firmware);
+            }  // if (form that fits)
           }  // if (TFT version)
 
-          // Wi-Fi: the IP address and the signal, orange below -75 dBm
+          // Wi-Fi: the IP address and the signal, orange below -75 dBm, then the channel when it fits (#935)
           if (!wifi_component->is_connected()) {
             show(3, STATUS_BAD, "not connected");
           } else {
@@ -452,23 +492,32 @@ script:
               char ip[16];  // Sufficient for IPv4: "255.255.255.255" + '\0'
               ips[0].str_to(ip);
               snprintf(wifi, sizeof(wifi), "%s %d dBm", ip, rssi);
+              const int32_t channel = wifi_component->get_wifi_channel();
+              const size_t used = strlen(wifi);
+              char with_channel[16];
+              const int added = snprintf(with_channel, sizeof(with_channel), " ch %" PRId32, channel);
+              if (channel > 0 and added > 0 and used + static_cast<size_t>(added) <= line_chars) {
+                strncat(wifi, with_channel, sizeof(wifi) - used - 1);
+              }  // if (channel fits)
             }  // if (address known)
             show(3, rssi < -75 ? STATUS_WARN : STATUS_OK, wifi);
           }  // if (Wi-Fi)
 
-          // Home Assistant, and for how long (#841)
+          // Home Assistant, and for how long (#841). Its address replaces "connected" when it fits, below the
+          // panel's own address on the Wi-Fi line (#935).
           const bool ha = api_server->is_connected_with_state_subscription();
           if (ha and ha_connected_since_ms > 0) {
             const uint32_t minutes = static_cast<uint32_t>((millis_64() - ha_connected_since_ms) / 60000ULL);
-            char since[32];
+            char duration[16];
             if (minutes >= 1440) {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "d %" PRIu32 "h", minutes / 1440, (minutes / 60) % 24);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "d %" PRIu32 "h", minutes / 1440, (minutes / 60) % 24);
             } else if (minutes >= 60) {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "h %" PRIu32 "m", minutes / 60, minutes % 60);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "h %" PRIu32 "m", minutes / 60, minutes % 60);
             } else {
-              snprintf(since, sizeof(since), "connected %" PRIu32 "m", minutes);
+              snprintf(duration, sizeof(duration), "%" PRIu32 "m", minutes);
             }  // if (duration)
-            show(4, STATUS_OK, since);
+            const bool address_fits = !ha_address.empty() and ha_address.size() + 1 + strlen(duration) <= line_chars;
+            show(4, STATUS_OK, (address_fits ? ha_address : std::string("connected")) + " " + duration);
           } else {
             show(4, ha ? STATUS_OK : STATUS_BAD, ha ? "connected" : "not connected");
           }  // if (Home Assistant)
@@ -525,6 +574,28 @@ script:
           show(6, STATUS_NONE, "-");
           show(7, STATUS_NONE, "-");
           #endif  // NSPANEL_EASY_SUBSCRIBE
+
+          // Position of this panel among the panels of the installation (#908), as used to spread their requests
+          // to Home Assistant, marked "(set)" when given by `panel_order`. Shown by the display in the details,
+          // so only sent to a TFT that has the variable for it.
+          if (tft_ver_gte(version_tft->state, "${version}")) {
+            uint16_t index = 0;
+            uint16_t count = 0;
+            const bool known = panel_slot_position(index, count);
+            const char *set = (panel_order_override >= 0) ? " (set)" : "";
+            char slot[24];
+            if (known) {
+              snprintf(slot, sizeof(slot), "%u of %u%s", static_cast<unsigned>(index + 1), static_cast<unsigned>(count), set);
+            } else if (panel_order_override >= 0) {
+              snprintf(slot, sizeof(slot), "%u%s", static_cast<unsigned>(index + 1), set);
+            } else {
+              snprintf(slot, sizeof(slot), "unknown");
+            }  // if (known)
+            if (shown_slot != slot) {
+              shown_slot = slot;
+              disp1->send_command_printf("panel_slot.txt=\"%s\"", slot);
+            }  // if (slot changed)
+          }  // if (TFT with the panel position)
 
   - id: !extend page_change
     then:

@@ -23,6 +23,8 @@ substitutions:
   # The panels of an installation request their settings each in its own slot of this window (by their position
   # among the panels, sent by the Blueprint and kept for the next boot), so they don't all request at once:
   # at boot, and when the Blueprint tells that the settings changed. Random while the position is unknown.
+  # A panel requests earlier when the panel before it has sent its settings (`settings_turn`), unless
+  # `panel_order` is set: the slot is the deadline.
   BOOT_SETTINGS_STALE_MAX_DELAY_MS: 20000
   # Position of this panel in the order the panels request things at the same time, from 0 (first, the most
   # important panels), instead of the order the Blueprint finds. -1 for the Blueprint's order.
@@ -156,7 +158,8 @@ script:
             boot_settings_slot->execute();
           }  // if (a slot to wait for)
 
-  # Holds the settings request at boot until this panel's slot, counted from the connection to Home Assistant.
+  # Holds the settings request at boot until this panel's slot, counted from the connection to Home Assistant, or
+  # until the panel before it in the order has sent its settings (`settings_turn`), whichever comes first.
   # A full request made before that is sent when the slot comes.
   - id: boot_settings_slot
     mode: single
@@ -164,10 +167,16 @@ script:
       - wait_until:
           condition:
             lambda: return api_server->is_connected_with_state_subscription();
-      - delay: !lambda |-
-          const uint32_t wait_ms = panel_slot_wait_ms(0, ${BOOT_SETTINGS_STALE_MAX_DELAY_MS});
-          ESP_LOGD("${TAG_BOOT}", "Settings: requesting in %" PRIu32 " ms", wait_ms);
-          return wait_ms;
+      - lambda: blueprint_settings_turn = false;  // Only a turn given during this wait counts
+      - wait_until:
+          condition:
+            lambda: return blueprint_settings_turn;
+          timeout: !lambda |-
+            const uint32_t wait_ms = panel_slot_wait_ms(0, ${BOOT_SETTINGS_STALE_MAX_DELAY_MS});
+            ESP_LOGD("${TAG_BOOT}", "Settings: requesting in %" PRIu32 " ms, or on this panel's turn", wait_ms);
+            return wait_ms;
+      - lambda: |-
+          if (blueprint_settings_turn) ESP_LOGD("${TAG_BOOT}", "Settings: this panel's turn, requesting now");
       - lambda: |-
           id(boot_settings_slot_pending) = false;
           if (id(boot_settings_slot_deferred)) {
@@ -330,7 +339,8 @@ script:
           boot_request_blueprint_settings->execute("timeout");
 
   # Told by the Blueprint that the settings it sent are stale (`settings_stale`), after an automation reload or a
-  # Home Assistant start: requested after a random delay, so the panels do not all request at the same time.
+  # Home Assistant start: requested in this panel's slot, or on its turn, so the panels do not all request at the
+  # same time.
   - id: blueprint_settings_stale
     mode: restart
     then:
@@ -340,10 +350,16 @@ script:
           blueprint_settings_state = BlueprintSettingsState::NEEDED;
           blueprint_settings_requests = 0;
           blueprint_settings_resend = false;  // This request sends them again anyway
+          blueprint_settings_turn = false;  // Only a turn given during this wait counts
       # Each panel in its own slot, so the panels of an installation don't all request at once (random while
-      # the number of panels is unknown, and no wait for a single panel)
-      - delay: !lambda return panel_slot_wait_ms(0, ${BOOT_SETTINGS_STALE_MAX_DELAY_MS});
+      # the number of panels is unknown, and no wait for a single panel). The panel before this one in the order
+      # ends the wait early once it has sent its settings (`settings_turn`), so the requests follow each other.
+      - wait_until:
+          condition:
+            lambda: return blueprint_settings_turn;
+          timeout: !lambda return panel_slot_wait_ms(0, ${BOOT_SETTINGS_STALE_MAX_DELAY_MS});
       - lambda: |-
+          if (blueprint_settings_turn) ESP_LOGD("${TAG_BOOT}", "Settings: this panel's turn, requesting now");
           boot_request_blueprint_settings->execute("reload");
 
   - id: !extend action_component_val
@@ -354,6 +370,16 @@ script:
             blueprint_settings_stale->execute();
             return;
           }  // if (settings_stale)
+          if (component == "settings_turn") {
+            // The panel before this one in the Blueprint's order has sent its settings. Ends a wait for this panel's
+            // slot early. With a position set by the user, that order is not the one of the slots: slots only.
+            if (panel_order_override >= 0) {
+              ESP_LOGV("${TAG_BOOT}", "Settings turn ignored: position set by panel_order");
+              return;
+            }  // if (panel_order_override >= 0)
+            blueprint_settings_turn = true;
+            return;
+          }  // if (settings_turn)
           if (component == "settings_end") {
             // The end of a full send. Only for a request still waiting for it (or given up): when the settings are
             // needed again (e.g. stale settings), it is the end of an older send, which does not hold the new ones.

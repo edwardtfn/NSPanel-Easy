@@ -210,16 +210,28 @@ script:
               return;
             }
 
-            if (!below_min_version) {
-              // A TFT that never matches (e.g. a custom TFT or URL) must not be uploaded on every boot
-              if (!tft_auto_upload_allowed("${version}")) {
+            // A TFT that never matches (e.g. a custom TFT or URL) must not be uploaded on every boot, and neither must a
+            // required TFT whose download keeps failing (e.g. a wrong `nextion_update_base_url`): each failed upload
+            // restarts the panel, so without a limit it would restart in a loop
+            if (!tft_auto_upload_allowed("${version}")) {
+              if (below_min_version) {
+                ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT v${min_tft_version} is required, but the display reports '%s' after "
+                                              "the automatic uploads for this firmware version; check that the TFT "
+                                              "URL serves this version, then press 'Update TFT display'",
+                                              version_tft->state.c_str());
+              } else {
                 ESP_LOGW("${TAG_UPLOAD_TFT}", "TFT version '%s' differs from the firmware, but it was already "
                                               "uploaded for this firmware version; press 'Update TFT display' to "
                                               "upload it again", version_tft->state.c_str());
-                return;
-              }
-              tft_auto_upload_register("${version}", false);
-            }  // if (!below_min_version)
+              }  // if (below_min_version)
+              return;
+            }  // if (!tft_auto_upload_allowed)
+            // An upload that is not counted could restart the panel in a loop
+            if (!tft_auto_upload_register("${version}", false)) {
+              ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT upload not started: its attempt could not be stored; "
+                                            "press 'Update TFT display' to upload it");
+              return;
+            }  // if (attempt not stored)
 
             ESP_LOGI("${TAG_UPLOAD_TFT}", "Auto updating TFT from '%s' to '${version}'", version_tft->state.c_str());
             upload_tft->execute("");

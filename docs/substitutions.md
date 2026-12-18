@@ -36,6 +36,7 @@ substitutions:
 | `ota_encryption` | `false` | Encrypts the OTA updates with the API encryption key, and requires it for every update. Recommended. See [Customization](customization.md#ota-encryption). |
 | `ota_password` | `""` | Password required for OTA updates. Empty disables the password. When `ota_encryption` is enabled, used only to migrate a panel that still expects a password. See [Customization](customization.md#custom-ota-password). |
 | `language` | `en` | Language compiled into the firmware. Only the selected language's strings are stored on the panel. See [Localization](localization.md#setting-your-language). |
+| `dynamic_translations` | `{}` | Text shown on the panel for specific states of specific entities, such as the options of a select. See [Localization](localization.md#dynamic-translations). |
 | `temp_units` | `°C` | Temperature unit used by everything the panel renders locally: `°C` or `°F`. The Blueprint must be set to the same unit. See [Localization](localization.md#temperature-unit). |
 | `sntp_servers` | `""` | Network Time (SNTP) servers (up to 3, separated by `;`) used as a second time source, next to Home Assistant, so the time can be shown before Home Assistant connects. Empty uses only Home Assistant. See [Customization](customization.md#sntp-time-server). |
 <!-- markdownlint-enable MD013 -->
@@ -77,6 +78,7 @@ The bar colours themselves are set in the Blueprint, not through substitutions.
 | Substitution | Default | Description |
 | :- | :- | :- |
 | `require_disarm_before_rearm` | `false` | While the alarm is armed, hides the other arming modes on the alarm page, so it must be disarmed before being armed in another mode. See [Alarm Control Panel](alarm.md). |
+| `edit_feedback_timeout_ms` | `0` | Opt-in. Time, in milliseconds, the panel keeps showing your latest choice in a select picker and your latest HVAC mode or single target temperature on the climate page while Home Assistant catches up (useful with slow integrations); then the latest reported value is shown again. `0` disables it and leaves the code out of the firmware. A value such as `4000` enables it, using about 3 kB more flash. |
 | `page_entities_value_font_large_max_len` | `8` | Longest value on the entities pages shown with the default (largest) font; longer values switch to a smaller font, and shorter ones switch back. Length is counted in characters, with narrow characters (such as `i`, `l`, `.` or `:`) counting as half. Accepts `0` to `255`; set both `page_entities_value_font_*_max_len` to `255` to always keep the default font. |
 | `page_entities_value_font_medium_max_len` | `12` | Longest value on the entities pages shown with the medium font; longer values use the smallest font. Counted as in `page_entities_value_font_large_max_len`, and must not be lower than it. |
 | `page_button_color_idle` | `16904` | RGB565 colour of the button on the button page while idle. |
@@ -104,8 +106,8 @@ Tones use the [RTTTL](https://esphome.io/components/rtttl/) format: `name:d=dura
 | :- | :- | :- |
 | `boot_sound` | `false` | Plays `tone_boot` when the panel finishes booting. |
 | `tone_boot` | `two short:d=4,o=5,b=100:16e6,16e6` | Tone played at boot when `boot_sound` is enabled. |
-| `page_unavailable_sound` | `false` | Plays `tone_page_unavailable` when a page is refused because Home Assistant is not connected. |
-| `tone_page_unavailable` | `unavailable:d=16,o=5,b=160:a5,e5` | Tone played when a page is refused and `page_unavailable_sound` is enabled. |
+| `page_unavailable_sound` | `false` | Plays `tone_page_unavailable` when a page or a hardware button needs Home Assistant while it is not connected. |
+| `tone_page_unavailable` | `unavailable:d=16,o=5,b=160:a5,e5` | Tone played when a page or a hardware button needs Home Assistant, and `page_unavailable_sound` is enabled. |
 | `tone_notification` | `two short:d=4,o=5,b=100:16e6,16e6` | Tone played when a notification is shown, if the notification sound is enabled. |
 <!-- markdownlint-enable MD013 -->
 
@@ -165,5 +167,6 @@ These are covered in the page of the feature they belong to:
 | Climate add-on, including the backup mode | [Add-on: Climate](addon_climate.md#configuration) |
 | `cover_device_class`, `interlock_wait_time` | [Add-on: Cover](addon_cover.md#substitutions) |
 | `espectre_*` | [Add-on: ESPectre](addon_espectre.md#configuration) |
+| `panel_lock_max_attempts`, `panel_lock_lockout_time` | [Add-on: Panel Lock](addon_panel_lock.md#configuration) |
 | TFT upload add-on, including `include_action_upload_tft` and `include_button_scan_baud_rate` | [Add-on: Upload TFT](addon_upload_tft.md#configuration) |
 <!-- markdownlint-enable MD013 -->

@@ -53,7 +53,8 @@ consider [buying me an ice cream][buymeacoffee] - it fuels the late-night coding
 Changes go through automated checks before they reach a release, each running when the files it covers change:
 
 - **Firmware builds:** Every supported configuration (basic package and add-ons) is built against both the latest and
-  the development version of ESPHome, so upstream changes are caught before they reach users.
+  the development version of ESPHome, so upstream changes are caught before they reach users. The dynamic translations
+  are validated and their generated table and lookups are tested.
 - **Firmware size guard:** Each build is checked against the flash budget (warning at 85%, failure at 92% of the app
   partition; the Customizations test build, which covers users' own additions, is reported but never fails), and pull
   requests that build the firmware get a comment with its RAM and flash usage.
@@ -63,7 +64,11 @@ Changes go through automated checks before they reach a release, each running wh
 - **Blueprint checks:** YAML validation, equivalence tests comparing the Blueprint's results before and after a change,
   a limit on distinct templates to keep the load on Home Assistant low, and a check that the firmware's icon rules match
   the Blueprint's. Pull requests that change the Blueprint get a comment with its metrics.
-- **Display files:** The HMI and TFT files are built by CI from source.
+- **Display files:** The HMI and TFT files are built by CI from source. Each display page, as the
+  [nxwright](https://github.com/nixiewright/nxwright) simulator draws it from that source, is compared with a golden
+  picture, on every model, so a page that changes by accident (a moved component, an old picture, a wrong font) is
+  caught. Advisory for now: a failure does not block a merge. The display pictures are also checked against the
+  generator that makes them.
 - **Code style and linting:** clang-format (C++), flake8 (the Python code of the ESPHome component), yamllint,
   markdownlint with link checking, ShellCheck, and a pull request title convention.
 - **Code review:** Every pull request is reviewed by the maintainer, with automated reviews by CodeRabbit and Sourcery.

@@ -174,9 +174,10 @@ script:
           // Media progress bar.
           // "duration > 0" is the cue that a finite track is loaded
           // (livestreams report 0). The bar is always visible as a layout
-          // anchor; only its color and value change between active and
-          // empty states. The flanking time text fields are hidden when
-          // there is no duration since they have nothing to show.
+          // anchor; only its value changes between active and empty states
+          // (its colors come from its pictures in the TFT). The flanking time
+          // text fields are hidden when there is no duration since they have
+          // nothing to show.
           const bool has_duration = view.duration > 0;
           if (has_duration) {
             // The position is already moved forward and capped by media_player_view(), so it
@@ -191,16 +192,10 @@ script:
               disp1->set_component_value("prg_current", view.position);
               disp1->set_component_value("prg_total", view.duration);
             }  // if (progress changed)
-            // Active fill — explicit color, overrides design-time pco.
-            disp1->set_component_foreground_color("time_progress", ${COLOR_BLUE_INDIGO});
           } else {
-            // Empty bar: zero progress, theme-aware dim color, no animation.
-            // Use the Nextion runtime variable color_pco_unsupported so
-            // the bar follows the active theme without ESPHome having to
-            // know which theme is current.
+            // Empty bar: zero progress, no animation.
             disp1->set_component_value("prg_current", 0);
             disp1->set_component_value("time_progress", 0);
-            disp1->send_command("time_progress.pco=color_pco_unsupported");
             last_media_duration = 0;
             last_media_position = 0;
           }  // if (has_duration)

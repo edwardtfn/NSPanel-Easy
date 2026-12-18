@@ -279,3 +279,22 @@ x = 347
 y = 205
 w = 70
 h = 70
+
+[[component]]
+name = "button_lock"
+type = "button"
+x = 0
+y = 0
+w = 95
+h = 48
+sta = 0
+style = 0
+font = "font-08"
+picc = "picture-0000"
+bco = "#000000"
+picc2 = "picture-0000"
+bco2 = "#000000"
+pco = "#848284"
+pco2 = "#848284"
+txt = "\ue33d"
+txt_maxl = 3

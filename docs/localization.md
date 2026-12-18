@@ -105,3 +105,34 @@ substitutions:
 ```
 
 Setting only one of them leaves the panel showing a mix of units.
+
+## Dynamic Translations
+
+Home Assistant already translates most states into its own language, but not everything.
+Options of `select` and `input_select` entities, for example, often reach the panel as raw values such as `cool` or `fan_only`.
+The `dynamic_translations` substitution lets you choose the text the panel shows for specific states of specific entities.
+
+```yaml
+substitutions:
+  dynamic_translations:
+    binary_sensor.office_door:
+      "on": Aberta
+      "off": Fechada
+    select.room_mode:
+      cool: 制冷
+      heat: 制热
+      fan_only: 送风
+```
+
+- Use the entity ID and the states exactly as **Developer tools** → **States** in Home Assistant shows them.
+  A select option is one of its entity's states, so it is translated the same way.
+- Only the text on the panel changes. The panel still sends the raw state to Home Assistant (e.g. choosing **制冷** still selects `cool`).
+- States without a translation are shown as before.
+- Quote texts that YAML could read as something else, such as `"Yes"`, `"No"`, `"On"` or `"Off"`; the firmware build stops with an error when a text was read as a boolean.
+  Unquoted `on` and `off` work as states, but quoting them is clearer.
+  Quote other states YAML could read as booleans, such as `"yes"` or `"no"`.
+- The translations are compiled into the firmware, so a change takes effect after the next install. They take a little flash space only when set.
+
+> [!NOTE]
+> This release adds the translation engine itself.
+> Pages start using it in later releases, beginning with the options of the select page; until a page supports it, the panel shows that page as before.

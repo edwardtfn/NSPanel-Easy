@@ -33,6 +33,8 @@ matches your situation:
   input booleans, updating Wi-Fi credentials, and more.
 - [Localization](localization.md) — supported languages and how to change the
   panel's display language.
+- [Custom backgrounds and pictures](custom_tft.md) — build the display file with
+  your own background, in your own fork, for every release.
 - [Version Compatibility Matrix](version_compatibility.md) — supported versions
   of Home Assistant and ESPHome.
 
@@ -53,6 +55,8 @@ Optional packages that extend the base firmware:
   brightness as a Home Assistant light entity.
 - [Add-on: ESPectre](addon_espectre.md) — use the panel's Wi-Fi signal as a
   motion sensor that wakes the display.
+- [Add-on: Panel Lock](addon_panel_lock.md) — a child lock, switched from
+  Home Assistant, that turns off the touch screen and the hardware buttons.
 
 ## Reference
 
@@ -72,7 +76,7 @@ Optional packages that extend the base firmware:
   — searchable list of all Material Design Icons supported by the panel.
   Click any icon to copy its `mdi:` name.
 - [Using Different Versions](different_version.md) — switching between `main`,
-  `beta`, `dev`, or a tagged release for each component.
+  `dev`, or a tagged release for each component.
 - [Backing Up the Original Firmware](backup_stock_firmware.md) — save the
   original Sonoff firmware before the first flash, so the panel can be
   restored later.

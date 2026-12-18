@@ -104,8 +104,7 @@ for each area it touches:
 The two sets are separate on purpose: a feature that also updates the documentation is labelled
 `Enhancement` and `Area: Documentation`, not `Documentation`.
 
-The workflow cannot label a pull request from a fork, as its token is read-only there.
-A maintainer adds those labels by hand.
+This also works for pull requests from forks.
 
 ---
 

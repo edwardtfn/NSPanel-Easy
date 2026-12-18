@@ -147,12 +147,17 @@ Follow these steps to add a new device in the ESPHome Dashboard:
          # - esphome/nspanel_esphome_addon_climate_dual.yaml
          # - esphome/nspanel_esphome_addon_cover.yaml
          # - esphome/nspanel_esphome_addon_display_light.yaml  # Show the display as a light in Home Assistant
+         # - esphome/nspanel_esphome_addon_panel_lock.yaml  # Child lock controlled from Home Assistant
    ```
 
    ![YAML Code](pics/ha_esphome_dashboard_new_device_06.png)
 
 9. Modify the **Settings** section with your device name (as noted in step 7) and Wi-Fi details.  
    ![Edit Settings](pics/ha_esphome_dashboard_new_device_06b.png)
+   > [!IMPORTANT]
+   > The device name must not start or end with `_` or `-`, nor have two of them in a row (e.g. `office_panel_` or `office__panel`).
+   > Home Assistant rejects the actions the Blueprint calls on a panel with such a name, so the panel never gets its settings.
+   > The firmware does not compile with such a name.
 
 10. For Wi-Fi credentials, use `!secret` for added security or input them directly.
 Learn about secrets in ESPHome: [Home Assistant Secrets in ESPHome](https://www.youtube.com/watch?v=eW4vKDeHh7Y).
@@ -738,9 +743,11 @@ For guidance on Nextion development:
 - [Nextion Editor Guide](https://nextion.tech/editor_guide/)
 
 > [!TIP]
-> To replace the background images without installing Nextion Editor, the community project
+> To replace the background images, see [Custom backgrounds and pictures](custom_tft.md):
+> GitHub builds the TFT files with your pictures in your own fork, for every release.
+> The community project
 > [Nextion Editor Docker](https://github.com/sztupy/nextion-editor-docker) provides a Home Assistant add-on
-> that builds an NSPanel Easy TFT with your own dark, light and splash backgrounds.
+> that builds an NSPanel Easy TFT with your own dark and light backgrounds.
 > It also allows compiling TFT files from the command line.
 > The add-on requires an amd64 host (not Raspberry Pi or Home Assistant Green) with at least 4 GB of RAM.
 

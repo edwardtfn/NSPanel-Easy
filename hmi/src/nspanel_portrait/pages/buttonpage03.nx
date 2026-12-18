@@ -103,6 +103,10 @@ on buttonpage03.load:
   sendme
 
 on swipe.down:
+  // The swipe starts where the touch does, so a tap lifted before the first swipestore tick is not
+  // compared with the position left by an earlier touch (#891)
+  swipex=tch0
+  swipey=tch1
   swipestore.en=1 // Start swipestore timer
 
 on swipe.up:

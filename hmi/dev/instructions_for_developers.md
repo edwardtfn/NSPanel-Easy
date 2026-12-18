@@ -134,6 +134,30 @@ Scripts in `hmi/dev/scripts/` (run them with `bash`; they install the pinned nxw
 - `hmi_import.sh [project ...]` brings changes made in the Nextion Editor back into the source.
 - `hmi_sync.sh BASE` is what CI runs on pull requests: for each project, it imports the HMI file when the pull request
   changed it, then builds everything from the source.
+- `hmi_goldens.sh [--update]` compares each page with its golden picture (see below).
+
+### Golden pictures
+
+Each page, as [nxwright](https://github.com/nixiewright/nxwright)'s simulator draws it, is compared with its golden picture in
+`hmi/dev/tests/goldens/<case>/`, for EU landscape (`nspanel_landscape`), US portrait (`nspanel_portrait`) and US landscape
+(`nspanel_landscape_us`, only the pages with US units).
+This catches a page that looks different without anyone meaning it to: an old picture brought back by a merge, a component moved, a wrong font.
+
+- The page states come from [manuals_screenshots.md](manuals_screenshots.md), the instructions for the documentation screenshots:
+  the session setup, then each page's block, plus the `**US units:**` and `**US portrait:**` blocks for the portrait project.
+  A new `## <page>` section with a `nextion` block becomes a new test.
+  A `waveform` block fills a waveform with the points of a data file in `hmi/dev/tests/data/`, after the page's own block (the graph page's curve).
+  A golden picture left without its section fails the suite, so a page cannot silently stop being compared.
+  Every page of the source must be compared too: a page with no section fails the suite until it gets one,
+  or a line with its reason in `NOT_COMPARED` (`hmi/dev/tests/test_golden_pictures.py`).
+- The copies of a page (`buttonpage02` to `04`, `entitypage02` to `04`, `weather02` to `05`) are opened with the same block and compared with
+  the first page's picture, without their page index.
+- The pictures show the screen the way the Nextion Editor's simulator draws it. Colours may differ by up to 2 levels, for Pillow updates.
+- When a page is meant to look different, run `bash hmi/dev/scripts/hmi_goldens.sh --update`, look at the rewritten pictures and commit them
+  with the change. Only pictures whose pixels changed are rewritten.
+- A failed comparison writes the screen and a copy with the changed pixels in magenta into `hmi/dev/tests/differences/` (not tracked).
+  In CI, the job "Compare pages with golden pictures" of the workflow "Build HMI" attaches them as the `golden-differences` artifact.
+  It runs on the source the build used, so an HMI file changed in the Nextion Editor is compared after its import.
 
 What CI does with the built files (workflow "Build HMI"):
 
@@ -184,7 +208,7 @@ target.txt=home.tenths_txt.txt+temp_unit.txt
 #### `report_display`
 
 Reports the display settings to ESPHome: the display mode, the default display mode of the TFT file,
-whether the display's EEPROM was already initialized, and the TFT version.
+whether the display's EEPROM was already initialized, the TFT version and the display source the TFT was built from.
 
 The display sends nothing by itself. ESPHome asks for the report with `call report_display` when it connects to the display
 and when the display tells that it restarted (`display_report_request` in `esphome/nspanel_esphome_page_boot.yaml`),
@@ -192,9 +216,10 @@ so it also works when ESPHome restarts while the display keeps running, on any p
 
 - Inputs: none
 - Output: each value on its own, with the Nextion custom protocol (see [Reporting to ESPHome](#reporting-to-esphome)):
-  the custom sensors `display_mode`, `hard_coded_mode` and `magic_flag`, the custom text sensor `tft_version`,
-  and then the custom binary sensor `display_report`, which tells that the report is complete.
-- Also uses: `boot.version`, a global-scope variable of the `boot` page
+  the custom sensors `display_mode`, `hard_coded_mode` and `magic_flag`, the custom text sensors `tft_version`
+  and `tft_source_id`, and then the custom binary sensor `display_report`, which tells that the report is complete.
+  `tft_source_id` is empty in the source; `hmi_build.sh` sets it in each TFT it builds (#965).
+- Also uses: `boot.version` and `boot.source_id`, global-scope variables of the `boot` page
 
 To report another value, add it to the macro before `display_report` and handle its key in `on_custom_sensor`
 (or `on_custom_text_sensor`) in the same ESPHome package.
@@ -209,13 +234,32 @@ They rely on the following, so treat it as a stable interface and announce any c
 
 - `hmi/nspanel_landscape.hmi` and `hmi/nspanel_portrait.hmi` as the HMI sources.
 - `hmi/dev/pics/background/background_<theme>_<orientation>.png` as the background sources,
-  with `<theme>` as `dark`, `light` or `splash` and `<orientation>` as `landscape` or `portrait`.
+  with `<theme>` as `dark` or `light` and `<orientation>` as `landscape` or `portrait`.
+  The `splash` backgrounds are no longer used, since the status page has a plain background (#832);
+  their files are kept for the tools that still write them.
   Backgrounds are opaque PNG files, 480x320 for landscape and 320x480 for portrait.
 - `hmi/dev/pics/generate_images.sh <orientation>` generating `hmi/dev/pics/<orientation>/<slot>.png`,
   where `<slot>` is the picture id in the HMI file, numbered without gaps from `0`.
   The script must run from a complete checkout, as it also reads `hmi/dev/pics/mapping.yaml` and the source images,
   and exits with a non-zero status if any picture fails to generate.
 - `hmi/dev/pics/misc/placeholder.png` as the filler for unused slots.
+
+The generated pictures must stay the pictures of the display source (`hmi/src/*/pictures`),
+or these tools would silently revert display changes in their builds.
+The "Validate pictures" workflow checks it with `hmi/dev/scripts/pics_check.py`, which accepts differences of
+up to 2 per channel, transparency included (ImageMagick versions round differently).
+When a picture changes, change its source in `hmi/dev/pics` (or `mapping.yaml`), run `generate_images.sh`,
+and bring the result into the display source with `python3 hmi/dev/scripts/pics_check.py --update`.
+
+The project's own "Build custom TFT" workflow (`.github/workflows/custom_tft.yml`, for users' forks, see
+[Custom backgrounds and pictures](../../docs/custom_tft.md)) builds each release from its tag with the release's own tools,
+so it relies on the same interface, plus:
+
+- `hmi/dev/scripts/pics_check.py --update` replacing the display pictures that differ from the generated ones,
+  and printing `source updated` for each of them.
+- `hmi/dev/scripts/hmi_build.sh nspanel_landscape nspanel_portrait` building `hmi/nspanel_landscape.tft`,
+  `hmi/nspanel_landscape_left.tft` and `hmi/nspanel_portrait.tft`, and `hmi/nspanel_blank.tft` committed at the release tag.
+- `.github/requirements-pictures.txt` holding the Python packages of the picture tools.
 
 ### Reporting to ESPHome
 

@@ -103,8 +103,12 @@ std::string wrapText(const std::string &text_to_display, uint8_t line_length_lim
       // If we found a space within reasonable distance, use it
       if (word_end > start) {
         end = word_end;
-      }
-      // Otherwise force break at max_line_length (handles long words)
+      } else {
+        // Otherwise force break at max_line_length (handles long words), never inside a UTF-8 character
+        while (end > start + 1 && (static_cast<uint8_t>(text_to_display[end]) & 0xC0) == 0x80) {
+          --end;
+        }
+      }  // if (word_end > start)
     }  // else
 
     // Add text segment

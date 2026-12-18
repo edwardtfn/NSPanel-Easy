@@ -27,8 +27,19 @@ script:
             ESP_LOGW("${TAG_PAGE_SELECT}", "Snapshot without a main entity, ignored");
             return;
           }  // if (no main entity)
-          details_render_title(*entity);  // Title and icon, as the Blueprint wrote them
-          const std::string current = select_current_option(entity->state);
+          if (current_page_id == get_page_id("select")) {
+            details_render_title(*entity);  // Title and icon, as the Blueprint wrote them
+          }  // if (the picker is not covering the page)
+          std::string current = select_current_option(entity->state);
+          #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+          select_feedback.reported = current;
+          select_feedback.confirm(entity->entity_id.c_str(), current.c_str());
+          const auto *pending = select_feedback.option_for(entity->entity_id.c_str());
+          if (pending != nullptr) {
+            if (!entity_snapshot.constructor) return;  // Intermediate or unavailable report
+            current = *pending;  // Reopen with the latest tap, keeping the original deadline
+          }  // if (waiting for confirmation)
+          #endif  // NSPANEL_EASY_EDIT_FEEDBACK
           if (entity_snapshot.constructor) {
             const std::vector<std::string> *options = entity->list("options");
             const std::vector<std::string> shown = popup_select_visible_options(
@@ -58,6 +69,15 @@ script:
           }
           const std::string domain = entity.substr(0, dot);
           const std::string service = domain + ".select_option";
+          #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+          // A rejected command may produce no state change. Reconcile even without another snapshot.
+          select_feedback.request(entity, value, ${edit_feedback_timeout_ms}, [](const std::string &expired) {
+            if (current_page_id == get_page_id("popup_select") && popup_select_cache_context == "select_option" &&
+                popup_select_cache_entity == expired) {
+              action_component_text_list->execute("mem", "popup_select_current", std::vector<std::string>{select_feedback.reported});
+            }  // if (same picker)
+          });
+          #endif  // NSPANEL_EASY_EDIT_FEEDBACK
           ESP_LOGD("${TAG_PAGE_SELECT}", "Dispatch: %s entity=%s option=%s",
                                           service.c_str(), entity.c_str(), value.c_str());
           fire_ha_event("action_call", {

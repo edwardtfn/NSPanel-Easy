@@ -913,6 +913,51 @@ void sub_set_calendar_lead(uint32_t minutes);
  */
 void sub_calendar_recheck();
 
+/**
+ * @brief Panel entities that drive their bindings locally, without Home Assistant.
+ *
+ * A binding whose entity is one of these is fed by the panel itself: Home Assistant updates
+ * for it are ignored, it keeps rendering when Home Assistant is not available, and its
+ * appearance is persisted, so it renders after a restart before the Blueprint connects.
+ * The Blueprint recognizes the panel's own entities and tells their entity_id to the panel.
+ * Values are appended only.
+ */
+enum SubLocalSource : uint8_t {
+  SUB_LOCAL_MOTION = 0,  ///< Motion binary sensor of the ESPectre add-on
+  SUB_LOCAL_COUNT,       ///< Number of local sources
+};
+
+/// @brief Most bindings of local sources whose appearance is persisted.
+static constexpr uint8_t SUB_LOCAL_LOOKS = 4;
+
+/**
+ * @brief Set the Home Assistant entity_id of a local source.
+ *
+ * Bindings to that entity are then driven locally, from the last state given to
+ * sub_local_update(), and their persisted appearance is restored. Safe to call
+ * before or after sub_load().
+ *
+ * @param source The local source.
+ * @param entity Its entity_id in Home Assistant; empty for none.
+ */
+void sub_local_set_entity(SubLocalSource source, const char *entity);
+
+/**
+ * @brief Feed the state of a local source to its bindings.
+ *
+ * @param source The local source.
+ * @param active Whether the source is active (e.g. motion detected).
+ */
+void sub_local_update(SubLocalSource source, bool active);
+
+/**
+ * @brief Whether a binding is driven by a local source.
+ *
+ * @param binding The binding.
+ * @return True when its entity is the entity of a local source.
+ */
+bool sub_binding_is_local(const SubBinding &binding);
+
 /// @brief Bindings named in the statistics log line, by updates received.
 static constexpr uint8_t SUB_STATS_TOP = 5;
 

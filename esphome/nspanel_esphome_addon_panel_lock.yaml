@@ -1,0 +1,404 @@
+#####################################################################################################
+#####                 NSPanel Easy - https://github.com/edwardtfn/NSPanel-Easy                  #####
+#####################################################################################################
+##### ESPHOME ADD-ON - PANEL LOCK                                                               #####
+##### PLEASE only make changes if it is necessary and also the required knowledge is available. #####
+##### For normal use with the Blueprint, no changes are necessary.                              #####
+#####################################################################################################
+---
+substitutions:
+  ##############################
+  ## Change only in your      ##
+  ## local yaml substitutions ##
+  ##############################
+  panel_lock_max_attempts: '5'  # Wrong PINs in a row that block the keypad (0 = never blocked)
+  panel_lock_lockout_time: '300'  # Seconds the keypad stays blocked after too many wrong PINs
+
+  ##### DO NOT CHANGE ANYTHING! #####
+  TAG_ADDON_PANEL_LOCK: nspanel.addon.panel_lock
+
+esphome:
+  build_flags:
+    - -D NSPANEL_EASY_ADDON_PANEL_LOCK
+
+binary_sensor:
+  # While locked, the hardware buttons read as released, unless allowed by `Hardware buttons when locked`:
+  # no click, hold or release reaches the relays, the customizations or Home Assistant. Lists are appended
+  # by `!extend`, so this runs after any filter the core package sets (e.g. the double click debounce).
+  - id: !extend left_button
+    filters:
+      - lambda: |-
+          return (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) ? false : x;
+
+  - id: !extend right_button
+    filters:
+      - lambda: |-
+          return (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) ? false : x;
+
+globals:
+  - id: panel_lock_restored  # Lock state, kept across restarts (the template lock has no restore mode)
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+
+  - id: panel_lock_pin  # PIN that unlocks the panel on its keypad. It never leaves the panel.
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 8  # PANEL_LOCK_PIN_MAX_LENGTH
+    initial_value: '""'
+
+lock:
+  # Child lock (#180): while locked, the touch screen only unlocks the panel with the PIN (when one is set),
+  # and the hardware buttons do nothing (unless allowed by `Hardware buttons when locked`)
+  - id: panel_lock
+    name: Panel lock
+    platform: template
+    lock_action:
+      - script.execute:
+          id: panel_lock_set
+          locked: true
+          from_panel: false
+    unlock_action:
+      - script.execute:
+          id: panel_lock_set
+          locked: false
+          from_panel: false
+
+script:
+  - id: !extend boot_nextion
+    then:
+      - lambda: |-
+          // Before any page is opened, so a touch on the screensaver already follows the lock
+          const bool pin_set = panel_lock_pin_valid(id(panel_lock_pin));
+          disp1->send_command_printf("panel_lock=%" PRIu8, static_cast<uint8_t>(panel_lock_mode(pin_set)));
+
+  - id: !extend boot_preparation
+    then:
+      - lambda: |-
+          panel_locked = id(panel_lock_restored);
+          id(panel_lock).publish_state(panel_locked ? lock::LOCK_STATE_LOCKED : lock::LOCK_STATE_UNLOCKED);
+          id(panel_lock_pin_text).publish_state(panel_lock_pin_valid(id(panel_lock_pin)) ? PANEL_LOCK_PIN_MASK : "");
+          ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Panel lock restored: %s", panel_locked ? "locked" : "unlocked");
+
+  - id: !extend dump_config
+    then:
+      - lambda: |-
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "Panel lock:");
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Locked: %s", YESNO(panel_locked));
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  PIN set: %s", YESNO(panel_lock_pin_valid(id(panel_lock_pin))));
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Hardware buttons when locked: %s",
+                        ONOFF(id(panel_lock_hw_buttons).state));
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Timeout Panel Lock: %.0f s", id(panel_lock_auto_lock).state);
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Max attempts: %" PRIu8, static_cast<uint8_t>(${panel_lock_max_attempts}));
+          ESP_LOGCONFIG("${TAG_ADDON_PANEL_LOCK}", "  Lockout time: %" PRIu32 " s",
+                        static_cast<uint32_t>(${panel_lock_lockout_time}));
+
+  - id: !extend event_from_display
+    then:
+      - lambda: |-
+          if (params_count < 2) return;
+
+          if (params[0] == "settings" and params[1] == "lock") {
+            // CSV Format: settings,lock,1 - The lock button, shown only when a PIN is set
+            if (panel_locked) return;
+            if (!panel_lock_pin_valid(id(panel_lock_pin))) {
+              ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "No PIN set: the panel is only locked from Home Assistant");
+              return;
+            }  // if (no PIN)
+            panel_lock_set->execute(true, true);
+            return;
+          }  // if (settings,lock)
+
+          if (params[0] != "keyb_num") return;
+          if (!panel_locked) return;  // Another keypad (e.g. alarm), handled by page_keyb_num
+
+          // CSV Format: keyb_num,<base_domain>,<key>,<pin>
+          // While locked, the keypad is always the panel lock keypad, whatever it reports as its domain
+          static const std::string NO_PIN_ENTERED;
+          const std::string &pin = (params_count == 4) ? params[3] : NO_PIN_ENTERED;
+          static constexpr uint8_t MAX_ATTEMPTS = ${panel_lock_max_attempts};
+          static constexpr uint32_t LOCKOUT_MS = ${panel_lock_lockout_time} * 1000UL;
+
+          switch (panel_lock_check_pin(id(panel_lock_pin), pin, millis(), MAX_ATTEMPTS, LOCKOUT_MS)) {
+            case PanelLockPinResult::ACCEPTED:
+              panel_lock_set->execute(false, true);
+              break;
+            case PanelLockPinResult::REJECTED:
+              ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "Wrong PIN (attempt %" PRIu8 ")", panel_lock_failed_attempts);
+              fire_ha_event("panel_lock", {
+                {"event", "wrong_pin"},
+                {"attempts", std::to_string(panel_lock_failed_attempts)}
+              });
+              panel_lock_wrong_pin->execute();
+              break;
+            case PanelLockPinResult::LOCKOUT:
+              ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "Wrong PIN (attempt %" PRIu8 "): keypad blocked for %" PRIu32 " s",
+                       panel_lock_failed_attempts, LOCKOUT_MS / 1000UL);
+              fire_ha_event("panel_lock", {
+                {"event", "lockout"},
+                {"attempts", std::to_string(panel_lock_failed_attempts)},
+                {"duration", std::to_string(LOCKOUT_MS / 1000UL)}
+              });
+              panel_lock_keypad_countdown->execute();
+              break;
+            case PanelLockPinResult::LOCKED_OUT:
+              ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "Keypad blocked: PIN not checked");
+              panel_lock_keypad_countdown->execute();
+              break;
+            case PanelLockPinResult::NO_PIN:
+              ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "No PIN set: the panel is only unlocked from Home Assistant");
+              goto_page->execute(get_page_id("screensaver"));
+              break;
+          }  // switch (panel_lock_check_pin)
+
+  # While locked, only the screensaver, the boot page and the keypad (when a PIN is set) stay open. Any other
+  # page opened by anything else (Home Assistant, a timer, a hardware button, an older TFT waking up from the
+  # screensaver) is closed right away: to the keypad when a PIN is set, otherwise to the screensaver.
+  - id: !extend page_change
+    then:
+      - lambda: |-
+          // Auto-lock: counts from the screensaver, and any other page cancels it
+          if (new_page_id == get_page_id("screensaver")) {
+            panel_lock_auto_lock_timer->execute();
+          } else {
+            panel_lock_auto_lock_timer->stop();
+          }  // if (screensaver)
+
+          const bool pin_set = panel_lock_pin_valid(id(panel_lock_pin));
+          if (!panel_locked) {
+            if (new_page_id == get_page_id("settings")) {
+              // The lock button is only shown when a PIN is set, so the panel is never locked without a way back
+              disp1->send_command_printf("vis button_lock,%i", pin_set ? 1 : 0);
+            }  // if (settings)
+            return;
+          }  // if (!panel_locked)
+
+          const PanelLockMode mode = panel_lock_mode(pin_set);
+          // Sent again on every page while locked, as the display may have restarted with its defaults
+          disp1->send_command_printf("panel_lock=%" PRIu8, static_cast<uint8_t>(mode));
+
+          if (new_page_id == get_page_id("screensaver") or new_page_id == get_page_id("boot")) {
+            return;  // The boot page shows what is wrong when ESPHome cannot start
+          } else if (new_page_id == get_page_id("keyb_num") and mode == PanelLockMode::PIN) {
+            disp1->set_component_value("page_id", get_page_id("screensaver"));  // Where the close button goes
+            disp1->set_component_text("domain", "lock");
+            disp1->set_component_text("key", "unlock");
+            panel_lock_keypad_countdown->execute();  // Shows the remaining lockout, or an empty PIN
+            return;
+          }  // if (new_page_id)
+
+          ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Locked: '%s' closed", page_names[new_page_id]);
+          if (mode == PanelLockMode::PIN and new_page_id != get_page_id("keyb_num")) {
+            goto_page->execute(get_page_id("keyb_num"));
+          } else {
+            goto_page->execute(get_page_id("screensaver"));
+          }  // if (mode == PIN)
+
+  # Auto-lock: locks the panel after `Timeout Panel Lock` (seconds, 0 = disabled), counted from when the screensaver
+  # opens. Only with a PIN, so the panel can always be unlocked on its keypad, also without Home Assistant.
+  - id: panel_lock_auto_lock_timer
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return !panel_locked and panel_lock_pin_valid(id(panel_lock_pin)) and
+                     panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state) != UINT32_MAX and current_page_id == get_page_id("screensaver");
+          then:
+            - delay: !lambda return panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state);
+            - lambda: |-
+                // Checked again: the PIN, the timeout or the page may have changed meanwhile
+                if (panel_locked or !panel_lock_pin_valid(id(panel_lock_pin))) return;
+                if (panel_lock_auto_lock_delay_ms(id(panel_lock_auto_lock).state) == UINT32_MAX) return;
+                if (current_page_id != get_page_id("screensaver")) return;
+                ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Auto-lock after %.0f s on the screensaver", id(panel_lock_auto_lock).state);
+                fire_ha_event("panel_lock", {{"event", "auto_locked"}});
+                panel_lock_set->execute(true, false);
+
+  # Applies the lock state to the display: the `panel_lock` variable of the TFT, and the page shown
+  - id: panel_lock_display_update
+    mode: restart
+    then:
+      - lambda: |-
+          if (!system_flags.boot_completed) return;  // Applied by `boot_nextion`, then `page_change`
+          const bool pin_set = panel_lock_pin_valid(id(panel_lock_pin));
+          const PanelLockMode mode = panel_lock_mode(pin_set);
+          disp1->send_command_printf("panel_lock=%" PRIu8, static_cast<uint8_t>(mode));
+          const bool on_keypad = current_page_id == get_page_id("keyb_num");
+          switch (mode) {
+            case PanelLockMode::UNLOCKED:
+              if (current_page_id == get_page_id("settings")) {
+                disp1->send_command_printf("vis button_lock,%i", pin_set ? 1 : 0);
+              }  // if (settings)
+              break;
+            case PanelLockMode::PIN:
+              if (current_page_id == get_page_id("screensaver") or current_page_id == get_page_id("boot")) {
+                break;
+              } else if (on_keypad) {
+                // Already open as the lock keypad, e.g. after the PIN was set while it was showing
+                disp1->set_component_value("page_id", get_page_id("screensaver"));
+                disp1->set_component_text("domain", "lock");
+                disp1->set_component_text("key", "unlock");
+              } else {
+                goto_page->execute(get_page_id("screensaver"));
+              }  // if (current_page_id)
+              break;
+            case PanelLockMode::REMOTE:
+              if (current_page_id != get_page_id("screensaver") and current_page_id != get_page_id("boot")) {
+                goto_page->execute(get_page_id("screensaver"));
+              }  // if (current_page_id)
+              break;
+          }  // switch (mode)
+
+  # Shows the remaining lockout on the keypad (in the PIN field, as numbers need no translation),
+  # then an empty PIN field once the keypad can be used again
+  - id: panel_lock_keypad_countdown
+    mode: restart
+    then:
+      - while:
+          condition:
+            lambda: |-
+              return panel_locked and current_page_id == get_page_id("keyb_num") and
+                     panel_lock_lockout_remaining_ms(millis(), ${panel_lock_lockout_time} * 1000UL) > 0;
+          then:
+            - lambda: |-
+                const uint32_t remaining_s =
+                    (panel_lock_lockout_remaining_ms(millis(), ${panel_lock_lockout_time} * 1000UL) + 999UL) / 1000UL;
+                disp1->send_command("t0.borderc=63488");  // Red frame
+                disp1->send_command("pin.pw=0");
+                disp1->set_component_text_printf("pin", "%" PRIu32 ":%02" PRIu32, remaining_s / 60UL, remaining_s % 60UL);
+            - delay: 1s
+      - lambda: |-
+          if (current_page_id != get_page_id("keyb_num")) return;
+          disp1->send_command("t0.borderc=7583");  // Frame color from the TFT (#18B2FF)
+          disp1->send_command("pin.pw=1");
+          disp1->set_component_text("pin", "");
+
+  # Wrong PIN: the PIN field is cleared and the frame turns red for a moment
+  - id: panel_lock_wrong_pin
+    mode: restart
+    then:
+      - lambda: |-
+          if (current_page_id != get_page_id("keyb_num")) return;
+          disp1->set_component_text("pin", "");
+          disp1->send_command("t0.borderc=63488");  // Red frame
+      - delay: 1500ms
+      - lambda: |-
+          if (current_page_id != get_page_id("keyb_num")) return;
+          if (panel_lock_lockout_active) return;  // Kept red by the countdown
+          disp1->send_command("t0.borderc=7583");  // Frame color from the TFT (#18B2FF)
+
+  - id: panel_lock_set
+    mode: queued
+    parameters:
+      locked: bool
+      from_panel: bool  # Locked or unlocked on the panel, rather than from Home Assistant
+    then:
+      - lambda: |-
+          panel_lock_reset_attempts();  // A lock or unlock, also from Home Assistant, clears any lockout
+          // The lockout is over: stop its countdown now, as its cleanup would otherwise clear the PIN field of
+          // a keypad opened later (e.g. an alarm keypad). Restore the field when the lock keypad stays open.
+          if (panel_lock_keypad_countdown->is_running()) {
+            panel_lock_keypad_countdown->stop();
+            if (locked and current_page_id == get_page_id("keyb_num")) {
+              disp1->send_command("t0.borderc=7583");  // Frame color from the TFT (#18B2FF)
+              disp1->send_command("pin.pw=1");
+              disp1->set_component_text("pin", "");
+            }  // if (still on the lock keypad)
+          }  // if (panel_lock_keypad_countdown->is_running())
+          const bool leave_keypad = panel_locked and !locked and system_flags.boot_completed and
+                                    current_page_id == get_page_id("keyb_num");
+          panel_locked = locked;
+          id(panel_lock_restored) = locked;
+          id(panel_lock).publish_state(locked ? lock::LOCK_STATE_LOCKED : lock::LOCK_STATE_UNLOCKED);
+          ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "%s%s", locked ? "Locked" : "Unlocked", from_panel ? " on the panel" : "");
+          if (from_panel) {
+            fire_ha_event("panel_lock", {{"event", locked ? "locked" : "unlocked"}});
+          }  // if (from_panel)
+          panel_lock_display_update->execute();
+          if (leave_keypad) {
+            // The keypad open while locked was the lock keypad: on to the page a touch would wake up to
+            disp1->send_command("page wakeup_page_id");
+          }  // if (leave_keypad)
+
+  - id: !extend stop_all
+    then:
+      - lambda: |-
+          panel_lock_auto_lock_timer->stop();
+          panel_lock_keypad_countdown->stop();
+          panel_lock_wrong_pin->stop();
+
+number:
+  # Locks the panel after it has been on the screensaver for this long (0 = disabled). Only with a PIN set.
+  - id: panel_lock_auto_lock
+    name: Timeout Panel Lock
+    platform: template
+    icon: mdi:lock-clock
+    entity_category: config
+    min_value: 0
+    max_value: 86400
+    initial_value: 0
+    step: 1
+    restore_value: true
+    optimistic: true
+    unit_of_measurement: "s"
+    update_interval: never
+    on_value:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Timeout Panel Lock: %.0f s", x);
+            panel_lock_auto_lock_timer->execute();  // Starts again with the new timeout when on the screensaver
+
+switch:
+  # Whether the hardware buttons keep working (relays, Home Assistant actions) while the panel is locked
+  - id: panel_lock_hw_buttons
+    name: Hardware buttons when locked
+    platform: template
+    icon: mdi:gesture-tap-button
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Hardware buttons when locked: on");
+    on_turn_off:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Hardware buttons when locked: off");
+
+text:
+  # PIN that unlocks (and allows locking) the panel on its keypad: 4 to 8 digits, or empty for no PIN.
+  # Write-only: Home Assistant only ever sees a mask when a PIN is set, never the PIN itself.
+  - id: panel_lock_pin_text
+    name: Panel lock PIN
+    platform: template
+    icon: mdi:form-textbox-password
+    entity_category: config
+    mode: password
+    min_length: 0
+    max_length: 8  # PANEL_LOCK_PIN_MAX_LENGTH
+    pattern: '^([0-9]{4,8}|\*{8})?$'
+    update_interval: never
+    lambda: |-
+      return std::string(panel_lock_pin_valid(id(panel_lock_pin)) ? PANEL_LOCK_PIN_MASK : "");
+    set_action:
+      - lambda: |-
+          if (x == PANEL_LOCK_PIN_MASK) {
+            // The mask sent back unchanged: the PIN stays
+          } else if (x.empty()) {
+            id(panel_lock_pin).clear();
+            panel_lock_reset_attempts();
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "PIN removed: the panel is only unlocked from Home Assistant");
+          } else if (panel_lock_pin_valid(x)) {
+            id(panel_lock_pin) = x;
+            panel_lock_reset_attempts();
+            ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "PIN set");
+          } else {
+            ESP_LOGW("${TAG_ADDON_PANEL_LOCK}", "Invalid PIN: use %zu to %zu digits",
+                     PANEL_LOCK_PIN_MIN_LENGTH, PANEL_LOCK_PIN_MAX_LENGTH);
+          }  // if (x)
+          id(panel_lock_pin_text).publish_state(panel_lock_pin_valid(id(panel_lock_pin)) ? PANEL_LOCK_PIN_MASK : "");
+          panel_lock_display_update->execute();
+          panel_lock_auto_lock_timer->execute();  // Starts (or stops) the auto-lock when on the screensaver
+...
