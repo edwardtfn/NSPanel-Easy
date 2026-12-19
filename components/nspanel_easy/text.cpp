@@ -325,6 +325,34 @@ uint8_t character_advance(const std::string &text, size_t pos, size_t sequence_l
   return font_widths::OTHER_ADVANCE;
 }
 
+/// Combining marks of the scripts in font_widths.h, drawn over or under the letter before them
+constexpr CodePointRange COMBINING_MARKS[] = {
+    {0x0300, 0x036F},  // Combining Diacritical Marks (decomposed accents)
+    {0x0591, 0x05C7},  // Hebrew points and accents
+    {0x0610, 0x061A},  // Arabic marks
+    {0x064B, 0x065F},  // Arabic vowel marks
+    {0x0670, 0x0670},  // Arabic superscript alef
+    {0x06D6, 0x06ED},  // Arabic Quranic marks
+    {0x0E31, 0x0E31},  // Thai vowel mai han-akat
+    {0x0E34, 0x0E3A},  // Thai vowels above and below
+    {0x0E47, 0x0E4E},  // Thai tone marks
+    {0x1AB0, 0x1AFF},  // Combining Diacritical Marks Extended
+    {0x1DC0, 0x1DFF},  // Combining Diacritical Marks Supplement
+    {0x20D0, 0x20FF},  // Combining Diacritical Marks for Symbols
+    {0xFE20, 0xFE2F},  // Combining Half Marks
+};
+
+/// @brief Tells whether the character at @p pos is a combining mark, which never starts a line.
+bool is_combining_mark(const std::string &text, size_t pos, size_t sequence_length) {
+  if (sequence_length < 2 || sequence_length > 3) {
+    return false;  // ASCII, an invalid byte, or a character beyond the Basic Multilingual Plane
+  }  // sequence_length
+  const uint32_t code_point = decode_nextion_icon_utf8(text.data() + pos, sequence_length);
+  return std::any_of(std::begin(COMBINING_MARKS), std::end(COMBINING_MARKS), [code_point](const CodePointRange &range) {
+    return code_point >= range.first && code_point <= range.last;
+  });
+}
+
 /**
  * @brief Tells whether the character at @p pos is a letter or a digit that a hyphen may split a word after.
  *
@@ -401,10 +429,6 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
   if (text.length() > 1000) {
     return "ERROR: Text too long";
   }
-  if (max_bytes > 0 && max_bytes < ELLIPSIS_LENGTH) {
-    return "";  // Not even the ellipsis fits
-  }
-
   const uint32_t space_width = character_advance(" ", 0, 1);
   const uint32_t hyphen_width = character_advance("-", 0, 1);
   WrappedLines lines;
@@ -454,7 +478,9 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
             next_pos < word.size() && is_word_letter(word, next_pos, utf8_sequence_length(word, next_pos));
         // Room for the hyphen a break after this character would take
         const uint32_t hyphen_room = (letter && next_letter) ? hyphen_width : 0;
-        if (!lines.texts.back().empty() && lines.widths.back() + advance + hyphen_room > max_width) {
+        // A combining mark stays on the line of the letter it belongs to
+        if (!lines.texts.back().empty() && !is_combining_mark(word, char_pos, sequence_length) &&
+            lines.widths.back() + advance + hyphen_room > max_width) {
           if (previous_letter && letter) {
             lines.texts.back() += '-';  // Its room was kept when the previous letter was placed
             lines.widths.back() += hyphen_width;
@@ -509,6 +535,10 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
       break;  // Nothing left but the ellipsis
     }  // if (characters left)
   }  // while (does not fit)
+
+  if (cut && max_bytes > 0 && max_bytes < ELLIPSIS_LENGTH) {
+    return "";  // The text does not fit, and not even the ellipsis does
+  }  // if (no room for the ellipsis)
 
   std::string wrapped;
   wrapped.reserve(bytes_needed() + lines.texts.size() * LINE_BREAK_LENGTH);
