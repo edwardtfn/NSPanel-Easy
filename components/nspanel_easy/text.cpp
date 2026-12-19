@@ -370,6 +370,11 @@ bool is_word_letter(const std::string &text, size_t pos, size_t sequence_length)
   return code_point >= 0xC0 && !is_wide_code_point(code_point);
 }
 
+/// @brief Tells whether @p word is a dash standing between two words, as in "Bedroom - Ceiling light".
+bool is_separator(const std::string &word) {
+  return word == "-" || word == "\u2013" || word == "\u2014";  // Hyphen-minus, en dash, em dash
+}
+
 /// @brief Gets the width of @p text in font-00, in pixels.
 uint32_t text_advance(const std::string &text) {
   uint32_t width = 0;
@@ -432,27 +437,9 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
   const uint32_t space_width = character_advance(" ", 0, 1);
   const uint32_t hyphen_width = character_advance("-", 0, 1);
   WrappedLines lines;
-  size_t pos = 0;
-  while (pos < text.size()) {
-    if (text.compare(pos, LINE_BREAK_LENGTH, LINE_BREAK) == 0) {
-      lines.add_line();  // A line break already in the text
-      pos += LINE_BREAK_LENGTH;
-      continue;
-    }  // if (line break)
-    if (text[pos] == ' ') {
-      ++pos;  // Spaces between words are written by append_word()
-      continue;
-    }  // if (space)
 
-    // The next word: up to a space, a line break or the end of the text
-    size_t end = pos;
-    while (end < text.size() && text[end] != ' ' && text.compare(end, LINE_BREAK_LENGTH, LINE_BREAK) != 0) {
-      ++end;
-    }  // while (in the word)
-    const std::string word = text.substr(pos, end - pos);
-    const uint32_t word_width = text_advance(word);
-    pos = end;
-
+  // Places a word on the current line, on a new one when it does not fit, or broken over lines when wider than one
+  auto place_word = [&](const std::string &word, uint32_t word_width) {
     const bool line_empty = lines.texts.back().empty();
     const uint32_t width_with_word = lines.widths.back() + (line_empty ? 0 : space_width) + word_width;
     if (width_with_word <= max_width) {
@@ -493,7 +480,55 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
         char_pos = next_pos;
       }  // while (in the word)
     }  // if (word fits)
+  };
+
+  // A separator between words (" - ") waits for the next word: it is kept when both fit the line, and dropped
+  // when a line break comes between the words, as the break already separates them
+  std::string separator;
+  uint32_t separator_width = 0;
+  size_t pos = 0;
+  while (pos < text.size()) {
+    if (text.compare(pos, LINE_BREAK_LENGTH, LINE_BREAK) == 0) {
+      separator.clear();  // A line break already in the text, which separates the words too
+      lines.add_line();
+      pos += LINE_BREAK_LENGTH;
+      continue;
+    }  // if (line break)
+    if (text[pos] == ' ') {
+      ++pos;  // Spaces between words are written by append_word()
+      continue;
+    }  // if (space)
+
+    // The next word: up to a space, a line break or the end of the text
+    size_t end = pos;
+    while (end < text.size() && text[end] != ' ' && text.compare(end, LINE_BREAK_LENGTH, LINE_BREAK) != 0) {
+      ++end;
+    }  // while (in the word)
+    const std::string word = text.substr(pos, end - pos);
+    const uint32_t word_width = text_advance(word);
+    pos = end;
+
+    if (separator.empty() && is_separator(word) && !lines.texts.back().empty()) {
+      separator = word;  // Waits for the next word
+      separator_width = word_width;
+      continue;
+    }  // if (separator after a word)
+    if (!separator.empty()) {
+      const uint32_t width_with_both = lines.widths.back() + space_width + separator_width + space_width + word_width;
+      if (width_with_both <= max_width) {
+        lines.append_word(separator, separator_width, space_width);
+      } else {
+        lines.add_line();  // The separator is dropped at the break
+      }  // if (separator and word fit)
+      separator.clear();
+    }  // if (separator waiting)
+    place_word(word, word_width);
   }  // while pos
+
+  // A separator at the end of the text is kept when it fits
+  if (!separator.empty()) {
+    place_word(separator, separator_width);
+  }  // if (separator waiting)
 
   // Empty lines left at the end by line breaks show nothing
   while (lines.texts.size() > 1 && lines.texts.back().empty()) {
