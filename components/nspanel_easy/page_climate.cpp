@@ -184,7 +184,7 @@ void climate_slots_reset() {
 
 bool climate_presets_as_buttons() { return climate_preset_buttons; }
 
-ClimateSlotAction climate_slot_action(const uint8_t slot) {
+ClimateSlotAction climate_slot_action(const uint8_t slot, const bool long_press) {
   ClimateSlotAction action;
   if (slot >= CLIMATE_SLOTS) {
     return action;
@@ -194,17 +194,24 @@ ClimateSlotAction climate_slot_action(const uint8_t slot) {
     action.kind = ClimateSlotKind::MODE;
     action.value = CLIMATE_MODE_BUTTONS[entry.index].hvac_mode;
   } else if (entry.kind == ClimateSlotKind::PRESET && entry.index < climate_preset_modes.size()) {
-    action.kind = ClimateSlotKind::PRESET;
-    action.value = climate_preset_modes[entry.index];
-    if (action.value == climate_preset_mode) {
-      // A tap on the active preset leaves it, when the climate has a preset for that
-      for (const std::string &preset : climate_preset_modes) {
-        if (climate_preset_is_none(preset)) {
-          action.value = preset;
+    const std::string &preset = climate_preset_modes[entry.index];
+    if (preset != climate_preset_mode) {
+      // A tap or a long press on another preset selects it
+      action.kind = ClimateSlotKind::PRESET;
+      action.value = preset;
+    } else if (long_press) {
+      // A long press on the active preset leaves it, when the climate has a preset for that (#976)
+      for (const std::string &other : climate_preset_modes) {
+        if (climate_preset_is_none(other)) {
+          action.kind = ClimateSlotKind::PRESET;
+          action.value = other;
           break;
         }  // if (the preset that clears the selection)
       }  // for each preset
-    }  // if (active preset)
+    } else {
+      // A tap on the active preset changes nothing (#976)
+      action.kind = ClimateSlotKind::NONE;
+    }  // if (another preset, or the active one long pressed or tapped)
   }  // if (mode or preset)
   return action;
 }
