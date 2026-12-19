@@ -116,12 +116,9 @@ script:
           if (!is_device_ready_for_tasks()) return;
           if (system_flags.tft_upload_active) return;
           if (system_flags.ota_in_progress) return;
-          disp1->set_component_text("confirm.title", wrapText(
-                                                                "${LOCALIZATION[LANG].please_confirm}",
-                                                                15,
-                                                                ${LANG_BYTES_PER_CHAR}
-                                                              ).c_str()
-                                    );
+          // font-03 (26 px), 168 x 70 px, 50 bytes
+          disp1->set_component_text("confirm.title",
+                                    wrap_text_to_width("${LOCALIZATION[LANG].please_confirm}", 168, 2, 50, 26).c_str());
 
   - id: !extend reset_globals
     then:

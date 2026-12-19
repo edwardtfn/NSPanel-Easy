@@ -44,12 +44,16 @@ FONT_PATH = "fonts/font-00.zi"
 HEADER = os.path.join(REPO_DIR, "components", "nspanel_easy", "font_widths.h")
 
 # Inclusive ranges of code points written as tables: (first, last, description)
-# Left-to-right scripts of the display languages (esphome/nspanel_esphome_localization.yaml) the font holds.
+# Left-to-right scripts of the display languages (esphome/nspanel_esphome_localization.yaml) the font holds:
+# (first, last, description, define). A table with a define is built only when the component defines it, for the
+# display languages that use the script (LANGUAGE_FONT_WIDTHS in
+# components/nspanel_easy/__init__.py).
 RANGES = (
-    (0x0020, 0x024F, "Basic Latin, Latin-1 Supplement, Latin Extended-A and Latin Extended-B (Romanian)"),
-    (0x0384, 0x03CE, "Greek"),
-    (0x0400, 0x045F, "Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Bulgarian, Macedonian)"),
-    (0x1EA0, 0x1EF9, "Latin Extended Additional (Vietnamese)"),
+    (0x0020, 0x00FF, "Basic Latin and Latin-1 Supplement", None),
+    (0x0100, 0x024F, "Latin Extended-A and Latin Extended-B", "USE_NSPANEL_EASY_FONT_WIDTHS_LATIN_EXTENDED"),
+    (0x0384, 0x03CE, "Greek", "USE_NSPANEL_EASY_FONT_WIDTHS_GREEK"),
+    (0x0400, 0x045F, "Cyrillic", "USE_NSPANEL_EASY_FONT_WIDTHS_CYRILLIC"),
+    (0x1EA0, 0x1EF9, "Latin Extended Additional (Vietnamese)", "USE_NSPANEL_EASY_FONT_WIDTHS_VIETNAMESE"),
 )
 
 # A table value v (1 to 15) is an advance of ADVANCE_BASE + v pixels; advances outside are clamped
@@ -109,6 +113,8 @@ def header_text(font_name: str, font) -> str:
         "",
         "#include <cstdint>",
         "",
+        "#include \"esphome/core/defines.h\"",
+        "",
         "namespace esphome::nspanel_easy::font_widths {",
         "",
         "/// Height of the font, in pixels",
@@ -132,9 +138,9 @@ def header_text(font_name: str, font) -> str:
         "// clang-format off",
     ]
     names = []
-    for first, last, description in RANGES:
+    for first, last, description, define in RANGES:
         name = "ADVANCES_%04X" % first
-        names.append((name, first, last))
+        names.append((name, first, last, define))
         values = []
         for code_point in range(first, last + 1):
             advance = advance_of(font, code_point)
@@ -142,15 +148,22 @@ def header_text(font_name: str, font) -> str:
         if len(values) % 2:
             values.append(0)
         packed = [values[idx] | (values[idx + 1] << 4) for idx in range(0, len(values), 2)]
-        lines += ["", "/// U+%04X to U+%04X: %s" % (first, last, description),
-                  "inline constexpr uint8_t %s[] = {" % name]
+        lines += [""] + (["#ifdef %s" % define] if define else []) + [
+            "/// U+%04X to U+%04X: %s" % (first, last, description),
+            "inline constexpr uint8_t %s[] = {" % name]
         for start in range(0, len(packed), BYTES_PER_ROW):
             row = packed[start:start + BYTES_PER_ROW]
             lines.append("    " + " ".join("0x%02X," % byte for byte in row))
         lines.append("};")
+        if define:
+            lines.append("#endif  // %s" % define)
     lines += ["", "inline constexpr AdvanceRange ADVANCE_RANGES[] = {"]
-    for name, first, last in names:
+    for name, first, last, define in names:
+        if define:
+            lines.append("#ifdef %s" % define)
         lines.append("    {0x%04X, %d, %s}," % (first, last - first + 1, name))
+        if define:
+            lines.append("#endif  // %s" % define)
     lines += ["};", "// clang-format on", "", "}  // namespace esphome::nspanel_easy::font_widths", ""]
     return "\n".join(lines)
 

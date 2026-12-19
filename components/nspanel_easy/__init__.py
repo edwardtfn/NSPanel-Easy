@@ -40,6 +40,7 @@ nspanel_easy_ns = cg.esphome_ns.namespace('nspanel_easy')
 CONF_DECIMAL_SEPARATOR_ID = "decimal_separator_id"
 CONF_DETAILED_ENTITY_ID = "detailed_entity_id"
 CONF_DYNAMIC_TRANSLATIONS = "dynamic_translations"
+CONF_LANGUAGE = "language"
 CONF_NEXTION_ID = "nextion_id"
 CONF_ON_DUMP_CONFIG = "on_dump_config"
 CONF_ON_SETUP = "on_setup"
@@ -215,6 +216,31 @@ def _validate_dynamic_translations(value):
     return sorted(entries, key=lambda entry: (entry[0].encode("utf-8"), entry[1].encode("utf-8")))
 
 
+# Tables of character widths (font_widths.h) built for each display language, beyond Basic Latin and Latin-1,
+# which every language gets. Text in other scripts still wraps, counting an average width for those characters.
+LANGUAGE_FONT_WIDTHS = {
+    "bg": ["CYRILLIC"],
+    "bs": ["LATIN_EXTENDED"],
+    "cs": ["LATIN_EXTENDED"],
+    "cy": ["LATIN_EXTENDED"],
+    "el": ["GREEK"],
+    "et": ["LATIN_EXTENDED"],
+    "hr": ["LATIN_EXTENDED"],
+    "hu": ["LATIN_EXTENDED"],
+    "lt": ["LATIN_EXTENDED"],
+    "lv": ["LATIN_EXTENDED"],
+    "mk": ["CYRILLIC"],
+    "pl": ["LATIN_EXTENDED"],
+    "ro": ["LATIN_EXTENDED"],
+    "ru": ["CYRILLIC"],
+    "sk": ["LATIN_EXTENDED"],
+    "sl": ["LATIN_EXTENDED"],
+    "sr": ["CYRILLIC"],
+    "tr": ["LATIN_EXTENDED"],
+    "uk": ["CYRILLIC"],
+    "vi": ["LATIN_EXTENDED", "VIETNAMESE"],
+}
+
 SetupTrigger = nspanel_easy_ns.class_("SetupTrigger", automation.Trigger.template())
 DumpConfigTrigger = nspanel_easy_ns.class_("DumpConfigTrigger", automation.Trigger.template())
 
@@ -223,6 +249,7 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Required(CONF_DECIMAL_SEPARATOR_ID): cv.use_id(globals_component.GlobalsComponent),
     cv.Required(CONF_DETAILED_ENTITY_ID): cv.use_id(text_sensor.TextSensor),
     cv.Optional(CONF_DYNAMIC_TRANSLATIONS, default={}): _validate_dynamic_translations,
+    cv.Optional(CONF_LANGUAGE, default="en"): cv.string_strict,
     cv.Required(CONF_NEXTION_ID): cv.use_id(nextion.Nextion),
     cv.Optional(CONF_ON_SETUP): automation.validate_automation(
         {
@@ -287,6 +314,7 @@ async def to_code(config):
     - Emits a deprecation warning when the Arduino framework is in use.
     - Forwards optional PSRAM pin settings to the ESP-IDF sdkconfig.
     - Defines ``USE_REQUIRE_DISARM_BEFORE_REARM`` when requested
+    - Defines ``USE_NSPANEL_EASY_FONT_WIDTHS_<SCRIPT>`` for the character width tables of the display language
     - Writes the ``dynamic_translations`` table into flash and defines ``USE_NSPANEL_EASY_DYNAMIC_TRANSLATIONS``,
       only when it has entries
     - Defines ``NSPANEL_EASY_SOURCE_COMMIT`` with the commit of the source, when it is known
@@ -335,6 +363,9 @@ async def to_code(config):
 
     if REQUIRE_DISARM_BEFORE_REARM in config and config[REQUIRE_DISARM_BEFORE_REARM]:
         cg.add_define("USE_REQUIRE_DISARM_BEFORE_REARM")
+
+    for script in LANGUAGE_FONT_WIDTHS.get(config[CONF_LANGUAGE].lower(), []):
+        cg.add_define(f"USE_NSPANEL_EASY_FONT_WIDTHS_{script}")
 
     translations = config.get(CONF_DYNAMIC_TRANSLATIONS, [])
     if translations:

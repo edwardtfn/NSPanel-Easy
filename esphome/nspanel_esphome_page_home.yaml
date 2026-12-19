@@ -137,7 +137,7 @@ script:
               std::replace(name.begin(), name.end(), '\\', '/');  // Before the wrap, which adds "\r"
               std::replace(name.begin(), name.end(), '"', '\'');
               disp1->send_command_printf("home_simple.name%02u.txt=\"%s\"", static_cast<unsigned>(i + 1),
-                                         wrapText(name, 14, ${LANG_BYTES_PER_CHAR}).c_str());
+                                         wrap_text_to_width(name, 138, 2, 40, 18).c_str());  // font-01
             }  // for (each tile)
             #endif  // NSPANEL_EASY_HOME_PAGE_SIMPLE
             return;

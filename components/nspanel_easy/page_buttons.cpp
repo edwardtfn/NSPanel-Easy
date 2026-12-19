@@ -47,10 +47,13 @@ static const char *const TAG = "nspanel.page.buttons";
 
 // Value field next to the icon (`buttonNNbri`): a short value uses its regular font, a longer one (e.g. a select's
 // option, #919) a smaller font, wrapped on up to two lines
-static constexpr uint8_t BUTTON_VALUE_FONT = 2;               ///< Regular font of the value field (font-02, 22 px)
-static constexpr uint8_t BUTTON_VALUE_FONT_SMALL = 0;         ///< Smaller font for a longer value (font-00, 16 px)
-static constexpr uint8_t BUTTON_VALUE_REGULAR_MAX_WIDTH = 4;  ///< Widest value, in digit widths, for the regular font
-static constexpr uint8_t BUTTON_VALUE_SMALL_LINE_CHARS = 7;   ///< Bytes per line (Latin), as `wrapText` counts them
+static constexpr uint8_t BUTTON_VALUE_FONT = 2;                ///< Regular font of the value field (font-02, 22 px)
+static constexpr uint8_t BUTTON_VALUE_FONT_SMALL = 0;          ///< Smaller font for a longer value (font-00, 16 px)
+static constexpr uint8_t BUTTON_VALUE_REGULAR_MAX_WIDTH = 4;   ///< Widest value, in digit widths, for the regular font
+static constexpr uint16_t BUTTON_VALUE_WIDTH = 48;             ///< Width of the field, in pixels (`w` in the TFTs)
+static constexpr uint8_t BUTTON_VALUE_SMALL_LINES = 2;         ///< Lines the field shows in the smaller font
+static constexpr size_t BUTTON_VALUE_FIELD_BYTES = 30;         ///< Bytes the field holds (`txt_maxl` in the TFTs)
+static constexpr uint8_t BUTTON_VALUE_SMALL_FONT_HEIGHT = 16;  ///< Height of the smaller font, in pixels
 /// Characters narrower than a digit, as for the entities page values
 static constexpr const char *BUTTON_VALUE_HALF_WIDTH_CHARS = "iljtIf '-,;:!.°\"|()[]{}*^~\\/_";
 
@@ -152,16 +155,9 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
   }
   nextion_display->set_component_text(comp_icon, icon);
   if (adjusted_text_length(bri, BUTTON_VALUE_HALF_WIDTH_CHARS) > BUTTON_VALUE_REGULAR_MAX_WIDTH) {
-    // Wrapped by bytes, as the value's own text sets its width, not the display language: a line of 7 bytes is 7
-    // Latin characters or 2 wide ones. Only the lines the field shows are kept.
-    std::string wrapped = wrapText(bri, BUTTON_VALUE_SMALL_LINE_CHARS, 1);
-    size_t line_break = wrapped.find("\\r");
-    if (line_break != std::string::npos) {
-      line_break = wrapped.find("\\r", line_break + 2);
-      if (line_break != std::string::npos) {
-        wrapped.resize(line_break);  // Two lines, as many as the field holds
-      }  // if (third line)
-    }  // if (second line)
+    // Wrapped by its width in the smaller font, on the lines the field shows
+    const std::string wrapped = wrap_text_to_width(bri, BUTTON_VALUE_WIDTH, BUTTON_VALUE_SMALL_LINES,
+                                                   BUTTON_VALUE_FIELD_BYTES, BUTTON_VALUE_SMALL_FONT_HEIGHT);
     nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT_SMALL);
     nextion_display->set_component_text(comp_bri, wrapped.c_str());
   } else {
@@ -223,7 +219,7 @@ static std::string button_temperature_unit;
 static uint32_t button_pending_since = 0;
 
 // Bytes of a select's option shown on its button, so it fits the value field (`txt_maxl` 30 in the TFTs) with the
-// line break `wrapText` may add
+// line break `wrap_text_to_width` may add
 static constexpr size_t BUTTON_VALUE_MAX_BYTES = 24;
 
 /// @brief States drawn as active by default, as in the Blueprint's enum.states.on.
