@@ -7,10 +7,11 @@ own word wrap breaks words in the middle, and counting characters does not
 match a proportional font ("Workstation" fits a line where "WWWWWWWWWW" does
 not), so the firmware needs the real advance of each character.
 
-The advances of the ranges in RANGES are written as tables, each character in
-pixels (0 when the font lacks it). Any other character counts as WIDE_ADVANCE
-when it is a wide one (CJK, Hangul, Kana, full-width forms; the firmware
-decides which) and as OTHER_ADVANCE otherwise, both taken from the font.
+The advances of the ranges in RANGES, the scripts of the display languages
+that the font holds, are written as tables, each character in pixels (0 when
+the font lacks it). Any other character counts as WIDE_ADVANCE when it is a
+wide one (CJK, Hangul, Kana, full-width forms; the firmware decides which)
+and as OTHER_ADVANCE otherwise, both taken from the font.
 
 The font is found in hmi/dev/fonts by the checksum the landscape source lists
 for fonts/font-00.zi, so the tables always match the font the TFTs carry. Run
@@ -41,17 +42,22 @@ FONT_PATH = "fonts/font-00.zi"
 HEADER = os.path.join(REPO_DIR, "components", "nspanel_easy", "font_widths.h")
 
 # Inclusive ranges of code points written as tables: (first, last, description)
+# The scripts of the display languages (esphome/nspanel_esphome_localization.yaml) the font holds.
 RANGES = (
-    (0x0020, 0x017F, "Basic Latin, Latin-1 Supplement and Latin Extended-A"),
+    (0x0020, 0x024F, "Basic Latin, Latin-1 Supplement, Latin Extended-A and Latin Extended-B (Romanian)"),
     (0x0384, 0x03CE, "Greek"),
     (0x0400, 0x045F, "Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Bulgarian, Macedonian)"),
+    (0x05D0, 0x05EA, "Hebrew letters"),
+    (0x0621, 0x06D3, "Arabic letters, also of Persian and Urdu"),
+    (0x0E01, 0x0E5B, "Thai"),
+    (0x1EA0, 0x1EF9, "Latin Extended Additional (Vietnamese)"),
 )
 
 # Sample of a wide character, whose advance is WIDE_ADVANCE
 WIDE_SAMPLE = "\u4e2d"  # CJK ideograph "middle"
 
 # Code points sampled for OTHER_ADVANCE: scripts with no table of their own, below the wide ranges
-OTHER_SAMPLE_RANGES = ((0x0180, 0x036F), (0x0460, 0x10FF), (0x1E00, 0x1FFF))
+OTHER_SAMPLE_RANGES = ((0x0250, 0x02FF), (0x0460, 0x05CF), (0x1E00, 0x1E9F), (0x1F00, 0x1FFF))
 
 VALUES_PER_ROW = 16
 

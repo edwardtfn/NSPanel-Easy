@@ -44,8 +44,8 @@ std::string wrapText(const std::string &text_to_display, uint8_t line_length_lim
  *
  * Each character counts by its advance in font-00 (font_widths.h), so a line holds as much as the field
  * shows, whatever the characters. Lines break between words; a word wider than a line is broken where it
- * reaches the edge, never inside a UTF-8 character. Spaces around a break are dropped, and a "\\r" already
- * in the text is kept as a line break.
+ * reaches the edge, never inside a UTF-8 character nor before a combining mark. Spaces around a break are
+ * dropped, and a "\\r" already in the text is kept as a line break.
  *
  * When the text needs more than @p max_lines lines, or more than @p max_bytes bytes, it is cut and its last
  * line ends with "...", within @p max_width.
@@ -54,7 +54,8 @@ std::string wrapText(const std::string &text_to_display, uint8_t line_length_lim
  * Nextion centres a block of lines by its widest line and starts every line at the block's left.
  *
  * @param text      Text to wrap.
- * @param max_width Width of the field, in pixels.
+ * @param max_width Width of the field, in pixels. Meant for fields of a few characters at least: a line always
+ *                  holds one character, and a cut text its "...", even when they are wider than the field.
  * @param max_lines Most lines the field shows; 0 for no limit.
  * @param max_bytes Most bytes the field holds (`txt_maxl`), counting each line break as the 2 bytes the display
  *                  stores (CR LF); 0 for no limit.
