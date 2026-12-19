@@ -72,11 +72,10 @@ static constexpr uint32_t BUTTON_RENDER_QUEUE_TIMEOUT_MS = 25;
  * @param is_page_render Full page render (skips what the page's preinitialization already set).
  * @param icon_only Single-component button (climate custom buttons).
  * @param available False when the bound entity is unavailable.
- * @param bytes_per_char Bytes per character of the display language, for label wrapping.
  */
 void button_draw(uint8_t page_id, const char *button_id, bool state, const char *icon, uint16_t icon_color,
                  uint8_t icon_font, const char *bri, const char *label, bool is_page_render, bool icon_only,
-                 bool available, uint8_t bytes_per_char);
+                 bool available);
 
 #ifdef NSPANEL_EASY_SUBSCRIBE
 
@@ -90,11 +89,10 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
  * @param confirm Bit mask of the buttons asking for a confirmation (bit 0 = button01).
  * @param icon_font Nextion font of the button icons.
  * @param temperature_unit Unit shown after a climate's current temperature.
- * @param bytes_per_char Bytes per character of the display language, for label wrapping.
  */
 void buttons_setup(const std::string &page, const std::string &page_label, const std::vector<std::string> &labels,
                    const std::vector<std::string> &state_values, int32_t confirm, int32_t icon_font,
-                   const std::string &temperature_unit, uint8_t bytes_per_char);
+                   const std::string &temperature_unit);
 
 /**
  * @brief Render a button page completely, as it opens.
