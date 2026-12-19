@@ -370,9 +370,11 @@ bool is_word_letter(const std::string &text, size_t pos, size_t sequence_length)
   return code_point >= 0xC0 && !is_wide_code_point(code_point);
 }
 
-/// @brief Tells whether @p word is a dash standing between two words, as in "Bedroom - Ceiling light".
+/// @brief Tells whether @p word is a separator standing between two words, as in "Bedroom - Ceiling light" or
+///        "Kitchen / Lights".
 bool is_separator(const std::string &word) {
-  return word == "-" || word == "\u2013" || word == "\u2014";  // Hyphen-minus, en dash, em dash
+  return word == "-" || word == "\u2013" || word == "\u2014" ||  // Hyphen-minus, en dash, em dash
+         word == "/";                                            // Slash
 }
 
 /// @brief Gets the width of @p text in font-00, in pixels.
@@ -482,7 +484,7 @@ std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint
     }  // if (word fits)
   };
 
-  // A separator between words (" - ") waits for the next word: it is kept when both fit the line, and dropped
+  // A separator between words (" - ", " / ") waits for the next word: it is kept when both fit the line, and dropped
   // when a line break comes between the words, as the break already separates them
   std::string separator;
   uint32_t separator_width = 0;
