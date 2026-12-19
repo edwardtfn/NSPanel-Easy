@@ -33,6 +33,7 @@ on:
       - 'hmi/dev/scripts/**'
       - 'hmi/dev/tests/**'
       - 'hmi/dev/manuals_screenshots.md'
+      - 'components/nspanel_easy/font_widths.h'
       - '.github/workflows/hmi_build.yml'
   push:
     branches:
@@ -111,6 +112,15 @@ jobs:
            github.event.pull_request.head.ref == 'dev' &&
            github.event.pull_request.head.repo.full_name == github.repository)
         run: bash hmi/dev/scripts/hmi_build.sh
+
+      # The firmware wraps text by the advances of font-00, written to a header from the font.
+      - name: Check the font widths of the firmware
+        shell: bash
+        run: |
+          # shellcheck source=/dev/null
+          source hmi/dev/scripts/nxwright_env.sh
+          nxwright_install
+          "${NX_PYTHON}" hmi/dev/scripts/font_widths.py --check
 
       # status, not diff: a new project, page or font is untracked and invisible to diff.
       - name: Detect changes

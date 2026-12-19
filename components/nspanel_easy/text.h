@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -37,6 +38,29 @@ std::string adjustDecimalSeparator(const std::string &input, char decimalSeparat
  * @note Thread-safe: No shared state between calls.
  */
 std::string wrapText(const std::string &text_to_display, uint8_t line_length_limit, uint8_t bytes_per_char);
+
+/**
+ * @brief Wraps text by the width it takes in font-00 (16 px), for a text field drawn in that font.
+ *
+ * Each character counts by its advance in font-00 (font_widths.h), so a line holds as much as the field
+ * shows, whatever the characters. Lines break between words; a word wider than a line is broken where it
+ * reaches the edge, never inside a UTF-8 character. Spaces around a break are dropped, and a "\\r" already
+ * in the text is kept as a line break.
+ *
+ * When the text needs more than @p max_lines lines, or more than @p max_bytes bytes, it is cut and its last
+ * line ends with "...", within @p max_width.
+ *
+ * The lines are meant for a field with native word wrap off (`isbr` 0) and aligned to the left (`xcen` 0):
+ * Nextion centres a block of lines by its widest line and starts every line at the block's left.
+ *
+ * @param text      Text to wrap.
+ * @param max_width Width of the field, in pixels.
+ * @param max_lines Most lines the field shows; 0 for no limit.
+ * @param max_bytes Most bytes the field holds (`txt_maxl`), counting each line break as the 2 bytes the display
+ *                  stores (CR LF); 0 for no limit.
+ * @return The wrapped text, with "\\r" line breaks.
+ */
+std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint8_t max_lines, size_t max_bytes);
 
 /**
  * Checks if a given string is present within a list of strings.

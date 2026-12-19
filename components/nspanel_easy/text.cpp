@@ -1,11 +1,13 @@
 // text.cpp
 
 #include "text.h"
+#include "font_widths.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 namespace esphome::nspanel_easy {
 
@@ -284,6 +286,243 @@ uint8_t adjusted_text_length(const std::string &text, const std::string &half_wi
 
   const uint32_t length = (half_units + 1) / 2;  // Round up to whole characters
   return static_cast<uint8_t>(std::min<uint32_t>(length, 255));
+}
+
+namespace {
+
+/// Line break in a Nextion text, as the firmware writes it
+constexpr const char *LINE_BREAK = "\\r";
+constexpr size_t LINE_BREAK_LENGTH = 2;
+/// Bytes a line break takes in a text attribute: the display stores it as CR LF
+constexpr size_t LINE_BREAK_BYTES = 2;
+/// Ends a text cut by wrap_text_to_width()
+constexpr const char *ELLIPSIS = "...";
+constexpr size_t ELLIPSIS_LENGTH = 3;
+
+/**
+ * @brief Gets the advance in font-00 of the character at @p pos, which is @p sequence_length bytes long.
+ *
+ * @param sequence_length Length of the UTF-8 sequence, as utf8_sequence_length() gives it (0 for an invalid byte).
+ * @return Advance in pixels.
+ */
+uint8_t character_advance(const std::string &text, size_t pos, size_t sequence_length) {
+  if (sequence_length == 0 || sequence_length > 3) {
+    return font_widths::OTHER_ADVANCE;  // Invalid byte, or a character beyond the Basic Multilingual Plane
+  }  // sequence_length
+  const uint32_t code_point = decode_nextion_icon_utf8(text.data() + pos, sequence_length);
+  for (const font_widths::AdvanceRange &range : font_widths::ADVANCE_RANGES) {
+    if (code_point >= range.first && code_point < static_cast<uint32_t>(range.first) + range.count) {
+      const uint8_t advance = range.advances[code_point - range.first];
+      if (advance > 0) {
+        return advance;
+      }  // if (in the font)
+      break;  // Lacking in the font: as any other character
+    }  // if (in range)
+  }  // for each range
+  if (is_wide_code_point(code_point)) {
+    return font_widths::WIDE_ADVANCE;
+  }  // if (wide)
+  return font_widths::OTHER_ADVANCE;
+}
+
+/**
+ * @brief Tells whether the character at @p pos is a letter or a digit that a hyphen may split a word after.
+ *
+ * ASCII letters and digits, and any character from U+00C0 up that is not a wide one (CJK and other wide
+ * characters break without a hyphen).
+ */
+bool is_word_letter(const std::string &text, size_t pos, size_t sequence_length) {
+  if (sequence_length == 0 || sequence_length > 3) {
+    return false;  // Invalid byte, or a character beyond the Basic Multilingual Plane
+  }  // sequence_length
+  const uint32_t code_point = decode_nextion_icon_utf8(text.data() + pos, sequence_length);
+  if (code_point < 0x80) {
+    return std::isalnum(static_cast<unsigned char>(code_point)) != 0;
+  }  // if (ASCII)
+  return code_point >= 0xC0 && !is_wide_code_point(code_point);
+}
+
+/// @brief Gets the width of @p text in font-00, in pixels.
+uint32_t text_advance(const std::string &text) {
+  uint32_t width = 0;
+  size_t pos = 0;
+  while (pos < text.size()) {
+    const size_t sequence_length = utf8_sequence_length(text, pos);
+    width += character_advance(text, pos, sequence_length);
+    pos += (sequence_length > 0) ? sequence_length : 1;
+  }  // while pos
+  return width;
+}
+
+/// @brief Removes the last character of @p text, with all its UTF-8 bytes.
+void pop_character(std::string &text) {
+  size_t length = text.size();
+  while (length > 0) {
+    --length;
+    if ((static_cast<uint8_t>(text[length]) & 0xC0) != 0x80) {
+      break;  // Lead byte (or ASCII) reached
+    }  // if (not a continuation byte)
+  }  // while length
+  text.resize(length);
+}
+
+/// @brief Removes the spaces at the end of @p text.
+void trim_trailing_spaces(std::string &text) {
+  while (!text.empty() && text.back() == ' ') {
+    text.pop_back();
+  }  // while (trailing space)
+}
+
+/// @brief Lines being built by wrap_text_to_width(), each with its width.
+struct WrappedLines {
+  std::vector<std::string> texts{std::string()};
+  std::vector<uint32_t> widths{0};
+
+  void add_line() {
+    texts.emplace_back();
+    widths.push_back(0);
+  }
+
+  /// Appends a word that fits the current line (after a space when the line is not empty)
+  void append_word(const std::string &word, uint32_t word_width, uint32_t space_width) {
+    if (!texts.back().empty()) {
+      texts.back() += ' ';
+      widths.back() += space_width;
+    }  // if (not the first word)
+    texts.back() += word;
+    widths.back() += word_width;
+  }
+};
+
+}  // namespace
+
+std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint8_t max_lines, size_t max_bytes) {
+  // Safety check for overly long text, as wrapText
+  if (text.length() > 1000) {
+    return "ERROR: Text too long";
+  }
+  if (max_bytes > 0 && max_bytes < ELLIPSIS_LENGTH) {
+    return "";  // Not even the ellipsis fits
+  }
+
+  const uint32_t space_width = character_advance(" ", 0, 1);
+  const uint32_t hyphen_width = character_advance("-", 0, 1);
+  WrappedLines lines;
+  size_t pos = 0;
+  while (pos < text.size()) {
+    if (text.compare(pos, LINE_BREAK_LENGTH, LINE_BREAK) == 0) {
+      lines.add_line();  // A line break already in the text
+      pos += LINE_BREAK_LENGTH;
+      continue;
+    }  // if (line break)
+    if (text[pos] == ' ') {
+      ++pos;  // Spaces between words are written by append_word()
+      continue;
+    }  // if (space)
+
+    // The next word: up to a space, a line break or the end of the text
+    size_t end = pos;
+    while (end < text.size() && text[end] != ' ' && text.compare(end, LINE_BREAK_LENGTH, LINE_BREAK) != 0) {
+      ++end;
+    }  // while (in the word)
+    const std::string word = text.substr(pos, end - pos);
+    const uint32_t word_width = text_advance(word);
+    pos = end;
+
+    const bool line_empty = lines.texts.back().empty();
+    const uint32_t width_with_word = lines.widths.back() + (line_empty ? 0 : space_width) + word_width;
+    if (width_with_word <= max_width) {
+      lines.append_word(word, word_width, space_width);
+    } else if (word_width <= max_width) {
+      lines.add_line();
+      lines.append_word(word, word_width, space_width);
+    } else {
+      // A word wider than a line: from a line of its own, broken where it reaches the edge, with a hyphen
+      // between two letters (not between wide characters, as CJK, which break without one)
+      if (!line_empty) {
+        lines.add_line();
+      }  // if (line holds other words)
+      size_t char_pos = 0;
+      bool previous_letter = false;
+      while (char_pos < word.size()) {
+        const size_t sequence_length = utf8_sequence_length(word, char_pos);
+        const size_t length = (sequence_length > 0) ? sequence_length : 1;
+        const uint8_t advance = character_advance(word, char_pos, sequence_length);
+        const bool letter = is_word_letter(word, char_pos, sequence_length);
+        const size_t next_pos = char_pos + length;
+        const bool next_letter =
+            next_pos < word.size() && is_word_letter(word, next_pos, utf8_sequence_length(word, next_pos));
+        // Room for the hyphen a break after this character would take
+        const uint32_t hyphen_room = (letter && next_letter) ? hyphen_width : 0;
+        if (!lines.texts.back().empty() && lines.widths.back() + advance + hyphen_room > max_width) {
+          if (previous_letter && letter) {
+            lines.texts.back() += '-';  // Its room was kept when the previous letter was placed
+            lines.widths.back() += hyphen_width;
+          }  // if (between two letters)
+          lines.add_line();
+        }  // if (character does not fit)
+        lines.texts.back().append(word, char_pos, length);
+        lines.widths.back() += advance;
+        previous_letter = letter;
+        char_pos = next_pos;
+      }  // while (in the word)
+    }  // if (word fits)
+  }  // while pos
+
+  // Empty lines left at the end by line breaks show nothing
+  while (lines.texts.size() > 1 && lines.texts.back().empty()) {
+    lines.texts.pop_back();
+    lines.widths.pop_back();
+  }  // while (empty last line)
+
+  // Cut to the lines the field shows
+  bool cut = false;
+  if (max_lines > 0 && lines.texts.size() > max_lines) {
+    lines.texts.resize(max_lines);
+    lines.widths.resize(max_lines);
+    cut = true;
+  }  // if (too many lines)
+
+  // Cut the last line until the ellipsis fits its width and the whole text fits the field's bytes
+  const uint32_t ellipsis_width = text_advance(ELLIPSIS);
+  auto bytes_needed = [&lines, &cut]() {
+    size_t bytes = (lines.texts.size() - 1) * LINE_BREAK_BYTES + (cut ? ELLIPSIS_LENGTH : 0);
+    for (const std::string &line : lines.texts) {
+      bytes += line.size();
+    }  // for each line
+    return bytes;
+  };
+  while (true) {
+    std::string &last = lines.texts.back();
+    const bool too_wide = cut && text_advance(last) + ellipsis_width > max_width;
+    const bool too_long = max_bytes > 0 && bytes_needed() > max_bytes;
+    if (!too_wide && !too_long) {
+      break;
+    }  // if (fits)
+    cut = true;
+    if (!last.empty()) {
+      pop_character(last);
+    } else if (lines.texts.size() > 1) {
+      lines.texts.pop_back();
+      lines.widths.pop_back();
+    } else {
+      break;  // Nothing left but the ellipsis
+    }  // if (characters left)
+  }  // while (does not fit)
+
+  std::string wrapped;
+  wrapped.reserve(bytes_needed() + lines.texts.size() * LINE_BREAK_LENGTH);
+  for (size_t idx = 0; idx < lines.texts.size(); ++idx) {
+    if (idx > 0) {
+      wrapped += LINE_BREAK;
+    }  // if (not the first line)
+    wrapped += lines.texts[idx];
+  }  // for each line
+  if (cut) {
+    trim_trailing_spaces(wrapped);
+    wrapped += ELLIPSIS;
+  }  // if (cut)
+  return wrapped;
 }
 
 }  // namespace esphome::nspanel_easy

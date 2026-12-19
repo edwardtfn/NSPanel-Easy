@@ -465,7 +465,7 @@ void climate_sub_render(const SubBinding &binding, const SubRuntime &rt, const c
   ESP_LOGV(TAG, "%s: icon_color=%" PRIu16 " available=%s", binding.component, color, YESNO(available));
 #ifdef NSPANEL_EASY_PAGE_BUTTONS
   // Drawn as the other buttons, so every button surface follows the same rules; only while the page is shown
-  button_draw(get_page_id("climate"), binding.component, false, icon, color, 0, "", "", false, true, available, 1);
+  button_draw(get_page_id("climate"), binding.component, false, icon, color, 0, "", "", false, true, available);
 #endif  // NSPANEL_EASY_PAGE_BUTTONS
 }
 #endif  // NSPANEL_EASY_SUBSCRIBE
