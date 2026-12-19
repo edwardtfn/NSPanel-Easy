@@ -54,9 +54,14 @@ static constexpr uint8_t BUTTON_VALUE_SMALL_LINE_CHARS = 7;   ///< Bytes per lin
 /// Characters narrower than a digit, as for the entities page values
 static constexpr const char *BUTTON_VALUE_HALF_WIDTH_CHARS = "iljtIf '-,;:!.°\"|()[]{}*^~\\/_";
 
+// Label under the icon (`buttonNNtext`), in font-00, wrapped by `wrap_text_to_width`
+static constexpr uint16_t BUTTON_LABEL_WIDTH = 82;    ///< Width of the field, in pixels (`w` in the TFTs)
+static constexpr uint8_t BUTTON_LABEL_LINES = 2;      ///< Lines the field shows (40 px high, 16 px font)
+static constexpr size_t BUTTON_LABEL_MAX_BYTES = 40;  ///< Bytes the field holds (`txt_maxl` in the TFTs)
+
 void button_draw(uint8_t page_id, const char *button_id, bool state, const char *icon, uint16_t icon_color,
                  uint8_t icon_font, const char *bri, const char *label, bool is_page_render, bool icon_only,
-                 bool available, uint8_t bytes_per_char) {
+                 bool available) {
   if (nextion_display == nullptr || current_page_id != page_id) {
     return;  // Boot has not handed the display over yet, or the page is not shown
   }
@@ -169,7 +174,8 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
 
   // Button text is set on page render only
   if (is_page_render) {
-    nextion_display->set_component_text(comp_text, wrapText(label, 10, bytes_per_char).c_str());
+    nextion_display->set_component_text(
+        comp_text, wrap_text_to_width(label, BUTTON_LABEL_WIDTH, BUTTON_LABEL_LINES, BUTTON_LABEL_MAX_BYTES).c_str());
   }  // if (is_page_render)
 }
 
@@ -212,7 +218,6 @@ static ButtonSlot *button_slots = nullptr;
 static ButtonPage *button_pages = nullptr;
 static uint8_t button_icon_font = 8;
 static std::string button_temperature_unit;
-static uint8_t button_bytes_per_char = 1;
 
 /// @brief When the current page first had something to draw, for the queue drain timeout; 0 when nothing pending.
 static uint32_t button_pending_since = 0;
@@ -603,12 +608,12 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
            color, bri, YESNO(available));
   button_draw(page_id, button_id, state, icon, color, button_icon_font, bri, page.labels[button_idx].c_str(),
-              page_render, false, available, button_bytes_per_char);
+              page_render, false, available);
 }
 
 void buttons_setup(const std::string &page, const std::string &page_label, const std::vector<std::string> &labels,
                    const std::vector<std::string> &state_values, int32_t confirm, int32_t icon_font,
-                   const std::string &temperature_unit, uint8_t bytes_per_char) {
+                   const std::string &temperature_unit) {
   const uint8_t page_idx = button_page_index(page.c_str());
   if (page_idx == UINT8_MAX) {
     ESP_LOGW(TAG, "'%s' is not a button page", page.c_str());
@@ -628,7 +633,6 @@ void buttons_setup(const std::string &page, const std::string &page_label, const
   settings.configured = true;
   button_icon_font = (icon_font > 0 && icon_font < 256) ? static_cast<uint8_t>(icon_font) : 8;
   button_temperature_unit = temperature_unit;
-  button_bytes_per_char = (bytes_per_char > 0) ? bytes_per_char : 1;
 
   // A page already showing is rendered again, so new labels show without leaving it
   if (button_page_index(current_page_id) == page_idx) {
