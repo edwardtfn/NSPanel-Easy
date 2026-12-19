@@ -24,7 +24,6 @@ substitutions:
   LANG: ${ LANGUAGE_LOWER if LANGUAGE_LOWER in SUPPORTED_LANGUAGES else "en" }
   LOCALIZATION:
     af:     # Afrikaans
-      bytes_per_char: 1
       weekdays:
         mon: Maandag
         tue: Dinsdag
@@ -107,7 +106,6 @@ substitutions:
       fan:
         select_preset_mode: Kies vooraf ingestelde modus
     ar:     # Arabic
-      bytes_per_char: 2
       weekdays:
         mon: الاثنين
         tue: الثلاثاء
@@ -190,7 +188,6 @@ substitutions:
       fan:
         select_preset_mode: اختر الوضع المسبق
     bg:     # Bulgarian
-      bytes_per_char: 1
       weekdays:
         mon: Понеделник
         tue: Вторник
@@ -273,7 +270,6 @@ substitutions:
       fan:
         select_preset_mode: Изберете предварителен режим
     bn:     # Bengali
-      bytes_per_char: 3
       weekdays:
         mon: সোমবার
         tue: মঙ্গলবার
@@ -356,7 +352,6 @@ substitutions:
       fan:
         select_preset_mode: প্রিসেট মোড নির্বাচন করুন
     bs:     # Bosnian
-      bytes_per_char: 1
       weekdays:
         mon: Ponedjeljak
         tue: Utorak
@@ -439,7 +434,6 @@ substitutions:
       fan:
         select_preset_mode: Odaberite predefinirani način
     ca:     # Catalan
-      bytes_per_char: 1
       weekdays:
         mon: Dilluns
         tue: Dimarts
@@ -522,7 +516,6 @@ substitutions:
       fan:
         select_preset_mode: Seleccioneu el mode predefinit
     cs:     # Czech
-      bytes_per_char: 1
       weekdays:
         mon: Pondělí
         tue: Úterý
@@ -605,7 +598,6 @@ substitutions:
       fan:
         select_preset_mode: Vyberte přednastavený režim
     cy:     # Welsh
-      bytes_per_char: 1
       weekdays:
         mon: Dydd Llun
         tue: Dydd Mawrth
@@ -688,7 +680,6 @@ substitutions:
       fan:
         select_preset_mode: Dewiswch fodd rhagosodedig
     da:     # Danish
-      bytes_per_char: 1
       weekdays:
         mon: Mandag
         tue: Tirsdag
@@ -771,7 +762,6 @@ substitutions:
       fan:
         select_preset_mode: Vælg forudindstillet tilstand
     de:     # German
-      bytes_per_char: 1
       weekdays:
         mon: Montag
         tue: Dienstag
@@ -854,7 +844,6 @@ substitutions:
       fan:
         select_preset_mode: Voreingestellten Modus wählen
     el:     # Greek
-      bytes_per_char: 2
       weekdays:
         mon: Δευτέρα
         tue: Τρίτη
@@ -937,7 +926,6 @@ substitutions:
       fan:
         select_preset_mode: Επιλέξτε προκαθορισμένη λειτουργία
     en:     # English
-      bytes_per_char: 1
       weekdays:
         mon: Monday
         tue: Tuesday
@@ -1020,7 +1008,6 @@ substitutions:
       fan:
         select_preset_mode: Select preset mode
     es:     # Spanish
-      bytes_per_char: 1
       weekdays:
         mon: Lunes
         tue: Martes
@@ -1103,7 +1090,6 @@ substitutions:
       fan:
         select_preset_mode: Selecciona el modo predefinido
     et:     # Estonian
-      bytes_per_char: 1
       weekdays:
         mon: Esmaspäev
         tue: Teisipäev
@@ -1186,7 +1172,6 @@ substitutions:
       fan:
         select_preset_mode: Vali eelseadistatud režiim
     eu:     # Basque
-      bytes_per_char: 1
       weekdays:
         mon: Astelehena
         tue: Asteartea
@@ -1269,7 +1254,6 @@ substitutions:
       fan:
         select_preset_mode: Aukeratu aurrezarpen modua
     fa:     # Farsi (Persian)
-      bytes_per_char: 2
       weekdays:
         mon: دوشنبه
         tue: سه‌شنبه
@@ -1352,7 +1336,6 @@ substitutions:
       fan:
         select_preset_mode: حالت از پیش تعیین‌شده را انتخاب کنید
     fi:     # Finnish
-      bytes_per_char: 1
       weekdays:
         mon: maanantai
         tue: tiistai
@@ -1435,7 +1418,6 @@ substitutions:
       fan:
         select_preset_mode: Valitse esiasetustila
     fr:     # French
-      bytes_per_char: 1
       weekdays:
         mon: Lundi
         tue: Mardi
@@ -1518,7 +1500,6 @@ substitutions:
       fan:
         select_preset_mode: Sélectionner le mode prédéfini
     gl:     # Galician
-      bytes_per_char: 1
       weekdays:
         mon: Luns
         tue: Martes
@@ -1601,7 +1582,6 @@ substitutions:
       fan:
         select_preset_mode: Selecciona o modo predefinido
     he:     # Hebrew
-      bytes_per_char: 2
       weekdays:
         mon: ינש
         tue: ישילש
@@ -1684,7 +1664,6 @@ substitutions:
       fan:
         select_preset_mode: שארמ רדגומ בצמ רחב
     hi:     # Hindi
-      bytes_per_char: 3
       weekdays:
         mon: सोमवार
         tue: मंगलवार
@@ -1767,7 +1746,6 @@ substitutions:
       fan:
         select_preset_mode: प्रीसेट मोड चुनें
     hr:     # Croatian
-      bytes_per_char: 1
       weekdays:
         mon: Ponedjeljak
         tue: Utorak
@@ -1850,7 +1828,6 @@ substitutions:
       fan:
         select_preset_mode: Odaberite unaprijed postavljeni način
     hu:     # Hungarian
-      bytes_per_char: 1
       weekdays:
         mon: Hétfő
         tue: Kedd
@@ -1933,7 +1910,6 @@ substitutions:
       fan:
         select_preset_mode: Válassz előre beállított módot
     id:     # Indonesian
-      bytes_per_char: 1
       weekdays:
         mon: Senin
         tue: Selasa
@@ -2016,7 +1992,6 @@ substitutions:
       fan:
         select_preset_mode: Pilih mode preset
     is:     # Icelandic
-      bytes_per_char: 1
       weekdays:
         mon: Mánudagur
         tue: Þriðjudagur
@@ -2099,7 +2074,6 @@ substitutions:
       fan:
         select_preset_mode: Veldu forstillt ham
     it:     # Italian
-      bytes_per_char: 1
       weekdays:
         mon: Lunedì
         tue: Martedì
@@ -2182,7 +2156,6 @@ substitutions:
       fan:
         select_preset_mode: Seleziona modalità preimpostata
     ja:     # Japanese
-      bytes_per_char: 3
       weekdays:
         mon: 月曜日
         tue: 火曜日
@@ -2265,7 +2238,6 @@ substitutions:
       fan:
         select_preset_mode: プリセットモードを選択
     jv:     # Javanese
-      bytes_per_char: 1
       weekdays:
         mon: Senen
         tue: Selasa
@@ -2348,7 +2320,6 @@ substitutions:
       fan:
         select_preset_mode: Pilih mode preset
     ko:     # Korean
-      bytes_per_char: 3
       weekdays:
         mon: 월요일
         tue: 화요일
@@ -2431,7 +2402,6 @@ substitutions:
       fan:
         select_preset_mode: 사전 설정 모드 선택
     lt:     # Lithuanian
-      bytes_per_char: 1
       weekdays:
         mon: Pirmadienis
         tue: Antradienis
@@ -2514,7 +2484,6 @@ substitutions:
       fan:
         select_preset_mode: Pasirinkite išankstinį režimą
     lv:     # Latvian
-      bytes_per_char: 1
       weekdays:
         mon: Pirmdiena
         tue: Otrdiena
@@ -2597,7 +2566,6 @@ substitutions:
       fan:
         select_preset_mode: Izvēlieties iepriekšiestatīto režīmu
     mk:     # Macedonian
-      bytes_per_char: 2
       weekdays:
         mon: Понеделник
         tue: Вторник
@@ -2680,7 +2648,6 @@ substitutions:
       fan:
         select_preset_mode: Изберете однапред поставен режим
     ms:     # Malay
-      bytes_per_char: 1
       weekdays:
         mon: Isnin
         tue: Selasa
@@ -2763,7 +2730,6 @@ substitutions:
       fan:
         select_preset_mode: Pilih mod pratetap
     nb:     # Norwegian Bokmål
-      bytes_per_char: 1
       weekdays:
         mon: Mandag
         tue: Tirsdag
@@ -2846,7 +2812,6 @@ substitutions:
       fan:
         select_preset_mode: Velg forhåndsinnstilt modus
     nl:     # Dutch
-      bytes_per_char: 1
       weekdays:
         mon: Maandag
         tue: Dinsdag
@@ -2929,7 +2894,6 @@ substitutions:
       fan:
         select_preset_mode: Selecteer voorinstelling
     pa:     # Punjabi (Gurmukhi)
-      bytes_per_char: 3
       weekdays:
         mon: ਸੋਮਵਾਰ
         tue: ਮੰਗਲਵਾਰ
@@ -3012,7 +2976,6 @@ substitutions:
       fan:
         select_preset_mode: ਪ੍ਰੀਸੈੱਟ ਮੋਡ ਚੁਣੋ
     pl:     # Polish
-      bytes_per_char: 1
       weekdays:
         mon: Poniedziałek
         tue: Wtorek
@@ -3095,7 +3058,6 @@ substitutions:
       fan:
         select_preset_mode: Wybierz tryb wstępny
     pt:     # Portuguese
-      bytes_per_char: 1
       weekdays:
         mon: Segunda-feira
         tue: Terça-feira
@@ -3178,7 +3140,6 @@ substitutions:
       fan:
         select_preset_mode: Selecionar modo predefinido
     ro:     # Romanian
-      bytes_per_char: 1
       weekdays:
         mon: Luni
         tue: Marți
@@ -3261,7 +3222,6 @@ substitutions:
       fan:
         select_preset_mode: Selectați modul presetat
     ru:     # Russian
-      bytes_per_char: 2
       weekdays:
         mon: Понедельник
         tue: Вторник
@@ -3344,7 +3304,6 @@ substitutions:
       fan:
         select_preset_mode: Выберите предустановленный режим
     sk:     # Slovak
-      bytes_per_char: 1
       weekdays:
         mon: Pondelok
         tue: Utorok
@@ -3427,7 +3386,6 @@ substitutions:
       fan:
         select_preset_mode: Vyberte prednastavený režim
     sl:     # Slovenian
-      bytes_per_char: 1
       weekdays:
         mon: Ponedeljek
         tue: Torek
@@ -3510,7 +3468,6 @@ substitutions:
       fan:
         select_preset_mode: Izberite prednastavljeni način
     sq:     # Albanian
-      bytes_per_char: 1
       weekdays:
         mon: E hënë
         tue: E martë
@@ -3593,7 +3550,6 @@ substitutions:
       fan:
         select_preset_mode: Zgjidh modalitetin e paracaktuar
     sr:     # Serbian
-      bytes_per_char: 2
       weekdays:
         mon: Понедељак
         tue: Уторак
@@ -3676,7 +3632,6 @@ substitutions:
       fan:
         select_preset_mode: Изаберите унапред подешени режим
     sv:     # Swedish
-      bytes_per_char: 1
       weekdays:
         mon: Måndag
         tue: Tisdag
@@ -3759,7 +3714,6 @@ substitutions:
       fan:
         select_preset_mode: Välj förinställt läge
     sw:     # Swahili
-      bytes_per_char: 1
       weekdays:
         mon: Jumatatu
         tue: Jumanne
@@ -3842,7 +3796,6 @@ substitutions:
       fan:
         select_preset_mode: Chagua hali iliyowekwa
     ta:     # Tamil
-      bytes_per_char: 3
       weekdays:
         mon: திங்கள்
         tue: செவ்வாய்
@@ -3925,7 +3878,6 @@ substitutions:
       fan:
         select_preset_mode: முன்னமைப்பு பயன்முறையைத் தேர்ந்தெடுக்கவும்
     th:     # Thai
-      bytes_per_char: 3
       weekdays:
         mon: จันทร์
         tue: อังคาร
@@ -4008,7 +3960,6 @@ substitutions:
       fan:
         select_preset_mode: เลือกโหมดพรีเซ็ต
     tr:     # Turkish
-      bytes_per_char: 1
       weekdays:
         mon: Pazartesi
         tue: Salı
@@ -4091,7 +4042,6 @@ substitutions:
       fan:
         select_preset_mode: Ön ayar modunu seçin
     uk:     # Ukrainian
-      bytes_per_char: 2
       weekdays:
         mon: Понеділок
         tue: Вівторок
@@ -4174,7 +4124,6 @@ substitutions:
       fan:
         select_preset_mode: Виберіть попередньо встановлений режим
     ur:     # Urdu
-      bytes_per_char: 2
       weekdays:
         mon: پیر
         tue: منگل
@@ -4257,7 +4206,6 @@ substitutions:
       fan:
         select_preset_mode: پری سیٹ موڈ منتخب کریں
     vi:     # Vietnamese
-      bytes_per_char: 2
       weekdays:
         mon: Thứ Hai
         tue: Thứ Ba
@@ -4340,7 +4288,6 @@ substitutions:
       fan:
         select_preset_mode: Chọn chế độ cài sẵn
     zh-cn:  # Simplified Chinese
-      bytes_per_char: 3
       weekdays:
         mon: 星期一
         tue: 星期二
@@ -4423,7 +4370,6 @@ substitutions:
       fan:
         select_preset_mode: 选择预设模式
     zh-tw:  # Traditional Chinese
-      bytes_per_char: 3
       weekdays:
         mon: 星期一
         tue: 星期二
@@ -4506,7 +4452,6 @@ substitutions:
       fan:
         select_preset_mode: 選擇預設模式
 
-  LANG_BYTES_PER_CHAR: "${LOCALIZATION[LANG].bytes_per_char}"
   LANG_ALARM_HOME: "${LOCALIZATION[LANG].alarm.home}"
   LANG_ALARM_AWAY: "${LOCALIZATION[LANG].alarm.away}"
   LANG_ALARM_NIGHT: "${LOCALIZATION[LANG].alarm.night}"

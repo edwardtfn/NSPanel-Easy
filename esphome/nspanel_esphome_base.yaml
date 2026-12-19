@@ -76,6 +76,7 @@ logger:
 nspanel_easy:  # Adds custom library for NSPanel HA Blueprint project
   id: nspanel_easy_component
   dynamic_translations: ${dynamic_translations}
+  language: ${language}  # Character width tables for text wrapping
   on_dump_config:
     then:
       - script.execute: dump_config
