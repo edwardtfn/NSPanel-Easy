@@ -1,5 +1,5 @@
 {
-  "commit": "62c68bbc9bd14b5d8539eeddad73fd1ff8de2ea6",
+  "commit": "e701ddf0add8fad489f2028b0222af77f3889220",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1192032,
@@ -67,7 +67,7 @@
       "ram_used": 66991
     },
     "Customizations": {
-      "flash_used": 1337504,
+      "flash_used": 1337584,
       "flash_total": 1835008,
       "ram_used": 69055
     },
@@ -92,7 +92,7 @@
       "ram_used": 63495
     },
     "Wall Display - Pre-built": {
-      "flash_used": 1591424,
+      "flash_used": 1591408,
       "flash_total": 1835008,
       "ram_used": 87077
     }
