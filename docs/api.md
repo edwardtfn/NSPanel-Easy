@@ -23,6 +23,8 @@ This document provides details on custom actions designed for integration with H
   - [Icon Action (`icon`)](#icon-action-icon): Updates a chip or custom button's icon, color, and visibility.
   - [Notification Clear Action (`notification_clear`)](#notification-clear-action-notification_clear): Clears the current notification from the screen.
   - [Notification Show Action (`notification_show`)](#notification-show-action-notification_show): Displays a notification-message on the screen.
+  - [Notification Show With Options Action (`notification_show_with_options`)](#notification-show-with-options-action-notification_show_with_options):
+    Displays a notification with its options, such as a tag for the button events, in one call.
   - [QR Code Action (`qrcode`)](#qr-code-action-qrcode): Displays a QR code on the panel or updates the QR code information for local control.
   - [RTTTL Play Action (`rtttl_play`)](#rtttl-play-action-rtttl_play): Plays melodies encoded in the RTTTL format.
   - [Upload TFT Action (`upload_tft`)](#tft-file-update-action-upload_tft): Enables TFT file updates from a URL, requiring the "Upload TFT" add-on. Opt-in.
@@ -545,9 +547,10 @@ data:
 > The Blueprint can do all of this for you, without writing an automation: see [Actionable notifications](blueprint.md#actionable-notifications) in the Blueprint settings.
 
 A notification can be made actionable: an alert that asks for attention (a smoke or water leak alarm), or a question to answer on the panel (a doorbell: open the door or ignore).
-The options below change how the **next** notification is shown.
-Set them with [`component_val`](#component-value-action-component_val), using `page: mem`, right before calling `notification_show`.
-They apply to that notification only: the panel resets them as soon as the notification is shown, and does not keep them after a restart.
+The options below change how a notification is shown.
+The simplest way is to send them with the notification, with [`notification_show_with_options`](#notification-show-with-options-action-notification_show_with_options).
+They can also be set with [`component_val`](#component-value-action-component_val), using `page: mem`, right before calling `notification_show`.
+Either way, they apply to that notification only: the panel resets them as soon as the notification is shown, and does not keep them after a restart.
 Times are in seconds, and `0` (the default) turns an option off.
 
 <!-- markdownlint-disable MD013 -->
@@ -577,7 +580,9 @@ Times are in seconds, and `0` (the default) turns an option off.
     message: "Smoke detected in the kitchen"
 ```
 
-If two automations show notifications at the same moment, their options could mix. Send the options and the notification from the same automation, one right after the other.
+With `component_val`, if two automations (or two runs of one) show notifications at the same moment, their options could mix,
+and a notification could be shown with the other one's tag. `notification_show_with_options` sends everything in one call, so this cannot happen:
+use it for actionable notifications, as the Blueprint does.
 
 For a different melody, or a longer sound, use [`rtttl_play`](#rtttl-play-action-rtttl_play) in your automation.
 
@@ -604,6 +609,46 @@ actions:
   - action: lock.unlock
     target:
       entity_id: lock.front_door
+```
+
+### Notification Show With Options Action: `notification_show_with_options`
+
+Shows a notification as [`notification_show`](#notification-show-action-notification_show) does, with the options of
+[Actionable notifications](#actionable-notifications) in the same call. Nothing else can change them between the options and the notification,
+so use it when the notification has a tag, or when automations may show notifications at the same moment.
+Options set before with `component_val` are replaced.
+
+**Parameters:**
+
+<!-- markdownlint-disable MD013 -->
+| Parameter | Type | What it does |
+| :- | :- | :- |
+| `label` | string | Title of the notification, as in `notification_show`. |
+| `message` | string | Message of the notification, as in `notification_show`. |
+| `timeout` | int | As `notification_timeout`. |
+| `keep_on` | int | As `notification_keep_on`. |
+| `sound_force` | bool | As `notification_sound_force`. |
+| `sound_repeat` | int | As `notification_sound_repeat`. |
+| `sound_duration` | int | As `notification_sound_duration`. |
+| `tag` | int | As `notification_tag`; `0` for no tag. |
+<!-- markdownlint-enable MD013 -->
+
+All parameters are required: use `0` (or `false`) for the options you don't need.
+
+**Home Assistant Example:**
+
+```yaml
+# Doorbell: answered on the panel, with tag 10 in the button events
+action: esphome.<your_panel_name>_notification_show_with_options
+data:
+  label: "Doorbell"
+  message: "Someone is at the front door. Open?"
+  timeout: 120
+  keep_on: 60
+  sound_force: true
+  sound_repeat: 0
+  sound_duration: 0
+  tag: 10
 ```
 
 ### Alarm Settings Page Action: `page_alarm`

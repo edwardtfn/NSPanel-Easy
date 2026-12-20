@@ -6609,7 +6609,7 @@ variables:
   # esphome/nspanel_esphome_version.yaml. Raise MINOR when the Blueprint starts calling a new API action,
   # and MAJOR when it follows a firmware change that removed an action or changed its parameters.
   # Kept as a list: Home Assistant would convert "1.10" to the number 1.1.
-  api_version: [4, 0]
+  api_version: [4, 1]
 
   # Firmware version as reported by the ESPHome integration in the device registry.
   # Format: "<project_version> (ESPHome <compiler_version>)", e.g. "2026.8.5 (ESPHome 2026.6.0)".
@@ -14133,31 +14133,18 @@ actions:
                         keep_on: !input actionable_notification04_keep_on
           # Templates can render as numbers, so the title and message are taken as strings
           - condition: '{{ actionable_notification.message is not none and actionable_notification.message | string | length > 0 }}'
-          # One-shot options, applied by the panel to the next notification only
-          - repeat:
-              for_each:
-                - id: notification_timeout
-                  val: '{{ actionable_notification.timeout | int(0) }}'
-                - id: notification_keep_on
-                  val: '{{ actionable_notification.keep_on | int(0) }}'
-                - id: notification_sound_force
-                  val: '{{ 0 if actionable_notification.sound == "panel" else 1 }}'
-                - id: notification_sound_repeat
-                  val: '{{ 5 if actionable_notification.sound in ["repeat", "repeat_1m", "repeat_5m"] else 0 }}'
-                - id: notification_sound_duration
-                  val: '{{ {"repeat_1m": 60, "repeat_5m": 300}.get(actionable_notification.sound, 0) }}'
-                - id: notification_tag
-                  val: '{{ actionable_notification_tag | int }}'
-              sequence:
-                - action: 'esphome.{{ action_prefix }}_component_val'
-                  data:
-                    page: mem
-                    id: '{{ repeat.item.id }}'
-                    val: '{{ repeat.item.val }}'
-          - action: 'esphome.{{ action_prefix }}_notification_show'
+          # The options and the tag go with the notification in one call, so another run showing a notification at the
+          # same moment cannot swap them (e.g. its tag answered by this notification's buttons)
+          - action: 'esphome.{{ action_prefix }}_notification_show_with_options'
             data:
               label: '{{ actionable_notification.label | string if actionable_notification.label is not none else "" }}'
               message: '{{ actionable_notification.message | string }}'
+              timeout: '{{ actionable_notification.timeout | int(0) }}'
+              keep_on: '{{ actionable_notification.keep_on | int(0) }}'
+              sound_force: '{{ actionable_notification.sound != "panel" }}'
+              sound_repeat: '{{ 5 if actionable_notification.sound in ["repeat", "repeat_1m", "repeat_5m"] else 0 }}'
+              sound_duration: '{{ {"repeat_1m": 60, "repeat_5m": 300}.get(actionable_notification.sound, 0) }}'
+              tag: '{{ actionable_notification_tag | int }}'
 
       - alias: Update QR code
         conditions:
