@@ -37,32 +37,30 @@ nxwright_check_firmware_reference
 nxwright_index_fonts
 
 # Prints the source id, as the firmware reads it from its own source (the first 7 characters of the tree id of
-# hmi/src), or nothing outside a git clone. A copy of the index takes the files as they are on disk, changes
-# included, without touching the real index.
+# hmi/src), or nothing outside a git clone. The tree is written from a new, empty index that only gets hmi/src, as
+# the files are on disk (changes included): the real index is not touched, and a conflict elsewhere in it cannot
+# make the id fail. Fails when git fails, so a TFT is never built without its id by mistake.
 source_id() {
-    local repo_root prefix id_index git_index tree
+    local repo_root prefix id_index tree status=0
 
     if ! repo_root="$(git -C "${HMI_DIR}" rev-parse --show-toplevel 2>/dev/null)" ||
        [[ "${SRC_ROOT}" != "${repo_root}/"* ]]; then
         return 0
     fi  # not a git clone
     prefix="${SRC_ROOT#"${repo_root}/"}"
-    id_index="$(mktemp)"
-    git_index="$(git -C "${repo_root}" rev-parse --path-format=absolute --git-path index)"
-    if [[ -f "${git_index}" ]]; then
-        cp "${git_index}" "${id_index}"
-    else
-        rm -f "${id_index}"
-    fi  # index exists
-    if tree="$(cd "${repo_root}" &&
-               GIT_INDEX_FILE="${id_index}" git add --all -- "${prefix}" &&
-               GIT_INDEX_FILE="${id_index}" git write-tree --prefix="${prefix}/")"; then
-        echo "${tree:0:7}"
-    fi  # tree written
+    id_index="$(mktemp -u)"
+    tree="$(cd "${repo_root}" &&
+            GIT_INDEX_FILE="${id_index}" git add --all -- "${prefix}" &&
+            GIT_INDEX_FILE="${id_index}" git write-tree --prefix="${prefix}/")" || status=$?
     rm -f "${id_index}"
+    if (( status != 0 )) || [[ -z "${tree}" ]]; then
+        echo "ERROR: Could not calculate the source id of ${prefix} (git exit status ${status})." >&2
+        return 1
+    fi  # git failed
+    echo "${tree:0:7}"
 }
 
-SOURCE_ID="$(source_id)"
+SOURCE_ID="$(source_id)" || exit 1
 if [[ -n "${SOURCE_ID}" ]]; then
     echo "Source id: ${SOURCE_ID}"
 else

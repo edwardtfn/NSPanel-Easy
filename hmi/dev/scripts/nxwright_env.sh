@@ -43,6 +43,7 @@ nxwright_install() {
     local lock="${NX_VENV}.lock"
     local waited=0
     local status=0
+    local prev_int prev_term
 
     if [[ -f "${stamp}" ]]; then
         return 0
@@ -72,9 +73,19 @@ nxwright_install() {
         waited=$((waited + 1))
     done  # wait for the lock
 
+    # An interrupted install (Ctrl+C, a cancelled job) releases the lock, so the
+    # next call installs again instead of waiting 10 minutes for it. Only INT
+    # and TERM, while the lock is held, and the callers' own traps for them are
+    # put back after: their EXIT traps are not touched.
+    prev_int="$(trap -p INT)"
+    prev_term="$(trap -p TERM)"
+    # shellcheck disable=SC2064  # The lock path is fixed now, on purpose
+    trap "rmdir '${lock}' 2>/dev/null; exit 130" INT
+    # shellcheck disable=SC2064
+    trap "rmdir '${lock}' 2>/dev/null; exit 143" TERM
+
     # Steps chained with && (set -e does not apply on the left of ||), so a
-    # failed step skips the stamp and still reaches the lock release below
-    # (no trap: it would replace the callers' own EXIT traps).
+    # failed step skips the stamp and still reaches the lock release below.
     if [[ ! -f "${stamp}" ]]; then
         echo "Installing nxwright @ ${NXWRIGHT_REF:0:7}"
         rm -rf "${NX_VENV}" \
@@ -84,6 +95,8 @@ nxwright_install() {
             || status=$?
     fi  # not installed while waiting
     rmdir "${lock}"
+    eval "${prev_int:-trap - INT}"
+    eval "${prev_term:-trap - TERM}"
     return "${status}"
 }
 

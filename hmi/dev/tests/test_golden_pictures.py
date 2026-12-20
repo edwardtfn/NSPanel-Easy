@@ -354,11 +354,15 @@ def _add_test(name: str, doc: str, *args):
 
 
 def _add_tests():
-    """Adds test_<case>_<page> for every page, and test_<case>_<copy> for its copies."""
+    """Adds test_<case>_<page> for every page, and test_<case>_<page>__<copy> for its copies.
+    unittest runs the tests in the order of their names, and a copy's name starts with its page's,
+    so each page runs before its copies: with --update-goldens, the golden picture of the page is
+    updated before its copies are compared with it, in one run."""
     for case, title in _compared():
-        _add_test("test_%s_%s" % (case, _slug(title)), "%s: %s" % (case, title), case, title)
+        name = "test_%s_%s" % (case, _slug(title))
+        _add_test(name, "%s: %s" % (case, title), case, title)
         for copy in COPIES.get(title, (None, ()))[1]:
-            _add_test("test_%s_%s" % (case, copy), "%s: %s (%s)" % (case, title, copy),
+            _add_test("%s__%s" % (name, copy), "%s: %s (%s)" % (case, title, copy),
                       case, title, copy)
         # end for copy
     # end for pair
