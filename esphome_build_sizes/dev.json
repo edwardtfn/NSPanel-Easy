@@ -1,100 +1,100 @@
 {
-  "commit": "e701ddf0add8fad489f2028b0222af77f3889220",
+  "commit": "d74c6b8cea50afa09e97ac1d3fa78ff054244211",
   "builds": {
     "Basic (Arduino)": {
-      "flash_used": 1192032,
+      "flash_used": 1192368,
       "flash_total": 1835008,
-      "ram_used": 66047
+      "ram_used": 66103
     },
     "Basic (IDF)": {
-      "flash_used": 1192032,
+      "flash_used": 1192368,
       "flash_total": 1835008,
-      "ram_used": 66047
+      "ram_used": 66103
     },
     "BLE Tracker": {
-      "flash_used": 1562112,
+      "flash_used": 1562416,
       "flash_total": 1835008,
-      "ram_used": 87715
+      "ram_used": 87771
     },
     "Bluetooth Proxy": {
-      "flash_used": 1619776,
+      "flash_used": 1620112,
       "flash_total": 1835008,
-      "ram_used": 90199
+      "ram_used": 90255
     },
     "Climate Cool": {
-      "flash_used": 1223600,
+      "flash_used": 1223904,
       "flash_total": 1835008,
-      "ram_used": 67023
+      "ram_used": 67079
     },
     "Climate Cool + Bluetooth Proxy": {
-      "flash_used": 1651296,
+      "flash_used": 1651616,
       "flash_total": 1835008,
-      "ram_used": 91111
+      "ram_used": 91167
     },
     "Climate Dual": {
-      "flash_used": 1227104,
+      "flash_used": 1227408,
       "flash_total": 1835008,
-      "ram_used": 67303
+      "ram_used": 67359
     },
     "Climate Heat": {
-      "flash_used": 1223600,
+      "flash_used": 1223904,
       "flash_total": 1835008,
-      "ram_used": 67023
+      "ram_used": 67079
     },
     "Climate Heat + Backup": {
-      "flash_used": 1224880,
+      "flash_used": 1225200,
       "flash_total": 1835008,
-      "ram_used": 67183
+      "ram_used": 67239
     },
     "Climate PID Dual": {
-      "flash_used": 1236784,
+      "flash_used": 1237120,
       "flash_total": 1835008,
-      "ram_used": 68815
+      "ram_used": 68871
     },
     "Climate PID Single": {
-      "flash_used": 1242480,
+      "flash_used": 1242832,
       "flash_total": 1835008,
-      "ram_used": 69863
+      "ram_used": 69919
     },
     "Core": {
-      "flash_used": 940528,
+      "flash_used": 940848,
       "flash_total": 1835008,
-      "ram_used": 59148
+      "ram_used": 59204
     },
     "Cover": {
-      "flash_used": 1202592,
+      "flash_used": 1202880,
       "flash_total": 1835008,
-      "ram_used": 66991
+      "ram_used": 67047
     },
     "Customizations": {
-      "flash_used": 1337584,
+      "flash_used": 1337920,
       "flash_total": 1835008,
-      "ram_used": 69055
+      "ram_used": 69111
     },
     "Display as a Light": {
-      "flash_used": 1206368,
+      "flash_used": 1206704,
       "flash_total": 1835008,
-      "ram_used": 66247
+      "ram_used": 66303
     },
     "ESPectre": {
-      "flash_used": 1298976,
+      "flash_used": 1299296,
       "flash_total": 1835008,
-      "ram_used": 67711
+      "ram_used": 67767
     },
     "NSPanel Easy - Pre-built": {
-      "flash_used": 1568240,
+      "flash_used": 1568560,
       "flash_total": 1835008,
-      "ram_used": 86117
+      "ram_used": 86173
     },
     "Standard": {
-      "flash_used": 1094640,
+      "flash_used": 1094944,
       "flash_total": 1835008,
-      "ram_used": 63495
+      "ram_used": 63551
     },
     "Wall Display - Pre-built": {
-      "flash_used": 1591408,
+      "flash_used": 1591632,
       "flash_total": 1835008,
-      "ram_used": 87077
+      "ram_used": 87133
     }
   }
 }
