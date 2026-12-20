@@ -12,6 +12,7 @@ bool panel_locked = false;
 uint8_t panel_lock_failed_attempts = 0;
 uint32_t panel_lock_lockout_start_ms = 0;
 bool panel_lock_lockout_active = false;
+bool panel_lock_hw_buttons_allowed = false;
 
 bool panel_lock_pin_valid(const std::string &pin) {
   if (pin.size() < PANEL_LOCK_PIN_MIN_LENGTH or pin.size() > PANEL_LOCK_PIN_MAX_LENGTH)

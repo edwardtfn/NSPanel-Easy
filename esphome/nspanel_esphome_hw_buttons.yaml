@@ -83,7 +83,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Long click detected");
               button_left_press_long->execute();
@@ -101,7 +101,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               if (!${_left_double_click_cpp}) { return; }
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Double click detected");
@@ -116,7 +116,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Short click detected");
               button_left_press_short->execute();
@@ -135,7 +135,7 @@ binary_sensor:
                 - lambda: |-
                     #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
                     // Clicks started before the panel locked are still dispatched after it: check the lock again here
-                    if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return false;
+                    if (panel_lock_blocks_hw_buttons()) return false;
                     #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
                     return ${_left_double_click_cpp};
               then:
@@ -153,7 +153,7 @@ binary_sensor:
                 - lambda: |-
                     #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
                     // Clicks started before the panel locked are still dispatched after it: check the lock again here
-                    if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return false;
+                    if (panel_lock_blocks_hw_buttons()) return false;
                     #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
                     return ${_left_double_click_cpp};
               then:
@@ -175,7 +175,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Long click detected");
               button_right_press_long->execute();
@@ -187,7 +187,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               if (!${_right_double_click_cpp}) { return; }
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Double click detected");
@@ -200,7 +200,7 @@ binary_sensor:
           - lambda: |-
               #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
               // A click started before the panel locked is still dispatched after it: check the lock again here
-              if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return;
+              if (panel_lock_blocks_hw_buttons()) return;
               #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Short click detected");
               button_right_press_short->execute();
@@ -214,7 +214,7 @@ binary_sensor:
                 - lambda: |-
                     #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
                     // Clicks started before the panel locked are still dispatched after it: check the lock again here
-                    if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return false;
+                    if (panel_lock_blocks_hw_buttons()) return false;
                     #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
                     return ${_right_double_click_cpp};
               then:
@@ -227,7 +227,7 @@ binary_sensor:
                 - lambda: |-
                     #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
                     // Clicks started before the panel locked are still dispatched after it: check the lock again here
-                    if (id(panel_lock_restored) and !id(panel_lock_hw_buttons).state) return false;
+                    if (panel_lock_blocks_hw_buttons()) return false;
                     #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
                     return ${_right_double_click_cpp};
               then:
