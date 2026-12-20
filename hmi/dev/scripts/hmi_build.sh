@@ -37,9 +37,10 @@ nxwright_check_firmware_reference
 nxwright_index_fonts
 
 # Prints the source id, as the firmware reads it from its own source (the first 7 characters of the tree id of
-# hmi/src), or nothing outside a git clone. The tree is written from a new, empty index that only gets hmi/src, as
-# the files are on disk (changes included): the real index is not touched, and a conflict elsewhere in it cannot
-# make the id fail. Fails when git fails, so a TFT is never built without its id by mistake.
+# hmi/src), or nothing outside a git clone. The tree is written from a new index that only holds hmi/src: first as
+# committed (so a tracked file matched by a local ignore rule stays in it, as in the firmware's id), then as the files
+# are on disk (changes included). The real index is not touched, and a conflict elsewhere in it cannot make the id
+# fail. Fails when git fails, so a TFT is never built without its id by mistake.
 source_id() {
     local repo_root prefix id_index tree status=0
 
@@ -50,6 +51,8 @@ source_id() {
     prefix="${SRC_ROOT#"${repo_root}/"}"
     id_index="$(mktemp -u)"
     tree="$(cd "${repo_root}" &&
+            { ! git rev-parse --verify --quiet "HEAD:${prefix}" >/dev/null ||
+              GIT_INDEX_FILE="${id_index}" git read-tree --prefix="${prefix}/" "HEAD:${prefix}"; } &&
             GIT_INDEX_FILE="${id_index}" git add --all -- "${prefix}" &&
             GIT_INDEX_FILE="${id_index}" git write-tree --prefix="${prefix}/")" || status=$?
     rm -f "${id_index}"

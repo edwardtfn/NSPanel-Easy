@@ -43,7 +43,7 @@ nxwright_install() {
     local lock="${NX_VENV}.lock"
     local waited=0
     local status=0
-    local prev_int prev_term
+    local prev_int prev_term lock_quoted
 
     if [[ -f "${stamp}" ]]; then
         return 0
@@ -79,10 +79,11 @@ nxwright_install() {
     # put back after: their EXIT traps are not touched.
     prev_int="$(trap -p INT)"
     prev_term="$(trap -p TERM)"
+    printf -v lock_quoted '%q' "${lock}"  # Any path, e.g. with an apostrophe
     # shellcheck disable=SC2064  # The lock path is fixed now, on purpose
-    trap "rmdir '${lock}' 2>/dev/null; exit 130" INT
+    trap "rmdir ${lock_quoted} 2>/dev/null; exit 130" INT
     # shellcheck disable=SC2064
-    trap "rmdir '${lock}' 2>/dev/null; exit 143" TERM
+    trap "rmdir ${lock_quoted} 2>/dev/null; exit 143" TERM
 
     # Steps chained with && (set -e does not apply on the left of ||), so a
     # failed step skips the stamp and still reaches the lock release below.
