@@ -36,6 +36,17 @@ extern bool panel_locked;                     ///< Whether the panel is locked (
 extern uint8_t panel_lock_failed_attempts;    ///< Wrong PINs in a row since the last right PIN or lockout
 extern uint32_t panel_lock_lockout_start_ms;  ///< `millis()` when the current lockout started
 extern bool panel_lock_lockout_active;        ///< Whether the keypad is blocked after too many wrong PINs
+extern bool panel_lock_hw_buttons_allowed;    ///< Mirror of the "Hardware buttons when locked" switch
+
+/**
+ * @brief Check whether the panel lock blocks the hardware buttons now.
+ *
+ * The lock filters the buttons' input, but a click recognized from presses made before the panel locked is
+ * dispatched after it (e.g. a short click waiting out the double click window), so dispatch checks this too.
+ *
+ * @return true when the panel is locked and the hardware buttons are not allowed while locked.
+ */
+inline bool panel_lock_blocks_hw_buttons() { return panel_locked && !panel_lock_hw_buttons_allowed; }
 
 /**
  * @brief Check whether a text is a valid PIN.

@@ -76,6 +76,7 @@ script:
     then:
       - lambda: |-
           panel_locked = id(panel_lock_restored);
+          panel_lock_hw_buttons_allowed = id(panel_lock_hw_buttons).state;
           id(panel_lock).publish_state(panel_locked ? lock::LOCK_STATE_LOCKED : lock::LOCK_STATE_UNLOCKED);
           id(panel_lock_pin_text).publish_state(panel_lock_pin_valid(id(panel_lock_pin)) ? PANEL_LOCK_PIN_MASK : "");
           ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Panel lock restored: %s", panel_locked ? "locked" : "unlocked");
@@ -361,10 +362,12 @@ switch:
     on_turn_on:
       then:
         - lambda: |-
+            panel_lock_hw_buttons_allowed = true;
             ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Hardware buttons when locked: on");
     on_turn_off:
       then:
         - lambda: |-
+            panel_lock_hw_buttons_allowed = false;
             ESP_LOGI("${TAG_ADDON_PANEL_LOCK}", "Hardware buttons when locked: off");
 
 text:
