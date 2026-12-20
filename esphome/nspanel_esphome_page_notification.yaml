@@ -342,6 +342,11 @@ script:
             return;
           }  // if (notification_text.empty())
           disp1->set_component_text("notifi_label", notification_label.c_str());
+          // A message with `\r` keeps the sender's line breaks only, as documented: it is shown as sent
+          if (notification_text.find("\\r") != std::string::npos) {
+            disp1->set_component_text("notifi_text01", notification_text.c_str());
+            return;
+          }  // if (manual line breaks)
           // font-03 (26 px): 398 x 150 px (5 lines) in landscape, 291 x 300 px (11 lines) in portrait; 512 bytes
           disp1->set_component_text("notifi_text01",
                                     wrap_text_to_width(notification_text, display_portrait ? 291 : 398,
