@@ -179,9 +179,11 @@ script:
 
             const std::string& key = params[1];
             const std::string& value = params[2];
-            if (key == "slot") {
+            if (key == "slot" or key == "slot_long") {
               // A button of the mode row: an HVAC mode, or a preset of a Home Assistant climate (#609)
-              const ClimateSlotAction action = climate_slot_action(static_cast<uint8_t>(atoi(value.c_str()) - 1));
+              // A long press on the active preset leaves it (#976)
+              const ClimateSlotAction action = climate_slot_action(static_cast<uint8_t>(atoi(value.c_str()) - 1),
+                                                                   key == "slot_long");
               if (action.kind == ClimateSlotKind::MODE) {
                 change_climate_state->execute("hvac_mode", action.value.c_str());
               } else if (action.kind == ClimateSlotKind::PRESET and !climate_embedded_visible) {

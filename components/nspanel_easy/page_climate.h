@@ -169,7 +169,8 @@ struct ClimateModeButton {
 /**
  * @brief HVAC mode buttons on the climate page, in display order.
  *
- * The HMI reports a tap as `climate,slot,<n>`, with n from 1 to 7 in this order.
+ * The HMI reports a tap as `climate,slot,<n>`, and a long press as `climate,slot_long,<n>`,
+ * with n from 1 to 7 in this order.
  */
 constexpr ClimateModeButton CLIMATE_MODE_BUTTONS[] = {
     {"button01", "climate.button01", CLIMATE_MODE_AUTO, "auto", Colors::RGB565_GREEN, Colors::RGB565_GRAY_LIGHT,
@@ -249,15 +250,18 @@ struct ClimateSlotAction {
 void climate_slots_reset();
 
 /**
- * @brief Resolve a tap on a slot of the mode row.
+ * @brief Resolve a tap or a long press on a slot of the mode row.
  *
- * A tap on the preset that is active selects `none`, when the climate has it, so a preset can
- * be left without a button for `none`.
+ * A tap on the preset that is active does nothing, so a repeated tap (e.g. while waiting for
+ * a slow climate to report the change) does not leave it (issue #976). A long press on it selects
+ * `none`, when the climate has it, so a preset can be left without a button for `none`.
+ * Anywhere else, a long press does the same as a tap.
  *
  * @param slot Slot index, from 0 to CLIMATE_SLOTS - 1.
- * @return The HVAC mode or preset to select; `NONE` for a slot that is not used.
+ * @param long_press Whether the slot was long pressed.
+ * @return The HVAC mode or preset to select; `NONE` for a slot that is not used, or when nothing changes.
  */
-ClimateSlotAction climate_slot_action(uint8_t slot);
+ClimateSlotAction climate_slot_action(uint8_t slot, bool long_press);
 
 // =============================================================================
 // Home Assistant Climates
