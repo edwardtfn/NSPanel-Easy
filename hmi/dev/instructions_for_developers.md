@@ -135,6 +135,10 @@ Scripts in `hmi/dev/scripts/` (run them with `bash`; they install the pinned nxw
 - `hmi_sync.sh BASE` is what CI runs on pull requests: for each project, it imports the HMI file when the pull request
   changed it, then builds everything from the source.
 - `hmi_goldens.sh [--update]` compares each page with its golden picture (see below).
+- `font_widths.py [--check]` writes `components/nspanel_easy/font_widths.h`, the advance of each character in font-00,
+  which the firmware uses to wrap text by its width on the screen (e.g. the button labels). Run it with nxwright's Python
+  (`source hmi/dev/scripts/nxwright_env.sh && nxwright_install && "${NX_PYTHON}" hmi/dev/scripts/font_widths.py`)
+  whenever font-00 changes; the "Build HMI" workflow checks that the header matches the font.
 
 ### Golden pictures
 

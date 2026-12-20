@@ -163,20 +163,20 @@ script:
           disp1->set_component_text("code_format", code_format.c_str());
           disp1->set_component_text("code_arm_req", code_arm_required ? "1" : "0");
 
-          // Buttons - Text
+          // Buttons - Text (font-00, 82 x 40 px, 22 bytes)
           ESP_LOGV("${TAG_PAGE_ALARM}", "Buttons - Text");
-          disp1->set_component_text("bt_home_text", wrapText("${LANG_ALARM_HOME}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("bt_away_text", wrapText("${LANG_ALARM_AWAY}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("bt_night_text", wrapText("${LANG_ALARM_NIGHT}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("bt_vacat_text", wrapText("${LANG_ALARM_VACATION}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("bt_bypass_text", wrapText("${LANG_ALARM_BYPASS}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("bt_disarm_text", wrapText("${LANG_ALARM_DISARM}",
-                                    10, ${LANG_BYTES_PER_CHAR}).c_str());
+          disp1->set_component_text("bt_home_text", wrap_text_to_width("${LANG_ALARM_HOME}",
+                                    82, 2, 22).c_str());
+          disp1->set_component_text("bt_away_text", wrap_text_to_width("${LANG_ALARM_AWAY}",
+                                    82, 2, 22).c_str());
+          disp1->set_component_text("bt_night_text", wrap_text_to_width("${LANG_ALARM_NIGHT}",
+                                    82, 2, 22).c_str());
+          disp1->set_component_text("bt_vacat_text", wrap_text_to_width("${LANG_ALARM_VACATION}",
+                                    82, 2, 22).c_str());
+          disp1->set_component_text("bt_bypass_text", wrap_text_to_width("${LANG_ALARM_BYPASS}",
+                                    82, 2, 22).c_str());
+          disp1->set_component_text("bt_disarm_text", wrap_text_to_width("${LANG_ALARM_DISARM}",
+                                    82, 2, 22).c_str());
 
           ESP_LOGV("${TAG_PAGE_ALARM}", "Done!");
 

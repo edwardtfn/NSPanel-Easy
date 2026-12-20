@@ -406,6 +406,8 @@ The light page shows the active effect under its effect button, and the fan page
 A fan with up to five preset modes and no speed control shows its preset modes as buttons instead, with the active one highlighted.
 
 For each button an own name can be specified optionally.
+The name shows under the icon, aligned to the left, on up to two lines: lines break between words, as the words fit the width of the button,
+and a name longer than two lines ends with `...`.
 
 All buttons offer the possibility to optionally confirm the execution of the action.
 This can be activated or deactivated separately for each button via *"Confirm execution of the button press"*.
