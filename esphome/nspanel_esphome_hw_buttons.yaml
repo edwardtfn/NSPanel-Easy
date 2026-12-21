@@ -482,6 +482,10 @@ script:
     then:
       - lambda: |-
           ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Two clicks, neither a double click nor a hold");
+          #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+          // A pair queued before the panel locked is not reported after it, like its local actions below
+          if (panel_lock_blocks_hw_buttons()) return;
+          #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
       # The lock is checked before each local action: the panel can lock while the first one runs (e.g. a delay)
@@ -507,6 +511,10 @@ script:
     then:
       - lambda: |-
           ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Two clicks, neither a double click nor a hold");
+          #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+          // A pair queued before the panel locked is not reported after it, like its local actions below
+          if (panel_lock_blocks_hw_buttons()) return;
+          #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
       # The lock is checked before each local action: the panel can lock while the first one runs (e.g. a delay)
