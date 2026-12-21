@@ -537,22 +537,22 @@ automation:
           tyre_low: 32  # Warn below this pressure, in the unit of your sensors
           # x and y: position of the wheel
           tyres:
-            - {name: Rear left, entity: sensor.my_car_tyre_pressure_rear_left, x: 122, y: 104}
-            - {name: Front left, entity: sensor.my_car_tyre_pressure_front_left, x: 270, y: 104}
-            - {name: Rear right, entity: sensor.my_car_tyre_pressure_rear_right, x: 122, y: 236}
-            - {name: Front right, entity: sensor.my_car_tyre_pressure_front_right, x: 270, y: 236}
+            - {name: Rear left, entity: sensor.my_car_tyre_pressure_rear_left, x: 122, y: 110}
+            - {name: Front left, entity: sensor.my_car_tyre_pressure_front_left, x: 280, y: 110}
+            - {name: Rear right, entity: sensor.my_car_tyre_pressure_rear_right, x: 122, y: 237}
+            - {name: Front right, entity: sensor.my_car_tyre_pressure_front_right, x: 280, y: 237}
           # x, y, w and h: the strip that turns red while it is open
           openings:
-            - {name: Rear left door, entity: binary_sensor.my_car_door_rear_left, x: 170, y: 114, w: 44, h: 6}
-            - {name: Front left door, entity: binary_sensor.my_car_door_front_left, x: 220, y: 114, w: 44, h: 6}
-            - {name: Rear right door, entity: binary_sensor.my_car_door_rear_right, x: 170, y: 232, w: 44, h: 6}
-            - {name: Front right door, entity: binary_sensor.my_car_door_front_right, x: 220, y: 232, w: 44, h: 6}
-            - {name: Bonnet, entity: binary_sensor.my_car_bonnet, x: 340, y: 148, w: 6, h: 56}
-            - {name: Boot, entity: binary_sensor.my_car_boot, x: 96, y: 136, w: 6, h: 80}
+            - {name: Rear left door, entity: binary_sensor.my_car_door_rear_left, x: 170, y: 121, w: 44, h: 6}
+            - {name: Front left door, entity: binary_sensor.my_car_door_front_left, x: 220, y: 121, w: 44, h: 6}
+            - {name: Rear right door, entity: binary_sensor.my_car_door_rear_right, x: 170, y: 225, w: 44, h: 6}
+            - {name: Front right door, entity: binary_sensor.my_car_door_front_right, x: 220, y: 225, w: 44, h: 6}
+            - {name: Bonnet, entity: binary_sensor.my_car_bonnet, x: 350, y: 153, w: 5, h: 46}
+            - {name: Boot, entity: binary_sensor.my_car_boot, x: 88, y: 148, w: 5, h: 56}
           # Colors
           card: 6339    # Darkest gray
-          paint: 12945  # The car: blue
-          glass: 2113   # Nearly black
+          paint: 6741   # The middle of the bonnet
+          roof: 8453    # The middle of the roof
           white: 65535
           green: 19818
           red: 63488
@@ -624,26 +624,54 @@ automation:
           id: command
           txt_list:
             - 'fill 4,52,442,248,{{ card }}'
-            # Mirrors
-            - 'fill 256,106,8,140,{{ paint }}'
-            # Body: rounded corners, smaller at the rear than at the front
-            - 'cirs 116,136,24,{{ paint }}'
-            - 'cirs 116,215,24,{{ paint }}'
-            - 'cirs 316,148,36,{{ paint }}'
-            - 'cirs 316,203,36,{{ paint }}'
-            - 'fill 92,136,24,80,{{ paint }}'
-            - 'fill 116,112,200,128,{{ paint }}'
-            - 'fill 316,148,37,56,{{ paint }}'
-            # Windows, with the roof between them
-            - 'cirs 142,142,14,{{ glass }}'
-            - 'cirs 142,209,14,{{ glass }}'
-            - 'cirs 272,142,14,{{ glass }}'
-            - 'cirs 272,209,14,{{ glass }}'
-            - 'fill 128,142,159,68,{{ glass }}'
-            - 'fill 142,128,131,96,{{ glass }}'
-            - 'fill 152,134,104,84,{{ paint }}'
-      - delay:
-          milliseconds: 50
+      - variables:
+          # Each shape is drawn as a stack of thin lines with curved ends.
+          # x and y: the rear end and the middle; half: half of the height; rear and front: how far the ends curve;
+          # n: 2 is an ellipse and higher is squarer; colors: from the middle to the edge, for the shading
+          shapes:
+            # Left mirror
+            - {x: 249, y: 114, length: 16, half: 9, rear: 12, front: 4, n: 2,
+               colors: [19549, 6741]}
+            # Right mirror
+            - {x: 249, y: 238, length: 16, half: 9, rear: 12, front: 4, n: 2,
+               colors: [19549, 6741]}
+            # Body
+            - {x: 84, y: 176, length: 278, half: 57, rear: 34, front: 62, n: 2.5,
+               colors: [6741, 6741, 6741, 8854, 11033, 19549, 36351, 15258, 4560, 2281]}
+            # Windows
+            - {x: 112, y: 176, length: 180, half: 45, rear: 26, front: 34, n: 2.3,
+               colors: [10631, 10598, 8518, 6405, 6340, 4259, 2146, 2113]}
+            # Roof
+            - {x: 146, y: 176, length: 106, half: 41, rear: 6, front: 14, n: 2.2,
+               colors: [8453, 8453, 8453, 8453, 8453, 8453, 10598, 16970]}
+          car: >-
+            {% set ns = namespace(commands=[]) %}
+            {% for s in shapes %}
+              {% for y in range(-s.half, s.half, 2) %}
+                {% set edge = (y + 1) | abs / s.half %}
+                {% set curve = 1 - (1 - edge ** s.n) ** (1 / s.n) %}
+                {% set x = (s.x + s.rear * curve) | round | int %}
+                {% set width = s.x + s.length - s.front * curve - x %}
+                {% set ns.commands = ns.commands + [
+                  'fill %d,%d,%d,2,%d' % (x, s.y + y, width, s.colors[(edge * s.colors | count) | int])] %}
+              {% endfor %}
+            {% endfor %}
+            {{ ns.commands + [
+              'fill 92,132,5,8,63488', 'fill 92,212,5,8,63488',
+              'fill 334,133,8,6,65535', 'fill 334,213,8,6,65535',
+              'fill 300,151,44,1,%d' % shapes[2].colors[8], 'fill 300,200,44,1,%d' % shapes[2].colors[8]] }}
+      # In parts, to give the display time to draw
+      - repeat:
+          for_each: "{{ car | batch(40) | list }}"
+          sequence:
+            - condition: "{{ is_state('sensor.<panel_name>_current_page', 'canvas') }}"
+            - action: esphome.<panel_name>_component_text_list
+              data:
+                page: mem
+                id: command
+                txt_list: "{{ repeat.item }}"
+            - delay:
+                milliseconds: 40
 
       # Tyre pressures, then doors, bonnet and boot
       - condition: "{{ is_state('sensor.<panel_name>_current_page', 'canvas') }}"
@@ -659,8 +687,8 @@ automation:
               {% set low = known and value | float < tyre_low %}
               {% set text = value | float | round(1) ~ ' ' ~ (state_attr(tyre.entity, 'unit_of_measurement') or '') if known else '--' %}
               {% set ns.commands = ns.commands + [
-                'fill %d,%d,44,8,%d' % (tyre.x, tyre.y, red if low else green if known else gray),
-                'xstr %d,%d,100,26,2,%d,%d,1,1,1,"%s"' % (tyre.x - 28, tyre.y - 34 if tyre.y < 176 else tyre.y + 14,
+                'fill %d,%d,44,5,%d' % (tyre.x, tyre.y, red if low else green if known else gray),
+                'xstr %d,%d,100,26,2,%d,%d,1,1,1,"%s"' % (tyre.x - 28, tyre.y - 32 if tyre.y < 176 else tyre.y + 10,
                   red if low else white if known else gray, card, text)] %}
             {% endfor %}
             {% for part in openings if not is_state(part.entity, 'off') %}
@@ -680,19 +708,19 @@ automation:
           range_value: "{{ states(range_entity) }}"
           range_text: "{{ range_value | float | round(0) | int if range_value | is_number else '--' }}"
           range_unit: "{{ state_attr(range_entity, 'unit_of_measurement') or 'Range' }}"
-          charging_text: "{{ {'on': 'Charging', 'off': ''}.get(charging, 'Charging: --') }}"
+          charging_text: "{{ {'on': 'Charging', 'off': ''}.get(charging, 'No data') }}"
       - action: esphome.<panel_name>_component_text_list
         data:
           page: mem
           id: command
           txt_list:
-            - 'xstr 154,138,100,44,4,{{ white if battery | is_number else gray }},{{ paint }},1,1,1,"{{ charge_text }}"'
-            - 'fill 160,190,88,16,16904'
-            - "{{ 'fill 160,190,%d,16,%d' % (charge * 0.88, charge_color) if charge * 0.88 >= 1 else '' }}"
-            - 'xstr 298,158,36,36,8,{{ lock_icon[1] }},{{ paint }},1,1,1,"{{ lock_icon[0] }}"'
-            - 'xstr 8,150,80,26,2,{{ white if range_value | is_number else gray }},{{ card }},1,1,1,"{{ range_text }}"'
-            - 'xstr 8,178,80,22,0,{{ label }},{{ card }},1,1,1,"{{ range_unit }}"'
-            - 'xstr 356,164,88,26,1,{{ blue if charging == "on" else gray }},{{ card }},1,1,1,"{{ charging_text }}"'
+            - 'xstr 154,146,90,38,4,{{ white if battery | is_number else gray }},{{ roof }},1,1,1,"{{ charge_text }}"'
+            - 'fill 160,188,78,13,16904'
+            - "{{ 'fill 160,188,%d,13,%d' % (charge * 0.78, charge_color) if charge * 0.78 >= 1 else '' }}"
+            - 'xstr 298,161,34,30,8,{{ lock_icon[1] }},{{ paint }},1,1,1,"{{ lock_icon[0] }}"'
+            - 'xstr 6,150,74,26,2,{{ white if range_value | is_number else gray }},{{ card }},1,1,1,"{{ range_text }}"'
+            - 'xstr 6,178,74,22,0,{{ label }},{{ card }},1,1,1,"{{ range_unit }}"'
+            - 'xstr 364,164,82,26,1,{{ blue if charging == "on" else gray }},{{ card }},1,1,1,"{{ charging_text }}"'
             - 'xstr 12,276,426,22,1,{{ red if warnings else label }},{{ card }},1,1,1,"{{ summary }}"'
 ```
 
