@@ -492,6 +492,8 @@ Replace the entities by those of your car's integration, in the `triggers` and i
 
 A reading that is missing or not available is shown in gray, and the bottom line counts it, so the page
 does not say `All OK` for something it cannot see. Remove the tyres and openings your car does not report.
+If it does not report the charging, the range or the lock, take that reading out of `missing`, so it is not counted,
+and its `xstr` lines out of the last action, so it is not drawn.
 
 The drawing is made for the landscape displays (480×320).
 
@@ -534,7 +536,7 @@ automation:
           range_entity: sensor.my_car_range
           charging: "{{ states('binary_sensor.my_car_charging') }}"
           lock: "{{ states('lock.my_car_doors') }}"
-          tyre_low: 32  # Warn below this pressure, in the unit of your sensors
+          tyre_low: 32  # Warn below this pressure, in the unit of your sensors (e.g. 32 for psi, 2.2 for bar)
           # x and y: position of the wheel
           tyres:
             - {name: Rear left, entity: sensor.my_car_tyre_pressure_rear_left, x: 122, y: 110}
