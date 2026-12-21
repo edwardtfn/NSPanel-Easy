@@ -488,22 +488,21 @@ it belongs on the car: the tyre pressures next to the wheels, the charge on the 
 bonnet, and the doors, bonnet and boot in red while they are open. The bottom line lists what needs attention.
 
 Open the page with a script as in [step 1](#step-1--create-a-home-assistant-script-to-open-the-page).
-Replace the entities by those of your car's integration, in the `readings` trigger and in the `variables`.
-A reading your car does not have can stay as it is: it is shown in gray, as `--`.
+Replace the entities by those of your car's integration, in the `triggers` and in the `variables`.
+
+A reading that is missing or not available is shown in gray, and the bottom line counts it, so the page
+does not say `All OK` for something it cannot see. Remove the tyres and openings your car does not report.
 
 The drawing is made for the landscape displays (480×320).
 
 ```yaml
 automation:
   - alias: Canvas - Car status
-    mode: queued
-    max: 3  # Many readings can change at once: two waiting runs are enough to draw them all
-    max_exceeded: silent
+    mode: restart  # A new change starts the drawing again, with the latest readings
     triggers:
       - trigger: state
         entity_id: sensor.<panel_name>_current_page
         to: canvas
-        id: open
       - trigger: state
         entity_id:  # The entities of the variables below
           - sensor.my_car_battery_level
@@ -521,18 +520,19 @@ automation:
           - binary_sensor.my_car_bonnet
           - binary_sensor.my_car_boot
         to: ~  # Ignore changes of the attributes
-        id: readings
     conditions:
       - condition: state
         entity_id: sensor.<panel_name>_current_page
         state: canvas
     actions:
-      # In the actions, not above them, so that a waiting run draws the latest readings
+      # A car often reports many changes at once: wait for the last one, then draw once
+      - delay:
+          milliseconds: 200
       - variables:
           title: "My car"
           battery: "{{ states('sensor.my_car_battery_level') }}"
           range_entity: sensor.my_car_range
-          charging: "{{ is_state('binary_sensor.my_car_charging', 'on') }}"
+          charging: "{{ states('binary_sensor.my_car_charging') }}"
           lock: "{{ states('lock.my_car_doors') }}"
           tyre_low: 32  # Warn below this pressure, in the unit of your sensors
           # x and y: position of the wheel
@@ -553,97 +553,118 @@ automation:
           card: 6339    # Darkest gray
           paint: 12945  # The car: blue
           glass: 2113   # Nearly black
+          white: 65535
           green: 19818
           red: 63488
           blue: 1694
-          gray: 52857
+          gray: 33808
+          label: 52857  # Light gray
+          # Icon and color for each state of the lock; any other state is unknown
+          lock_icons:
+            locked: ["\uE33D", 65535]     # mdi:lock
+            locking: ["\uE33D", 33808]    # mdi:lock
+            unlocking: ["\uE33E", 63488]  # mdi:lock-open
+            unlocked: ["\uE33E", 63488]   # mdi:lock-open
+            opening: ["\uE33E", 63488]    # mdi:lock-open
+            open: ["\uE33E", 63488]       # mdi:lock-open
+            jammed: ["\uE8ED", 63488]     # mdi:lock-alert
+          lock_icon: "{{ lock_icons.get(lock, ['\uE8EE', gray]) }}"  # mdi:lock-question
           # What needs attention
-          low_tyres: >-
-            {% set ns = namespace(names=[]) %}
+          warnings: >-
+            {% set ns = namespace(items=[]) %}
             {% for tyre in tyres if states(tyre.entity) | is_number and states(tyre.entity) | float < tyre_low %}
-              {% set ns.names = ns.names + [tyre.name ~ ' tyre low'] %}
+              {% set ns.items = ns.items + [tyre.name ~ ' tyre low'] %}
             {% endfor %}
-            {{ ns.names }}
-          open_parts: >-
-            {% set ns = namespace(names=[]) %}
             {% for part in openings if is_state(part.entity, 'on') %}
-              {% set ns.names = ns.names + [part.name ~ ' open'] %}
+              {% set ns.items = ns.items + [part.name ~ ' open'] %}
             {% endfor %}
-            {{ ns.names }}
-          attention: "{{ (low_tyres + open_parts) | join(', ') }}"
+            {{ ns.items + (['Lock jammed'] if lock == 'jammed' else []) }}
+          # How many readings are missing or not available
+          missing: >-
+            {% set ns = namespace(count=0) %}
+            {% for value in [battery, states(range_entity)] + (tyres | map(attribute='entity') | map('states') | list) %}
+              {% set ns.count = ns.count + (0 if value | is_number else 1) %}
+            {% endfor %}
+            {% for value in [charging] + (openings | map(attribute='entity') | map('states') | list) %}
+              {% set ns.count = ns.count + (0 if value in ['on', 'off'] else 1) %}
+            {% endfor %}
+            {{ ns.count + (0 if lock in lock_icons else 1) }}
+          # As many warnings as fit in the line, then the number of those left out
+          summary: >-
+            {% set items = warnings + ([missing ~ ' not available'] if missing else []) %}
+            {% set ns = namespace(text='', shown=0) %}
+            {% for item in items %}
+              {% if ns.shown == loop.index0 and (ns.text ~ item) | length <= 46 %}
+                {% set ns.text = ns.text ~ (', ' if ns.text else '') ~ item %}
+                {% set ns.shown = ns.shown + 1 %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.text ~ (' +%d more' % (items | count - ns.shown) if ns.shown < items | count else '') if items else 'All OK' }}
 
-      # The page opened: draw the header and the car
-      - if: "{{ trigger.id == 'open' }}"
-        then:
-          - action: esphome.<panel_name>_component_text_list
-            data:
-              page: canvas
-              id: icon_state
-              txt_list:
-                - "\uEB6B"  # mdi:car-electric
-          - action: esphome.<panel_name>_component_text_list
-            data:
-              page: canvas
-              id: page_label
-              txt_list:
-                - "{{ title }}"
-          - action: esphome.<panel_name>_component_text_list
-            data:
-              page: mem
-              id: command
-              txt_list:
-                - 'fill 4,52,442,248,{{ card }}'
-                # Mirrors
-                - 'fill 256,106,8,140,{{ paint }}'
-                # Body: rounded corners, smaller at the rear than at the front
-                - 'cirs 116,136,24,{{ paint }}'
-                - 'cirs 116,215,24,{{ paint }}'
-                - 'cirs 316,148,36,{{ paint }}'
-                - 'cirs 316,203,36,{{ paint }}'
-                - 'fill 92,136,24,80,{{ paint }}'
-                - 'fill 116,112,200,128,{{ paint }}'
-                - 'fill 316,148,37,56,{{ paint }}'
-                # Windows, with the roof between them
-                - 'cirs 142,142,14,{{ glass }}'
-                - 'cirs 142,209,14,{{ glass }}'
-                - 'cirs 272,142,14,{{ glass }}'
-                - 'cirs 272,209,14,{{ glass }}'
-                - 'fill 128,142,159,68,{{ glass }}'
-                - 'fill 142,128,131,96,{{ glass }}'
-                - 'fill 152,134,104,84,{{ paint }}'
-          - delay:
-              milliseconds: 50
+      # Header
+      - action: esphome.<panel_name>_component_text_list
+        data:
+          page: canvas
+          id: icon_state
+          txt_list:
+            - "\uEB6B"  # mdi:car-electric
+      - action: esphome.<panel_name>_component_text_list
+        data:
+          page: canvas
+          id: page_label
+          txt_list:
+            - "{{ title }}"
 
-      # Tyre pressures
-      - repeat:
-          for_each: "{{ tyres }}"
-          sequence:
-            - variables:
-                tyre: "{{ repeat.item }}"
-                known: "{{ states(tyre.entity) | is_number }}"
-                pressure: >-
-                  {{ states(tyre.entity) | float | round(1) ~ ' ' ~ (state_attr(tyre.entity, 'unit_of_measurement') or '') if known else '--' }}
-                low: "{{ known and states(tyre.entity) | float < tyre_low }}"
-                text_y: "{{ tyre.y - 34 if tyre.y < 176 else tyre.y + 14 }}"
-            - action: esphome.<panel_name>_component_text_list
-              data:
-                page: mem
-                id: command
-                txt_list:
-                  - 'fill {{ tyre.x }},{{ tyre.y }},44,8,{{ red if low else green if known else gray }}'
-                  - 'xstr {{ tyre.x - 28 }},{{ text_y }},100,26,2,{{ red if low else 65535 }},{{ card }},1,1,1,"{{ pressure }}"'
-            - delay:
-                milliseconds: 50
+      # The car
+      # Stop if the page was left meanwhile, as these commands draw on whatever page is open
+      - condition: "{{ is_state('sensor.<panel_name>_current_page', 'canvas') }}"
+      - action: esphome.<panel_name>_component_text_list
+        data:
+          page: mem
+          id: command
+          txt_list:
+            - 'fill 4,52,442,248,{{ card }}'
+            # Mirrors
+            - 'fill 256,106,8,140,{{ paint }}'
+            # Body: rounded corners, smaller at the rear than at the front
+            - 'cirs 116,136,24,{{ paint }}'
+            - 'cirs 116,215,24,{{ paint }}'
+            - 'cirs 316,148,36,{{ paint }}'
+            - 'cirs 316,203,36,{{ paint }}'
+            - 'fill 92,136,24,80,{{ paint }}'
+            - 'fill 116,112,200,128,{{ paint }}'
+            - 'fill 316,148,37,56,{{ paint }}'
+            # Windows, with the roof between them
+            - 'cirs 142,142,14,{{ glass }}'
+            - 'cirs 142,209,14,{{ glass }}'
+            - 'cirs 272,142,14,{{ glass }}'
+            - 'cirs 272,209,14,{{ glass }}'
+            - 'fill 128,142,159,68,{{ glass }}'
+            - 'fill 142,128,131,96,{{ glass }}'
+            - 'fill 152,134,104,84,{{ paint }}'
+      - delay:
+          milliseconds: 50
 
-      # Doors, bonnet and boot
+      # Tyre pressures, then doors, bonnet and boot
+      - condition: "{{ is_state('sensor.<panel_name>_current_page', 'canvas') }}"
       - action: esphome.<panel_name>_component_text_list
         data:
           page: mem
           id: command
           txt_list: >-
             {% set ns = namespace(commands=[]) %}
-            {% for part in openings %}
-              {% set color = red if is_state(part.entity, 'on') else paint %}
+            {% for tyre in tyres %}
+              {% set value = states(tyre.entity) %}
+              {% set known = value | is_number %}
+              {% set low = known and value | float < tyre_low %}
+              {% set text = value | float | round(1) ~ ' ' ~ (state_attr(tyre.entity, 'unit_of_measurement') or '') if known else '--' %}
+              {% set ns.commands = ns.commands + [
+                'fill %d,%d,44,8,%d' % (tyre.x, tyre.y, red if low else green if known else gray),
+                'xstr %d,%d,100,26,2,%d,%d,1,1,1,"%s"' % (tyre.x - 28, tyre.y - 34 if tyre.y < 176 else tyre.y + 14,
+                  red if low else white if known else gray, card, text)] %}
+            {% endfor %}
+            {% for part in openings if not is_state(part.entity, 'off') %}
+              {% set color = red if is_state(part.entity, 'on') else gray %}
               {% set ns.commands = ns.commands + ['fill %d,%d,%d,%d,%d' % (part.x, part.y, part.w, part.h, color)] %}
             {% endfor %}
             {{ ns.commands }}
@@ -651,33 +672,33 @@ automation:
           milliseconds: 50
 
       # Charge, lock, range and the line at the bottom
+      - condition: "{{ is_state('sensor.<panel_name>_current_page', 'canvas') }}"
       - variables:
-          charge: "{{ battery | float(0) }}"
-          charge_text: "{{ charge | round(0) | int ~ '%' if battery | is_number else '--' }}"
-          charge_color: "{{ blue if charging else green }}"
-          lock_icon: "{{ '\uE33E' if lock == 'unlocked' else '\uE33D' }}"  # mdi:lock-open, mdi:lock
-          lock_color: "{{ 65535 if lock == 'locked' else red if lock == 'unlocked' else gray }}"
-          range_text: "{{ states(range_entity) | float | round(0) | int if states(range_entity) | is_number else '--' }}"
-          range_unit: "{{ state_attr(range_entity, 'unit_of_measurement') or '' }}"
+          charge: "{{ [[battery | float(0), 0] | max, 100] | min }}"
+          charge_text: "{{ battery | float | round(0) | int ~ '%' if battery | is_number else '--' }}"
+          charge_color: "{{ blue if charging == 'on' else green }}"
+          range_value: "{{ states(range_entity) }}"
+          range_text: "{{ range_value | float | round(0) | int if range_value | is_number else '--' }}"
+          range_unit: "{{ state_attr(range_entity, 'unit_of_measurement') or 'Range' }}"
+          charging_text: "{{ {'on': 'Charging', 'off': ''}.get(charging, 'Charging: --') }}"
       - action: esphome.<panel_name>_component_text_list
         data:
           page: mem
           id: command
           txt_list:
-            - 'xstr 154,138,100,44,4,65535,{{ paint }},1,1,1,"{{ charge_text }}"'
+            - 'xstr 154,138,100,44,4,{{ white if battery | is_number else gray }},{{ paint }},1,1,1,"{{ charge_text }}"'
             - 'fill 160,190,88,16,16904'
-            - 'fill 160,190,{{ [1, (charge * 0.88) | int] | max }},16,{{ charge_color }}'
-            - 'xstr 298,158,36,36,8,{{ lock_color }},{{ paint }},1,1,1,"{{ lock_icon }}"'
-            - 'xstr 8,150,80,26,2,65535,{{ card }},1,1,1,"{{ range_text }}"'
-            - 'xstr 8,178,80,22,0,{{ gray }},{{ card }},1,1,1,"{{ range_unit }}"'
-            - 'fill 358,164,84,26,{{ card }}'
-            - 'xstr 358,164,84,26,1,{{ blue }},{{ card }},1,1,1,"{{ "Charging" if charging else "" }}"'
-            - 'xstr 12,276,426,22,1,{{ red if attention else gray }},{{ card }},1,1,1,"{{ (attention or "All OK")[:58] }}"'
+            - "{{ 'fill 160,190,%d,16,%d' % (charge * 0.88, charge_color) if charge * 0.88 >= 1 else '' }}"
+            - 'xstr 298,158,36,36,8,{{ lock_icon[1] }},{{ paint }},1,1,1,"{{ lock_icon[0] }}"'
+            - 'xstr 8,150,80,26,2,{{ white if range_value | is_number else gray }},{{ card }},1,1,1,"{{ range_text }}"'
+            - 'xstr 8,178,80,22,0,{{ label }},{{ card }},1,1,1,"{{ range_unit }}"'
+            - 'xstr 356,164,88,26,1,{{ blue if charging == "on" else gray }},{{ card }},1,1,1,"{{ charging_text }}"'
+            - 'xstr 12,276,426,22,1,{{ red if warnings else label }},{{ card }},1,1,1,"{{ summary }}"'
 ```
 
 > [!TIP]
-> When a reading changes, only the readings are drawn again, not the car. Each one covers its old value,
-> because `xstr` paints its own background. Keep that in mind when you move a reading or add one.
+> To add a reading, add its entity to the triggers and an `xstr` for it to the last action.
+> Empty commands are skipped, so a template can return `''` when there is nothing to draw.
 
 ## Nextion coordinate reference
 
