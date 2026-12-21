@@ -11,4 +11,4 @@
 #     PyYAML for hmi/dev/pics/generate_images.sh)
 
 pillow==13.0.0
-pyyaml==6.0.4
+pyyaml==6.0.5
