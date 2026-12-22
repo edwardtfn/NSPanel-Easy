@@ -129,6 +129,7 @@ The defaults suit almost every installation, so change them only to solve a spec
 | `api_subscribe_max` | `128` | Maximum number of [API subscription](api_subscribe.md#options) bindings. |
 | `api_subscribe_debounce` | `10s` | Quiet period after the last binding of a push before the panel restarts to apply it. See [API Subscriptions](api_subscribe.md#options). |
 | `api_subscribe_timeout` | `120s` | Time without an end marker before a push is committed unverified. See [API Subscriptions](api_subscribe.md#options). |
+| `hw_button_debounce` | `''` | Ignores presses and releases of the hardware buttons shorter than this time, e.g. `50ms`. Empty means no debounce (20 ms on a button with the double click enabled). See [Hardware button debounce](customization.md#hardware-button-debounce). |
 | `invalid_cooldown` | `100ms` | Cooldown after an invalid click sequence on the hardware buttons, as in ESPHome's `on_multi_click` [binary sensor automation](https://esphome.io/components/binary_sensor/). |
 | `ntc_source_filter_delta` | `0.002` | Minimum change of the smoothed voltage from the temperature sensor before a new reading is published. Raise it if the temperature fluctuates without a real change. |
 | `ntc_source_filter_heartbeat` | `5min` | Interval at which the temperature is published again when it has not changed. |
