@@ -13,10 +13,14 @@ substitutions:
   ## local yaml substitutions ##
   ##############################
   invalid_cooldown: 100ms
+  # Debounce of both hardware buttons, e.g. `50ms`: a press or release shorter than this is ignored, and
+  # every press and release is reported that much later. Empty (the default) means no debounce, except on
+  # a button with the double click enabled, which uses 20 ms.
+  hw_button_debounce: ''
   # Double click detection is opt-in, per button: set `hw_button_left_double_click` or
   # `hw_button_right_double_click` to true to enable it for that button.
   # With the option off (the default) the button keeps its current behaviour: the single click is
-  # dispatched at release, without any additional delay and without the debounce filter.
+  # dispatched at release, without any additional delay (unless `hw_button_debounce` is set).
   # With the option on, every single click on that button is delayed by `multi_click_gap`, because
   # the panel waits for a possible second press. The local relay toggle and the screensaver
   # wake-up move by the same amount, and a click followed quickly by a hold is reported as a hold.
@@ -56,11 +60,14 @@ substitutions:
   _left_short_click_timing: ${ _short_click_timing_double if _left_double_click else _short_click_timing }
   _right_short_click_timing: ${ _short_click_timing_double if _right_double_click else _short_click_timing }
   # Bounce inside a sequence's final window cancels the pending trigger, so the double click is
-  # missed on the raw GPIO without a debounce filter. Only needed with the double click.
-  _double_click_filters:
-    - delayed_on_off: 20ms
-  _left_button_filters: ${ _double_click_filters if _left_double_click else [] }
-  _right_button_filters: ${ _double_click_filters if _right_double_click else [] }
+  # missed on the raw GPIO without a debounce filter. So the filter is always there with the double
+  # click, and otherwise only when `hw_button_debounce` is set.
+  _debounce_enabled: ${ (hw_button_debounce | string | trim) != '' }
+  _debounce_time: ${ hw_button_debounce if _debounce_enabled else '20ms' }
+  _debounce_filters:
+    - delayed_on_off: ${_debounce_time}
+  _left_button_filters: ${ _debounce_filters if (_left_double_click or _debounce_enabled) else [] }
+  _right_button_filters: ${ _debounce_filters if (_right_double_click or _debounce_enabled) else [] }
   # With the double click enabled the hold pattern needs no cooldown: every tap's release
   # invalidates it, and the 100 ms block would swallow a hold that starts right after the tap.
   # The debounce filter above already covers bounce, so nothing is lost by dropping it there.
@@ -73,7 +80,7 @@ binary_sensor:
     platform: gpio
     id: left_button
     pin: ${GPIO_BUTTON_LEFT_PIN}
-    # The debounce filter is only needed for the double click detection
+    # Debounce filter: only with `hw_button_debounce` set or the double click enabled
     filters: ${_left_button_filters}
     on_multi_click:
       - timing: &long_click-timing
@@ -166,7 +173,7 @@ binary_sensor:
     platform: gpio
     id: right_button
     pin: ${GPIO_BUTTON_RIGHT_PIN}
-    # The debounce filter is only needed for the double click detection
+    # Debounce filter: only with `hw_button_debounce` set or the double click enabled
     filters: ${_right_button_filters}
     on_multi_click:
       - timing: *long_click-timing
