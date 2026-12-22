@@ -13,6 +13,8 @@ the embedded thermostat), the wake-up sensors (none, a single entity or a list w
 custom buttons (missing, empty, invalid and valid entities, with and without icon and color).
 The button pages are checked separately, against fixed expectations: the entity's binding and the optional
 value, colour, State Indicator Entity and icon attribute bindings.
+The weather entity used when none is selected is checked too: it must not depend on the order in which Home
+Assistant loaded the weather entities, or the panel would restart to activate the new bindings (issue #993).
 
 Usage:
   test_api_subscriptions.py REFERENCE_BLUEPRINT [BLUEPRINT]
@@ -25,6 +27,7 @@ Requires PyYAML and Jinja2, pinned in .github/requirements.txt (`pip install -r 
 Exit code: 0 when both render the same, 1 on any difference.
 """
 
+import itertools
 import random
 import sys
 
@@ -193,6 +196,25 @@ def button_checks(hass, version):
     return [] if actual == expected else [f"button bindings: expected {expected}, got {actual}"]
 
 
+def weather_fallback_checks(hass, version):
+    """Check that the subscriptions don't depend on the load order of the weather entities; return the failures."""
+    inputs = next(cases())["inputs"]
+    inputs.update({"weather_entity": "", "outdoortemp": "", "home_outdoor_temp_visible": True})
+    entities = ("weather.alpha", "weather.home", "weather.zulu")
+    failures = []
+    for order in itertools.permutations(entities):
+        db = {entity: MockState(entity, "sunny", {"temperature": 7}) for entity in order}
+        result = run_safely(hass, version, {"inputs": inputs, "db": db})
+        if isinstance(result, str):
+            return [result]
+        actual = [(item["entity"], item["component"]) for item in result
+                  if item.get("component") in ("weather", "outdoor_temp")]
+        expected = [(entities[0], "weather"), (entities[0], "outdoor_temp")]
+        if actual != expected:
+            failures.append(f"weather fallback, loaded as {order}: expected {expected}, got {actual}")
+    return failures
+
+
 def run_safely(hass, version, case):
     """Run one version; an error becomes a comparable result, so the same error in both versions is no difference."""
     try:
@@ -227,7 +249,12 @@ def main():
     for failure in failures:
         print(f"FAIL {failure}")
     print(f"Button page bindings: {'FAIL' if failures else 'OK'}")
-    return 1 if differences or failures else 0
+
+    fallback_failures = weather_fallback_checks(hass, candidate)
+    for failure in fallback_failures:
+        print(f"FAIL {failure}")
+    print(f"Weather entity fallback: {'FAIL' if fallback_failures else 'OK'}")
+    return 1 if differences or failures or fallback_failures else 0
 
 
 if __name__ == "__main__":

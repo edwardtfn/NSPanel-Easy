@@ -61,6 +61,9 @@ Select how you want to see the time displayed on your panel's Home page.
 
 Select a Weather entity to use.
 
+When none is selected, the panel uses the first weather entity of your Home Assistant, in alphabetical order of the entity IDs.
+Select one here if you have more than one.
+
 Most of the weather integrations are supported, however some may be able to provide more information than others.
 
 We run all of our tests with "Accuweather", so the parameters shown on the panel are targetting this integration and will be shown with your integration when available.

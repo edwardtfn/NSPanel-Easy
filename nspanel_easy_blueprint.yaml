@@ -9158,7 +9158,7 @@ actions:
                               weather_entity_tmp: !input weather_entity
                               weather_entity: >
                                 {%- if weather_entity_tmp is string and weather_entity_tmp | length > 0 -%} {{ weather_entity_tmp }}
-                                {%- elif states.weather | list | count > 0 -%} {{ states.weather | map(attribute="entity_id") | list | first }}
+                                {%- elif states.weather | list | count > 0 -%} {{ states.weather | map(attribute="entity_id") | sort | first }}
                                 {%- endif -%}
 
                           - alias: variables_temperature_entities_from_input
