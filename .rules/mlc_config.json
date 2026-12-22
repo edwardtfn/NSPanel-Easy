@@ -15,6 +15,9 @@
       },
       {
         "pattern": "^https://(www\\.)?(youtube\\.com|youtu\\.be)/.*$"
+      },
+      {
+        "pattern": "^https://(www\\.)?buymeacoffee\\.com/.*$"
       }
     ]
 }
