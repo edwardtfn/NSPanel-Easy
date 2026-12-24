@@ -2,15 +2,15 @@
 name: PR testing instructions
 
 # Posts a comment on each pull request with the instructions to test it on a panel, for the parts it changes
-# (firmware, TFT, Blueprint). There is one comment per PR, updated when:
-# - the PR changes (new commits, or another target branch);
-# - "Build HMI" finishes, to link the TFT files it built.
-# A PR that changes none of these parts gets no comment. Run it by hand to add the comment to a PR opened before
-# this workflow existed.
+# (firmware, TFT, Blueprint). There is one comment per PR, updated when one of these workflows finishes:
+# - "Validate YAML (secondary files)", only because it runs on every push to every PR, and is quick;
+# - "Build HMI", to link the TFT files it built.
+# A PR that changes none of these parts gets no comment. Run it by hand to add the comment to a PR without waiting
+# for its next push.
 #
-# It runs on pull_request_target and workflow_run, so it can also comment on PRs from forks: the token of a
-# pull_request run is read-only for those. Both events use this file as it is on the default branch (`main`), so a
-# change to it takes effect once it reaches `main`.
+# It runs on workflow_run, so its token can comment on PRs from forks too (the token of a pull_request run is
+# read-only for those). Runs of a fork that wait for approval start it only once they were approved and finished.
+# Note: workflow_run only uses the version of this file on the default branch.
 #
 # SECURITY: the code of the PR must never run here. Only the scripts of the default branch are checked out, and the
 # PR is only read through the API. The name of its branch is untrusted text: passed in a variable, never as part of
@@ -18,14 +18,8 @@ name: PR testing instructions
 
 # yamllint disable-line rule:truthy
 on:
-  pull_request_target:
-    types:
-      - opened
-      - reopened
-      - synchronize  # New commits: the files may have changed
-      - edited       # The target branch may have changed
   workflow_run:
-    workflows: ["Build HMI"]
+    workflows: ["Validate YAML (secondary files)", "Build HMI"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -37,25 +31,21 @@ on:
 permissions: {}
 
 concurrency:
-  # Serialize per PR branch, for both events, so two runs cannot both create the comment. Each run reads the current
-  # state of the PR, so it does not matter which one is last.
+  # Serialize per PR branch, so two runs cannot both create the comment. Each run reads the current state of the PR,
+  # so it does not matter which one is last.
   group: >-
     pr-testing-comment-${{ inputs.pr_number
-    || format('{0}-{1}',
-    github.event.pull_request.head.repo.full_name || github.event.workflow_run.head_repository.full_name,
-    github.event.pull_request.head.ref || github.event.workflow_run.head_branch) }}
+    || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 
 jobs:
   comment:
     name: Post testing instructions
-    # An edit of the title or the description changes nothing here, and only the builds of PRs matter
+    # Only the runs of PRs, whatever their result: a failed check does not change how to test the PR
     if: >-
       github.event_name == 'workflow_dispatch'
-      || (github.event_name == 'pull_request_target'
-      && (github.event.action != 'edited' || github.event.changes.base))
-      || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
-      && github.event.workflow_run.conclusion != 'cancelled')
+      || (github.event.workflow_run.event == 'pull_request'
+      && contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -75,8 +65,8 @@ jobs:
         id: instructions
         env:
           GH_TOKEN: ${{ github.token }}
-          # Empty on workflow_run, which does not give the PR of a fork: it is found by its branch
-          PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
+          # Only when run by hand: workflow_run does not give the PR of a fork, so the PR is found by its branch
+          PR_NUMBER: ${{ inputs.pr_number }}
           HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: python3 .github/scripts/pr_testing_instructions.py --output-dir "$RUNNER_TEMP/testing"
