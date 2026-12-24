@@ -1,0 +1,88 @@
+---
+name: PR testing instructions
+
+# Posts a comment on each pull request with the instructions to test it on a panel, for the parts it changes
+# (firmware, TFT, Blueprint). There is one comment per PR, updated when one of these workflows finishes:
+# - "Validate YAML (secondary files)", only because it runs on every push to every PR, and is quick;
+# - "Build HMI", to link the TFT files it built.
+# A PR that changes none of these parts gets no comment. Run it by hand to add the comment to a PR without waiting
+# for its next push.
+#
+# It runs on workflow_run, so its token can comment on PRs from forks too (the token of a pull_request run is
+# read-only for those). Runs of a fork that wait for approval start it only once they were approved and finished.
+# Note: workflow_run only uses the version of this file on the default branch.
+#
+# SECURITY: the code of the PR must never run here. Only the scripts of the default branch are checked out, and the
+# PR is only read through the API. The name of its branch is untrusted text: passed in a variable, never as part of
+# a command.
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_run:
+    workflows: ["Validate YAML (secondary files)", "Build HMI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Number of the pull request"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  # Serialize per PR branch, so two runs cannot both create the comment. Each run reads the current state of the PR,
+  # so it does not matter which one is last.
+  group: >-
+    pr-testing-comment-${{ inputs.pr_number
+    || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    name: Post testing instructions
+    # Only the runs of PRs, whatever their result: a failed check does not change how to test the PR
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'pull_request'
+      && contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read         # Find the TFT files built for the PR
+      contents: read        # Check out the scripts
+      pull-requests: write  # Post the comment
+    steps:
+      # Default branch only, never the PR
+      - name: Checkout scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Write the instructions
+        id: instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Only when run by hand: workflow_run does not give the PR of a fork, so the PR is found by its branch
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: python3 .github/scripts/pr_testing_instructions.py --output-dir "$RUNNER_TEMP/testing"
+
+      - name: Post or update the comment
+        if: steps.instructions.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.instructions.outputs.head_sha }}
+          UPDATE_ONLY: ${{ steps.instructions.outputs.update_only }}
+        run: |
+          update_args=()
+          # Nothing to test on a panel: update an existing comment, never create one
+          if [[ "$UPDATE_ONLY" == "true" ]]; then
+            update_args=(--update-only)
+          fi  # if nothing to test
+          python3 .github/scripts/upsert_pr_comment.py --pr-number-file "$RUNNER_TEMP/testing/pr_number" \
+            --marker testing-instructions --body-file "$RUNNER_TEMP/testing/comment.md" "${update_args[@]}"
+...

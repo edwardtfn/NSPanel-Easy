@@ -153,6 +153,12 @@ The TFT files on `dev` are built a few minutes after each change, so right after
 
 Use the Blueprint from the `dev` branch, as described in [For Blueprint Component](#for-blueprint-component).
 
+### Testing a pull request
+
+Each pull request that changes the firmware, the TFT or the Blueprint gets a comment titled **How to test this PR**,
+with the settings and links for the parts it changes. It is written automatically and updated when the pull request changes.
+It uses the reference `pull/<number>/head` in place of `dev`, which also works for pull requests from forks.
+
 ### Going back to a release
 
 1. Remove the `ref_name`, `ref_url` (if added) and `nextion_update_base_url` substitutions.
@@ -160,6 +166,7 @@ Use the Blueprint from the `dev` branch, as described in [For Blueprint Componen
    If you used a fork, also set `url:` back to `https://github.com/edwardtfn/NSPanel-Easy`.
 3. Press **Update TFT display**, as the automatic update does not replace the development TFT.
 4. Install the Blueprint of the same release, as described in [For Blueprint Component](#for-blueprint-component).
+   If you imported the Blueprint of a pull request, do not use **Re-import blueprint** for this: it downloads the one of the pull request again.
 
 ## Additional Notes
 

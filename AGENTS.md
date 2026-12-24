@@ -97,6 +97,8 @@ When a change affects a feature that is only included by specific packages (clim
 - Do not label pull requests by hand: `labeler.yml` sets the type label from the title prefix (it decides the section of the release notes)
   and the `Area: ...` labels from the files changed. A new area or prefix needs its rule in `.github/labeler.yml` or in that workflow,
   and its label in the repository. See [CONTRIBUTING.md](CONTRIBUTING.md#labels).
+- Do not write how to install a pull request on a panel: `pr_testing_comment.yml` comments it, from the files changed.
+  Say in the description what to test and what to look at. A new user-visible part needs its files in `.github/scripts/pr_testing_instructions.py`.
 - Reference related issues in the description (`Closes #N` when resolved; a plain `#N` reference otherwise).
 - Do not hard-wrap text in PR descriptions, issues or release notes.
 - Keep PRs scoped to one logical change. Unrelated fixes go in separate PRs.
