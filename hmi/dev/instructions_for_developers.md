@@ -168,6 +168,7 @@ What CI does with the built files (workflow "Build HMI"):
 - **Pull requests:** the HMI and TFT files are built to check the source, and attached to the workflow run as the
   `display-files` artifact. They are not committed. To test a pull request on a panel, download the artifact,
   host the TFT file where the panel can reach it (e.g. the `www` folder of Home Assistant), and upload it from there.
+  The comment "How to test this PR" on the pull request has the link to the artifact and these steps.
 - **`dev`:** after a merge that changes the source, the HMI and TFT files are built and committed to `dev`.
 - **`test/...` branches:** the same as `dev`. Such a branch combines pull requests to try them together and is never merged.
   Its workflows run with write access, as on `dev`, so only merge into it what was reviewed: never a pull request
