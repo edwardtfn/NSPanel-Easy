@@ -210,9 +210,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button02text"
@@ -224,9 +225,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button03text"
@@ -238,9 +240,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button04text"
@@ -252,9 +255,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button05text"
@@ -266,9 +270,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button06text"
@@ -280,9 +285,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button07text"
@@ -294,9 +300,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button08text"
@@ -308,9 +315,10 @@ h = 40
 sta = 0
 bco = "#000000"
 picc = "picture-0000"
+xcen = 0
 ycen = 2
 txt = ""
-txt_maxl = 22
+txt_maxl = 40
 
 [[component]]
 name = "button01icon"
@@ -414,12 +422,13 @@ type = "text"
 x = 84
 y = 84
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button02bri"
@@ -427,12 +436,13 @@ type = "text"
 x = 226
 y = 84
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button03bri"
@@ -440,12 +450,13 @@ type = "text"
 x = 83
 y = 186
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button04bri"
@@ -453,12 +464,13 @@ type = "text"
 x = 226
 y = 186
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button05bri"
@@ -466,12 +478,13 @@ type = "text"
 x = 83
 y = 289
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button06bri"
@@ -479,12 +492,13 @@ type = "text"
 x = 225
 y = 289
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button07bri"
@@ -492,12 +506,13 @@ type = "text"
 x = 83
 y = 390
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button08bri"
@@ -505,12 +520,13 @@ type = "text"
 x = 226
 y = 390
 w = 48
-h = 30
+h = 36
 sta = 0
+font = "font-02"
 bco = "#000000"
 picc = "picture-0000"
 txt = ""
-txt_maxl = 4
+txt_maxl = 30
 
 [[component]]
 name = "button01"

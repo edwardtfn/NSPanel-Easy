@@ -26,7 +26,10 @@ so any difference means the TFT does not belong to the firmware running on the p
 Depending on your configuration, the add-on will either:
 
 1. **Automatically upload** the matching TFT file after a configurable wait period, or
-2. **Wait for a manual trigger** via the "Update TFT display" button in Home Assistant.
+2. **Wait for a manual trigger** via the "Display update" button in Home Assistant.
+
+> [!NOTE]
+> The **Display update** button was called **Update TFT display** before v2026.12.1.
 
 The TFT file URL is resolved in this order:
 
@@ -105,7 +108,7 @@ The following keys are available to be used in your `substitutions`:
 <!-- markdownlint-disable MD013 -->
 | Key | Required | Supported values | Default | Description |
 | :- | :-: | :-: | :-: | :- |
-| `upload_tft_automatically` | Optional | `true` or `false` | `true` | When enabled, the device will automatically upload the TFT file when a version mismatch is detected after boot. When disabled, you must manually press the "Update TFT display" button in Home Assistant. |
+| `upload_tft_automatically` | Optional | `true` or `false` | `true` | When enabled, the device will automatically upload the TFT file when a version mismatch is detected after boot. When disabled, you must manually press the "Display update" button in Home Assistant. |
 | `upload_tft_wait_ms_after_setup` | Optional | Positive integer (milliseconds) | `65432` (~65 s) | Time to wait after display setup completes before starting an automatic TFT upload. This delay allows the system to stabilize after boot. Reduce for faster updates; increase if you experience boot instability. |
 | `tft_upload_http_timeout` | Optional | Duration (e.g. `10s`, `30s`) | `10s` | How long to wait for the HTTP server to respond while downloading the TFT file. Raise this when the file is served over a slow or congested network, or by a busy Home Assistant instance. |
 | `tft_upload_watchdog_timeout` | Optional | Duration (e.g. `15s`, `45s`) | `15s` | How long the upload may stall before the watchdog aborts the transfer. Keep it above `tft_upload_http_timeout`, otherwise the watchdog aborts before a slow request has a chance to complete. |
@@ -137,7 +140,7 @@ the recommended configuration for most users.
 
 When set to `false` (the default), the `upload_tft` API action is not registered.
 All other functionality of this add-on remains fully operational: automatic TFT upload on
-version mismatch, the "Update TFT display" button in Home Assistant, and the boot baud
+version mismatch, the "Display update" button in Home Assistant, and the boot baud
 rate scan are all unaffected.
 
 Set this to `true` only if you need to trigger TFT uploads programmatically from Home
@@ -271,11 +274,11 @@ and override `nextion_update_base_url` instead of `nextion_update_url`. This kee
    Prefer HTTP and your Home Assistant's IP address if HTTPS or DNS cause problems.
    If your YAML also sets `nextion_update_url`, remove it: it takes priority over `nextion_update_base_url`.
 4. Install the firmware. With `upload_tft_automatically` (on by default), the panel then updates its TFT on its own.
-   Press **Update TFT display** on the device's page in Home Assistant only if the automatic upload is disabled or did not happen.
+   Press **Display update** on the device's page in Home Assistant only if the automatic upload is disabled or did not happen.
 5. Every time you update the firmware, first download the TFT files of the new version to the same folder, replacing the old ones, and only then install the firmware.
    The firmware version is not part of the local URL, so the files must match the version being installed.
-   For a TFT of another version, the automatic upload runs at most 3 times per firmware version: if it uploads old files, replace them and press **Update TFT display**.
-   A TFT older than the minimum version the firmware requires is uploaded again at every start, until the files are replaced.
+   The automatic upload runs at most 3 times per firmware version, also for a TFT older than the minimum version the firmware requires,
+   and not again after a successful upload: if it uploads old files, replace them and press **Display update**.
 
 ```yaml
 substitutions:
@@ -311,13 +314,14 @@ When `upload_tft_automatically` is set to `true` (the default), the device will:
    (`upload_tft_wait_ms_after_setup`) after display setup completes.
 5. Automatically start the TFT upload.
 
-A TFT older than the minimum version required by the firmware is always updated.
-A TFT that only differs from the firmware version, but still meets that minimum,
-is updated at most 3 times for each firmware version, and not again after a successful
+A TFT is updated at most 3 times for each firmware version, and not again after a successful
 upload for that firmware version. This keeps a TFT that never matches the firmware
 (e.g. a custom TFT set with `nextion_update_url`, or one uploaded manually) from
-being uploaded on every boot. Updating the firmware starts the count again, and the
-"Update TFT display" button always uploads, whatever the count.
+being uploaded on every boot, and a download that keeps failing from restarting the panel in a loop.
+This also applies to a TFT older than the minimum version required by the firmware: if it is still
+below that version after the automatic uploads, the log shows an error; check that the TFT URL serves the
+firmware's version, then press **Display update**. Updating the firmware starts the count again, and the
+"Display update" button always uploads, whatever the count.
 
 A TFT built from the `dev` branch carries the development version `9999.99.9` and is never
 replaced automatically.
@@ -328,7 +332,7 @@ replaced automatically.
 > During this time the panel may not behave as expected, since the display is running
 > an incompatible TFT version.
 >
-> If you prefer not to wait, you can press the "Update TFT display" button in Home Assistant
+> If you prefer not to wait, you can press the "Display update" button in Home Assistant
 > at any time to trigger an immediate upload, bypassing the remaining wait.
 
 ### Manual updates
@@ -338,7 +342,7 @@ To manually trigger a TFT upload:
 1. Go to **Settings** > **Devices & services** > **ESPHome** and select your panel.
 2. Under **Configuration**, verify that **Display model** is set to the option matching
    your physical hardware.
-3. Press the "Update TFT display" button.
+3. Press the "Display update" button.
 4. The display will start the update process and the device will restart when complete.
 
 ## Memory considerations

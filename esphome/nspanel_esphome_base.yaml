@@ -14,6 +14,7 @@ substitutions:
   ##############################
   BOOT_STEP_BASE: 0
   device_name: nspanel
+  dynamic_translations: {}  # Display text of entity states (and select options), by entity ID; see docs/localization.md
   friendly_name: ${device_name}
   GPIO_PSRAM_CLK_PIN: '5'
   GPIO_PSRAM_CS_PIN: '18'
@@ -74,6 +75,8 @@ logger:
 
 nspanel_easy:  # Adds custom library for NSPanel HA Blueprint project
   id: nspanel_easy_component
+  dynamic_translations: ${dynamic_translations}
+  language: ${language}  # Character width tables for text wrapping
   on_dump_config:
     then:
       - script.execute: dump_config

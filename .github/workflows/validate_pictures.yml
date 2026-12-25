@@ -1,0 +1,65 @@
+---
+name: Validate pictures
+
+# The pictures of the display source (hmi/src/*/pictures) must be the ones
+# hmi/dev/pics/generate_images.sh builds from hmi/dev/pics, as community tools
+# rebuild the TFT files with custom backgrounds through the generator. A change
+# on only one side would be silently reverted in their builds.
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    name: Validate pictures
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Detect changed pictures
+        id: changed
+        if: github.event_name == 'pull_request'
+        uses: step-security/changed-files@v47.0.6
+        with:
+          files: |
+            hmi/dev/pics/**
+            hmi/src/*/pictures/**
+            hmi/dev/scripts/pics_check.py
+            .github/requirements-pictures.txt
+            .github/workflows/validate_pictures.yml
+
+      - name: Set up Python environment
+        if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install the tools
+        if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
+        run: |
+          pip install -r .github/requirements-pictures.txt
+          if ! command -v magick &>/dev/null && ! command -v convert &>/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q imagemagick
+          fi  # ImageMagick missing
+
+      # Invoked through bash: the exec bit does not survive every Windows clone.
+      - name: Generate the pictures
+        if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
+        run: bash hmi/dev/pics/generate_images.sh all
+
+      - name: Compare with the display source
+        if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
+        run: python3 hmi/dev/scripts/pics_check.py
+...

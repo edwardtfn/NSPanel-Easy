@@ -147,12 +147,17 @@ Follow these steps to add a new device in the ESPHome Dashboard:
          # - esphome/nspanel_esphome_addon_climate_dual.yaml
          # - esphome/nspanel_esphome_addon_cover.yaml
          # - esphome/nspanel_esphome_addon_display_light.yaml  # Show the display as a light in Home Assistant
+         # - esphome/nspanel_esphome_addon_panel_lock.yaml  # Child lock controlled from Home Assistant
    ```
 
    ![YAML Code](pics/ha_esphome_dashboard_new_device_06.png)
 
 9. Modify the **Settings** section with your device name (as noted in step 7) and Wi-Fi details.  
    ![Edit Settings](pics/ha_esphome_dashboard_new_device_06b.png)
+   > [!IMPORTANT]
+   > The device name must not start or end with `_` or `-`, nor have two of them in a row (e.g. `office_panel_` or `office__panel`).
+   > Home Assistant rejects the actions the Blueprint calls on a panel with such a name, so the panel never gets its settings.
+   > The firmware does not compile with such a name.
 
 10. For Wi-Fi credentials, use `!secret` for added security or input them directly.
 Learn about secrets in ESPHome: [Home Assistant Secrets in ESPHome](https://www.youtube.com/watch?v=eW4vKDeHh7Y).
@@ -294,7 +299,7 @@ the original Sonoff firmware (which uses a different baud rate than NSPanel Easy
 
 Once the baud rate is detected, the firmware checks the TFT version. If the version
 does not match what the firmware expects, auto-upload can start automatically when
-`upload_tft_automatically: true` and a valid non-blank **Display Model** is selected.
+`upload_tft_automatically: true` and a valid non-blank **Display model** is selected.
 The TFT transfer typically takes 10–20 minutes, and you can follow progress in ESPHome logs.
 
 > [!TIP]
@@ -384,11 +389,11 @@ Make sure to select and upload the correct TFT file corresponding to your specif
 ### Select the right file
 
 Open the device's page under [ESPHome integration's page](https://my.home-assistant.io/redirect/integration/?domain=esphome)
-and look for **Update TFT display** and **Display Model** under the **Configuration** area.
+and look for **Display update** and **Display model** under the **Configuration** area.
 
 ![image](pics/ha_device_configuration_tft_upload_controls.png)
 
-Expand the **Display Model** control and find the model that better fits your panel:
+Expand the **Display model** control and find the model that better fits your panel:
 
 ![image](pics/ha_device_configuration_tft_upload_model.png)
 
@@ -408,7 +413,7 @@ The options are:
 
 ### Uploading to Nextion
 
-Once the right model is selected, please press the button **Update TFT display**.
+Once the right model is selected, please press the button **Display update**.
 
 In a few seconds your display should start transferring the file correspondent to the selected model.
 The transfer screen shows a progress bar with a percentage counter with a black background.
@@ -604,7 +609,7 @@ substitutions:
 ```
 
 **`upload_tft`** — triggers a TFT file upload from a specified URL. Not needed if you rely
-on the "Update TFT display" button in Home Assistant or automatic upload on boot, which cover
+on the "Display update" button in Home Assistant or automatic upload on boot, which cover
 all standard workflows.
 
 **`wake_up`** — wakes the display from sleep and optionally resets the sleep and dimming
@@ -738,9 +743,11 @@ For guidance on Nextion development:
 - [Nextion Editor Guide](https://nextion.tech/editor_guide/)
 
 > [!TIP]
-> To replace the background images without installing Nextion Editor, the community project
+> To replace the background images, see [Custom backgrounds and pictures](custom_tft.md):
+> GitHub builds the TFT files with your pictures in your own fork, for every release.
+> The community project
 > [Nextion Editor Docker](https://github.com/sztupy/nextion-editor-docker) provides a Home Assistant add-on
-> that builds an NSPanel Easy TFT with your own dark, light and splash backgrounds.
+> that builds an NSPanel Easy TFT with your own dark and light backgrounds.
 > It also allows compiling TFT files from the command line.
 > The add-on requires an amd64 host (not Raspberry Pi or Home Assistant Green) with at least 4 GB of RAM.
 

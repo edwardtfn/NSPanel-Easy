@@ -125,7 +125,11 @@ script:
             if (id(is_embedded_thermostat) && id(climate_chip_visibility) != previous) {
               update_climate_chip->execute();
             }
-          }
+          } else if (component == "embedded_climate") {
+            // Set by the climate page package before this runs. The panel's thermostat can become the main climate
+            // at any time (e.g. when the Blueprint switches to an alternative climate, #327): draw its chip now
+            if (id(is_embedded_thermostat)) update_climate_chip->execute();
+          }  // if (component)
 
   - id: !extend change_climate_state
     then:
@@ -374,7 +378,18 @@ script:
           ESP_LOGV("${TAG_ADDON_CLIMATE}", "Update HVAC mode buttons");
           for (const ClimateModeButton &button : CLIMATE_MODE_BUTTONS) {
             const climate::ClimateMode mode = static_cast<climate::ClimateMode>(button.mode);
-            if (traits.supports_mode(mode)) {
+            #ifdef NSPANEL_EASY_ADDON_CLIMATE_DUAL
+            // In a season, only off and the mode of the season can be chosen (#290)
+            const bool season_allows_mode =
+                (nspanel_easy::climate_season_active == nspanel_easy::CLIMATE_SEASON_HEATING)
+                    ? (mode == climate::CLIMATE_MODE_OFF or mode == climate::CLIMATE_MODE_HEAT)
+                    : (nspanel_easy::climate_season_active == nspanel_easy::CLIMATE_SEASON_COOLING)
+                          ? (mode == climate::CLIMATE_MODE_OFF or mode == climate::CLIMATE_MODE_COOL)
+                          : true;
+            #else
+            const bool season_allows_mode = true;
+            #endif  // NSPANEL_EASY_ADDON_CLIMATE_DUAL
+            if (traits.supports_mode(mode) and season_allows_mode) {
               disp1->show_component(button.name);
               disp1->set_component_font_color(button.font_color_path, (thermostat_embedded->mode == mode)
                                                                           ? button.color_active

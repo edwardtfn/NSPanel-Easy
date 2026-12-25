@@ -23,7 +23,7 @@ substitutions:
   # MAJOR: bump (and reset MINOR to 0) when an API action is removed or its parameters change,
   #        and also set min_blueprint_version to '${version}', as older Blueprints can no longer call it
   # The Blueprint declares the API version it uses in its 'api_version' variable
-  api_version: "4.0"
+  api_version: "4.1"
 
   # Minimum required TFT version for compatibility
   # The TFT carries the release version (YYYY.M.seq), set by the versioning workflow on each release.
@@ -32,7 +32,7 @@ substitutions:
   # versioning workflow replaces it by the new version.
   # Prefer '${version}': it is a valid version in development builds, while 'next' fails the firmware's version check
   # A legacy TFT version (major.minor, e.g. 22.3) is older than any release version, so it is still a valid minimum.
-  min_tft_version: 2026.11.19
+  min_tft_version: ${version}
 
   # TFT version carried by the HMI source on dev, set by the versioning workflow after each release.
   # A TFT with this version is never replaced by the automatic TFT update.
@@ -165,6 +165,14 @@ script:
           // Report ESPHome
           ESP_LOGCONFIG("${TAG_VERSIONING}", "ESPHome:");
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Version: ${version}");
+          #ifdef NSPANEL_EASY_SOURCE_COMMIT
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Source: %s (%s)", "${ref_name}", NSPANEL_EASY_SOURCE_COMMIT);
+          #else   // Source commit not known
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Source: %s", "${ref_name}");
+          #endif  // NSPANEL_EASY_SOURCE_COMMIT
+          #ifdef NSPANEL_EASY_HMI_SOURCE_ID
+          ESP_LOGCONFIG("${TAG_VERSIONING}", "  Display source: %s", NSPANEL_EASY_HMI_SOURCE_ID);
+          #endif  // NSPANEL_EASY_HMI_SOURCE_ID
           ESP_LOGCONFIG("${TAG_VERSIONING}", "  Compiler: %s", ESPHOME_VERSION);
 
           // Report framework

@@ -45,6 +45,9 @@ namespace hmi::climate {
  * Names have no page prefix: the page has local scope, and `vis` does not accept one.
  */
 
+constexpr HMIComponent DECREASE_TEMP = {"decrease_temp", 4};   ///< Lower the target temperature
+constexpr HMIComponent INCREASE_TEMP = {"increase_temp", 5};   ///< Raise the target temperature
+constexpr HMIComponent TARGET_SLIDER = {"climateslider", 41};  ///< Single target slider
 constexpr HMIComponent PRESET_BUTTON = {"preset_button", 51};  ///< Preset mode button (3 chars max)
 constexpr HMIComponent FAN_BUTTON = {"fan_button", 52};        ///< Fan mode button (3 chars max)
 
@@ -166,7 +169,8 @@ struct ClimateModeButton {
 /**
  * @brief HVAC mode buttons on the climate page, in display order.
  *
- * The HMI reports a tap as `climate,slot,<n>`, with n from 1 to 7 in this order.
+ * The HMI reports a tap as `climate,slot,<n>`, and a long press as `climate,slot_long,<n>`,
+ * with n from 1 to 7 in this order.
  */
 constexpr ClimateModeButton CLIMATE_MODE_BUTTONS[] = {
     {"button01", "climate.button01", CLIMATE_MODE_AUTO, "auto", Colors::RGB565_GREEN, Colors::RGB565_GRAY_LIGHT,
@@ -246,15 +250,18 @@ struct ClimateSlotAction {
 void climate_slots_reset();
 
 /**
- * @brief Resolve a tap on a slot of the mode row.
+ * @brief Resolve a tap or a long press on a slot of the mode row.
  *
- * A tap on the preset that is active selects `none`, when the climate has it, so a preset can
- * be left without a button for `none`.
+ * A tap on the preset that is active does nothing, so a repeated tap (e.g. while waiting for
+ * a slow climate to report the change) does not leave it (issue #976). A long press on it selects
+ * `none`, when the climate has it, so a preset can be left without a button for `none`.
+ * Anywhere else, a long press does the same as a tap.
  *
  * @param slot Slot index, from 0 to CLIMATE_SLOTS - 1.
- * @return The HVAC mode or preset to select; `NONE` for a slot that is not used.
+ * @param long_press Whether the slot was long pressed.
+ * @return The HVAC mode or preset to select; `NONE` for a slot that is not used, or when nothing changes.
  */
-ClimateSlotAction climate_slot_action(uint8_t slot);
+ClimateSlotAction climate_slot_action(uint8_t slot, bool long_press);
 
 // =============================================================================
 // Home Assistant Climates
@@ -280,6 +287,36 @@ struct ClimateView {
  * @return The values for `set_climate`.
  */
 ClimateView climate_view(const SnapshotEntity &entity);
+
+#ifdef NSPANEL_EASY_EDIT_FEEDBACK
+/// @brief Independent local edits on the Home Assistant climate page. Never used for the embedded thermostat.
+struct ClimateFeedback {
+  std::string entity;                  ///< Home Assistant climate currently displayed.
+  ClimateView reported;                ///< Last confirmed view to restore on timeout.
+  std::string reported_mode;           ///< Latest HVAC mode from a snapshot.
+  std::string requested_mode;          ///< Pending HVAC mode, empty when idle.
+  bool editing{false};                 ///< Hold the slider during the display's own delay before it sends the target.
+  optional<int32_t> requested_tenths;  ///< Pending single setpoint in tenths of a degree.
+};
+
+/// @brief Local edits and fallback values for the current Home Assistant climate.
+extern ClimateFeedback climate_feedback;
+#endif  // NSPANEL_EASY_EDIT_FEEDBACK
+
+/**
+ * @brief Whether the single target text and slider may be redrawn from a report.
+ *
+ * With the opt-in edit feedback, a Home Assistant climate keeps the user's pending setpoint on display.
+ * Kept in C++ because lambdas with Jinja expressions cannot hold preprocessor lines.
+ * @return False while a local single-setpoint edit is pending; always true without the edit feedback.
+ */
+bool climate_target_redraw_allowed();
+
+/**
+ * @brief Highlight the requested or reported HVAC mode without changing slot assignments or presets.
+ * @param mode Raw HVAC mode to highlight.
+ */
+void climate_highlight_mode(const std::string &mode);
 
 /**
  * @brief Draw the HVAC mode buttons of a Home Assistant climate: only its modes, the current one highlighted.

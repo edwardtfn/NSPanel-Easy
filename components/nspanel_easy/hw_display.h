@@ -81,6 +81,14 @@ extern bool brightness_auto_hold;
  * One-shot: consumed by the page change, or by `wakeup` when it does not change the page.
  */
 extern bool brightness_auto_hold_armed;
+/**
+ * @brief Keeps the display on: no dimming and no sleep while raised.
+ *
+ * Raised for a set time when a notification is shown with `notification_keep_on` (#189), and released when
+ * that time ends or the notification is closed. Whoever releases it resets the timers, so the display dims
+ * and sleeps again from that moment.
+ */
+extern bool display_keep_on;
 
 /**
  * @brief Announce an automatic page change or wake-up, right before starting it.
@@ -160,11 +168,19 @@ struct DisplayReport {
   uint8_t hard_coded_mode{0};  ///< Default display mode of the TFT file; 0 = not received
   uint8_t magic_flag{0};       ///< 1 when the display's EEPROM was already initialized when it started
   std::string tft_version;     ///< Version of the TFT file; empty = not received
+  std::string tft_source_id;   ///< Display source the TFT file was built from; empty = not received (#965)
 
   /// @brief Forget the values, before a new report.
   void reset() { *this = DisplayReport(); }
 };
 extern DisplayReport display_report;
+/**
+ * @brief Display source the running TFT was built from, as it reported it (#965).
+ *
+ * Set by the TFT build (`hmi_build.sh`) and compared with `NSPANEL_EASY_HMI_SOURCE_ID` to tell whether a
+ * development TFT matches the firmware. Empty when not known (a TFT built before it existed, or outside git).
+ */
+extern std::string tft_source_id;
 
 /**
  * @brief Title and icon override for the entity details page.

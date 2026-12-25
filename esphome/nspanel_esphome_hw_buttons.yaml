@@ -13,10 +13,14 @@ substitutions:
   ## local yaml substitutions ##
   ##############################
   invalid_cooldown: 100ms
+  # Debounce of both hardware buttons, e.g. `50ms`: a press or release shorter than this is ignored, and
+  # every press and release is reported that much later. Empty (the default) means no debounce, except on
+  # a button with the double click enabled, which uses 20 ms.
+  hw_button_debounce: ''
   # Double click detection is opt-in, per button: set `hw_button_left_double_click` or
   # `hw_button_right_double_click` to true to enable it for that button.
   # With the option off (the default) the button keeps its current behaviour: the single click is
-  # dispatched at release, without any additional delay and without the debounce filter.
+  # dispatched at release, without any additional delay (unless `hw_button_debounce` is set).
   # With the option on, every single click on that button is delayed by `multi_click_gap`, because
   # the panel waits for a possible second press. The local relay toggle and the screensaver
   # wake-up move by the same amount, and a click followed quickly by a hold is reported as a hold.
@@ -56,11 +60,14 @@ substitutions:
   _left_short_click_timing: ${ _short_click_timing_double if _left_double_click else _short_click_timing }
   _right_short_click_timing: ${ _short_click_timing_double if _right_double_click else _short_click_timing }
   # Bounce inside a sequence's final window cancels the pending trigger, so the double click is
-  # missed on the raw GPIO without a debounce filter. Only needed with the double click.
-  _double_click_filters:
-    - delayed_on_off: 20ms
-  _left_button_filters: ${ _double_click_filters if _left_double_click else [] }
-  _right_button_filters: ${ _double_click_filters if _right_double_click else [] }
+  # missed on the raw GPIO without a debounce filter. So the filter is always there with the double
+  # click, and otherwise only when `hw_button_debounce` is set.
+  _debounce_enabled: ${ (hw_button_debounce | string | trim) != '' }
+  _debounce_time: ${ hw_button_debounce if _debounce_enabled else '20ms' }
+  _debounce_filters:
+    - delayed_on_off: ${_debounce_time}
+  _left_button_filters: ${ _debounce_filters if (_left_double_click or _debounce_enabled) else [] }
+  _right_button_filters: ${ _debounce_filters if (_right_double_click or _debounce_enabled) else [] }
   # With the double click enabled the hold pattern needs no cooldown: every tap's release
   # invalidates it, and the 100 ms block would swallow a hold that starts right after the tap.
   # The debounce filter above already covers bounce, so nothing is lost by dropping it there.
@@ -73,7 +80,7 @@ binary_sensor:
     platform: gpio
     id: left_button
     pin: ${GPIO_BUTTON_LEFT_PIN}
-    # The debounce filter is only needed for the double click detection
+    # Debounce filter: only with `hw_button_debounce` set or the double click enabled
     filters: ${_left_button_filters}
     on_multi_click:
       - timing: &long_click-timing
@@ -81,6 +88,10 @@ binary_sensor:
         invalid_cooldown: ${_left_long_click_cooldown}
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Long click detected");
               button_left_press_long->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_left", "long_click");
@@ -95,6 +106,10 @@ binary_sensor:
         invalid_cooldown: 0ms
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               if (!${_left_double_click_cpp}) { return; }
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Double click detected");
               button_left_press_double->execute();
@@ -106,6 +121,10 @@ binary_sensor:
         invalid_cooldown: ${invalid_cooldown}
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Short click detected");
               button_left_press_short->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
@@ -120,7 +139,12 @@ binary_sensor:
         then:
           - if:
               condition:
-                - lambda: return ${_left_double_click_cpp};
+                - lambda: |-
+                    #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                    // Clicks started before the panel locked are still dispatched after it: check the lock again here
+                    if (panel_lock_blocks_hw_buttons()) return false;
+                    #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                    return ${_left_double_click_cpp};
               then:
                 - script.execute: button_left_press_short_twice
       # The same, the other way round: a press between `multi_click_press` and the hold threshold, then a
@@ -133,7 +157,12 @@ binary_sensor:
         then:
           - if:
               condition:
-                - lambda: return ${_left_double_click_cpp};
+                - lambda: |-
+                    #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                    // Clicks started before the panel locked are still dispatched after it: check the lock again here
+                    if (panel_lock_blocks_hw_buttons()) return false;
+                    #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                    return ${_left_double_click_cpp};
               then:
                 - script.execute: button_left_press_short_twice
     on_release:
@@ -144,13 +173,17 @@ binary_sensor:
     platform: gpio
     id: right_button
     pin: ${GPIO_BUTTON_RIGHT_PIN}
-    # The debounce filter is only needed for the double click detection
+    # Debounce filter: only with `hw_button_debounce` set or the double click enabled
     filters: ${_right_button_filters}
     on_multi_click:
       - timing: *long_click-timing
         invalid_cooldown: ${_right_long_click_cooldown}
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Long click detected");
               button_right_press_long->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_right", "long_click");
@@ -159,6 +192,10 @@ binary_sensor:
         invalid_cooldown: 0ms  # See the left button block
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               if (!${_right_double_click_cpp}) { return; }
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Double click detected");
               button_right_press_double->execute();
@@ -168,6 +205,10 @@ binary_sensor:
         invalid_cooldown: ${invalid_cooldown}
         then:
           - lambda: |-
+              #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+              // A click started before the panel locked is still dispatched after it: check the lock again here
+              if (panel_lock_blocks_hw_buttons()) return;
+              #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
               ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Short click detected");
               button_right_press_short->execute();
               ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
@@ -177,7 +218,12 @@ binary_sensor:
         then:
           - if:
               condition:
-                - lambda: return ${_right_double_click_cpp};
+                - lambda: |-
+                    #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                    // Clicks started before the panel locked are still dispatched after it: check the lock again here
+                    if (panel_lock_blocks_hw_buttons()) return false;
+                    #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                    return ${_right_double_click_cpp};
               then:
                 - script.execute: button_right_press_short_twice
       - timing: *long_then_short_click-timing
@@ -185,7 +231,12 @@ binary_sensor:
         then:
           - if:
               condition:
-                - lambda: return ${_right_double_click_cpp};
+                - lambda: |-
+                    #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                    // Clicks started before the panel locked are still dispatched after it: check the lock again here
+                    if (panel_lock_blocks_hw_buttons()) return false;
+                    #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                    return ${_right_double_click_cpp};
               then:
                 - script.execute: button_right_press_short_twice
     on_release:
@@ -235,6 +286,12 @@ globals:
     type: uint16_t
     restore_value: true
     initial_value: '${COLOR_GRAY_LIGHT}'
+
+  # Size of the labels (#314), set by the Blueprint: 0 = normal, 1 = large (see LABEL_STYLES)
+  - id: buttons_labels_size
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
 
   # Bitmask of the pages (by page id) where the labels are drawn - home page by default
   - id: buttons_labels_pages
@@ -398,6 +455,15 @@ script:
               id(hardware_settings).button_left_enabled = (val != 0);
             } else if (component == "button_right") {
               id(hardware_settings).button_right_enabled = (val != 0);
+            } else if (component == "buttons_labels_size") {
+              // Sizes known by refresh_hardware_buttons_labels: 0 = normal, 1 = large
+              if (val != 0 and val != 1) {
+                ESP_LOGW("${TAG_HW_BUTTONS}", "Invalid labels size: %" PRId32, val);
+                return;
+              }  // if (unknown size)
+              if (id(buttons_labels_size) == static_cast<uint8_t>(val)) return;
+              id(buttons_labels_size) = static_cast<uint8_t>(val);
+              refresh_hardware_buttons_labels->execute(false);
             }
           }
 
@@ -423,13 +489,27 @@ script:
     then:
       - lambda: |-
           ESP_LOGV("${TAG_HW_BUTTONS}", "Left button - Two clicks, neither a double click nor a hold");
+          #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+          // A pair queued before the panel locked is not reported after it, like its local actions below
+          if (panel_lock_blocks_hw_buttons()) return;
+          #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_left", "short_click");
+      # The lock is checked before each local action: the panel can lock while the first one runs (e.g. a delay)
       - repeat:
           count: 2
           then:
-            - script.execute: button_left_press_short
-            - script.wait: button_left_press_short
+            - if:
+                condition:
+                  - lambda: |-
+                      #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                      return !panel_lock_blocks_hw_buttons();
+                      #else
+                      return true;
+                      #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                then:
+                  - script.execute: button_left_press_short
+                  - script.wait: button_left_press_short
       - lambda: ESP_LOGD("${TAG_HW_BUTTONS}", "Left button - Two short clicks dispatched");
 
   - id: button_right_press_short_twice
@@ -438,13 +518,27 @@ script:
     then:
       - lambda: |-
           ESP_LOGV("${TAG_HW_BUTTONS}", "Right button - Two clicks, neither a double click nor a hold");
+          #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+          // A pair queued before the panel locked is not reported after it, like its local actions below
+          if (panel_lock_blocks_hw_buttons()) return;
+          #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
           ha_button->execute(page_names[current_page_id], "hw_bt_right", "short_click");
+      # The lock is checked before each local action: the panel can lock while the first one runs (e.g. a delay)
       - repeat:
           count: 2
           then:
-            - script.execute: button_right_press_short
-            - script.wait: button_right_press_short
+            - if:
+                condition:
+                  - lambda: |-
+                      #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+                      return !panel_lock_blocks_hw_buttons();
+                      #else
+                      return true;
+                      #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+                then:
+                  - script.execute: button_right_press_short
+                  - script.wait: button_right_press_short
       - lambda: ESP_LOGD("${TAG_HW_BUTTONS}", "Right button - Two short clicks dispatched");
 
   - id: button_left_release
@@ -603,19 +697,45 @@ script:
             }  // if (right button depends on Home Assistant)
           }  // if (!api_server->is_connected_with_state_subscription())
 
+          // Fonts and height of each labels size, indexed by `buttons_labels_size` (the Blueprint sends the index,
+          // so the font ids stay internal to the firmware and the TFT). Each size needs a text and an icons font.
+          struct LabelStyle {
+            uint16_t height;       ///< Area height: fits the icons font and clears a previous icon
+            uint8_t text_font_id;  ///< Text font (no icons)
+            uint8_t icon_font_id;  ///< Icons font (icons and Latin-1 only)
+          };
+          static constexpr LabelStyle LABEL_STYLES[] = {
+              {24, 1, 7},  ///< 0: Normal - text 18 px, icons 24 px
+              {32, 3, 8},  ///< 1: Large (#314) - text 26 px, icons 32 px
+          };
+          static constexpr size_t LABEL_STYLES_COUNT = sizeof(LABEL_STYLES) / sizeof(LABEL_STYLES[0]);
           static constexpr uint16_t LABEL_WIDTH = 120;
-          static constexpr uint16_t LABEL_HEIGHT = 24;             // Fits the icon font and clears a previous icon
-          static constexpr uint8_t LABEL_FONT_ID = 1;              // Text font (no icons)
-          static constexpr uint8_t LABEL_ICON_FONT_ID = 7;         // Icons font (icons and Latin-1 only)
-          static constexpr uint32_t ICON_CODE_POINT_MIN = 0xE000;  // First MDI code point (see all_icons.h)
-          static constexpr uint32_t ICON_CODE_POINT_MAX = 0xFD16;  // Last MDI code point (see all_icons.h)
+          static constexpr uint16_t LABEL_HEIGHT = LABEL_STYLES[0].height;  // Height the label positions refer to
+          static constexpr uint16_t LABEL_HEIGHT_MAX = 32;                  // Tallest size, cleared when it shrinks
+          static constexpr uint32_t ICON_CODE_POINT_MIN = 0xE000;           // First MDI code point (see all_icons.h)
+          static constexpr uint32_t ICON_CODE_POINT_MAX = 0xFD16;           // Last MDI code point (see all_icons.h)
+          // An unknown (e.g. restored) size falls back to the normal one
+          const uint8_t size = id(buttons_labels_size);
+          const LabelStyle &style = LABEL_STYLES[size < LABEL_STYLES_COUNT ? size : 0];
+          // The positions are those of the normal labels: larger ones grow upwards and end on the same bottom line
+          const uint16_t label_y_offset = style.height - LABEL_HEIGHT;
+          // Shrinking the labels leaves the top of the previous ones: clear the tallest area once
+          static uint16_t drawn_height = LABEL_HEIGHT;
+          const bool clear_taller_area = drawn_height > style.height;
+          drawn_height = show ? style.height : LABEL_HEIGHT;
           auto draw_label = [&](const LabelPosition &position, const std::string &label, uint16_t color) {
+            if (clear_taller_area) {
+              disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",0,%s,1,1,%" PRIu8
+                                         ",\"\"",
+                                         position.x, static_cast<uint16_t>(position.y - (LABEL_HEIGHT_MAX - LABEL_HEIGHT)),
+                                         LABEL_WIDTH, LABEL_HEIGHT_MAX, LABEL_STYLES[0].text_font_id, background, fill);
+            }  // if (clear_taller_area)
             // A label made of a single icon (3-byte UTF-8 sequence) is drawn with the icons font
-            uint8_t font_id = LABEL_FONT_ID;
+            uint8_t font_id = style.text_font_id;
             if (label.size() == 3) {
               const uint32_t code_point = nspanel_easy::decode_nextion_icon_utf8(label.c_str(), label.size());
               if (code_point >= ICON_CODE_POINT_MIN and code_point <= ICON_CODE_POINT_MAX) {
-                font_id = LABEL_ICON_FONT_ID;
+                font_id = style.icon_font_id;
               }  // if (code_point in icons range)
             }  // if (label.size() == 3)
             std::string escaped = label;
@@ -628,8 +748,8 @@ script:
             // xstr x,y,w,h,font,pco,bco,xcenter,ycenter,fill,"text" - an empty text clears the area
             disp1->send_command_printf("xstr %" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu16 ",%" PRIu8 ",%" PRIu16
                                        ",%s,1,1,%" PRIu8 ",\"%s\"",
-                                       position.x, position.y, LABEL_WIDTH, LABEL_HEIGHT, font_id, color,
-                                       background, fill, escaped.c_str());
+                                       position.x, static_cast<uint16_t>(position.y - label_y_offset), LABEL_WIDTH,
+                                       style.height, font_id, color, background, fill, escaped.c_str());
           };
           // An empty text only repaints the background, clearing the labels
           static const std::string NO_LABEL;

@@ -200,7 +200,7 @@ number:
     platform: template
     entity_category: config
     unit_of_measurement: '%'
-    min_value: 1
+    min_value: 0  # 0 turns the backlight off while dimmed; the page stays and a touch lights it up again
     max_value: 100
     initial_value: 25
     step: 1
@@ -211,8 +211,12 @@ number:
         - lambda: |-
             disp1->send_command_printf("brightness_dim=%i", int(x));
         - if:
+            # Only a display that is dimmed now takes the new value at once. A lit display keeps its brightness
+            # until the dim timeout, so a low value (0 % turns the backlight off) does not darken it while being set.
             condition:
-              - lambda: return current_page_id != get_page_id("screensaver");
+              - lambda: |-
+                  return current_page_id != get_page_id("screensaver") and
+                         brightness_current != static_cast<uint8_t>(display_brightness->state);
             then:
               - script.execute:
                   id: set_brightness
@@ -343,6 +347,7 @@ script:
               ESP_LOGV("${TAG_HW_DISPLAY}", "Event sent");
             } else if (page != "button" and
                         page != "home" and
+                        page != "keyb_num" and  // Carries a PIN: handled by its page package, never sent as is
                         page != "light" and
                         page != "switch") {
               // Generic event
@@ -614,6 +619,7 @@ script:
           // Kept on while a wake-up sensor is active: the timers are reset once it is released
           if (wakeup_sensors_active()) return;
           #endif  // NSPANEL_EASY_SUBSCRIBE
+          if (display_keep_on) return;  // Kept on, e.g. by a notification: the timers are reset once it is released
           if (
                 timeout_dim->state >= 1 and
                 current_page_id != get_page_id("screensaver") and
@@ -860,6 +866,7 @@ select:
       - buttonpage02
       - buttonpage03
       - buttonpage04
+      - canvas
       - climate
       - entitypage01
       - entitypage02
@@ -970,6 +977,14 @@ text_sensor:
               ESP_LOGE("${TAG_HW_DISPLAY}", "Invalid CSV format: %s", x.c_str());
               return;
             }
+
+            #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+            // While the panel is locked, only the keypad that unlocks it is handled: nothing reaches Home Assistant
+            if (!panel_lock_allows_display_event(params[0])) {
+              ESP_LOGD("${TAG_HW_DISPLAY}", "Panel locked: event from '%s' ignored", params[0].c_str());
+              return;
+            }  // if (!panel_lock_allows_display_event)
+            #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
 
             // Call new CSV handler
             event_from_display->execute(params, static_cast<uint8_t>(params.size()));

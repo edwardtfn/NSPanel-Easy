@@ -27,6 +27,7 @@ int chips_alarm=0
 int display_ack=0
 int esphome=0 // 0 = ESPHome did not connect to the display since it started, 1 = connected
 int api=0 // 0 = disconnected from HA, 1 = connected to HA
+int panel_lock=0  // Panel lock add-on: 0 = unlocked, 1 = locked (PIN on the keypad), 2 = locked (only from HA)
 int brightness=100,brightness_dim=40,brightness_sleep=0
 // screensaver components
 int screensaver_bco=0

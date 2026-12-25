@@ -13,6 +13,7 @@ All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md
 - [Commit Messages](#commit-messages)
 - [Code Style](#code-style)
 - [Branching](#branching)
+- [Testing Instructions](#testing-instructions)
 - [AI-Assisted Contributions](#ai-assisted-contributions)
 
 ---
@@ -104,8 +105,7 @@ for each area it touches:
 The two sets are separate on purpose: a feature that also updates the documentation is labelled
 `Enhancement` and `Area: Documentation`, not `Documentation`.
 
-The workflow cannot label a pull request from a fork, as its token is read-only there.
-A maintainer adds those labels by hand.
+This also works for pull requests from forks.
 
 ---
 
@@ -134,6 +134,16 @@ but doing so before pushing will save you a round trip.
 
 Work on a feature branch and open a PR targeting `dev`.
 Keep branches short-lived and scoped to a single logical change.
+
+---
+
+## Testing Instructions
+
+A pull request that changes the firmware, the TFT or the Blueprint gets a comment with the steps to test it on a panel,
+so you do not need to write them. A workflow (`.github/workflows/pr_testing_comment.yml`) writes it from the files changed,
+and updates it on every push and when the TFT files are built.
+
+In the description, tell what testers should look at: the comment points them there.
 
 ---
 

@@ -7,6 +7,11 @@ Mockups for the documentation screenshots, run in the Nextion simulator (Nextion
 - The scripts are the same for every model, as the page components are the same. For US landscape, run `display_mode=3` after the session setup (hides the hardware button labels on the home page).
 - Run the session setup once after starting the simulator, then the block of each page.
 - For the US models, run the "US units" block after the page block, where there is one (on the status page, "US portrait").
+- These blocks are also the page states of the golden picture tests (`hmi/dev/tests`, see [instructions_for_developers.md](instructions_for_developers.md#golden-pictures)).
+  A change here can change a golden picture: run `bash hmi/dev/scripts/hmi_goldens.sh --update` and commit the pictures with it.
+- A `waveform` block fills a waveform with the points of a data file, after the page block (the graph page's curve has 288 points, too many to list here).
+  Each line names the waveform as `page.waveform`, its channel and the file, relative to this folder, with one point (0 to 255) per line.
+  The golden picture tests send the points with nxwright's `fill_waveform`; in the Nextion simulator, send `add <waveform ID>,<channel>,<point>` for each line of the file.
 
 ## Session setup
 
@@ -152,6 +157,7 @@ text.txt="12:34 PM"
 
 Eight buttons, four of them on.
 `is_buttonpage02` only adds a second dot to the page index.
+The firmware sets the icon font of every button (8 by default), as the portrait display has none of its own.
 
 ```nextion
 is_buttonpage01=255
@@ -165,6 +171,7 @@ button01bri.picc=47
 button01text.pco=10597
 button01bri.pco=10597
 button01icon.pco=64704
+button01icon.font=8
 button01icon.txt=""
 button01bri.txt="80 %"
 button01text.txt="Ceiling\rlights"
@@ -175,12 +182,14 @@ button02bri.picc=47
 button02text.pco=10597
 button02bri.pco=10597
 button02icon.pco=64704
+button02icon.font=8
 button02icon.txt=""
 button02bri.txt="45 %"
 button02text.txt="Floor lamp"
 button03text.pco=65535
 button03bri.pco=65535
 button03icon.pco=52857
+button03icon.font=8
 button03icon.txt=""
 button03bri.txt=" "
 button03text.txt="TV"
@@ -191,18 +200,21 @@ button04bri.picc=47
 button04text.pco=10597
 button04bri.pco=10597
 button04icon.pco=64704
+button04icon.font=8
 button04icon.txt=""
 button04bri.txt="60 %"
 button04text.txt="Blinds"
 button05text.pco=65535
 button05bri.pco=65535
 button05icon.pco=52857
+button05icon.font=8
 button05icon.txt=""
 button05bri.txt=" "
 button05text.txt="Ceiling fan"
 button06text.pco=65535
 button06bri.pco=65535
 button06icon.pco=52857
+button06icon.font=8
 button06icon.txt=""
 button06bri.txt=" "
 button06text.txt="Coffee\rmaker"
@@ -213,12 +225,14 @@ button07bri.picc=47
 button07text.pco=10597
 button07bri.pco=10597
 button07icon.pco=64164
+button07icon.font=8
 button07icon.txt=""
 button07bri.txt="21.5 °C"
 button07text.txt="Heating"
 button08text.pco=65535
 button08bri.pco=65535
 button08icon.pco=52857
+button08icon.font=8
 button08icon.txt=""
 button08bri.txt=" "
 button08text.txt="Movie time"
@@ -549,8 +563,9 @@ value05.txt="29.9 inHg"
 
 ## Utilities page
 
-Home, grid and four groups, with the flow lines moving.
-Add `tm_movement.en=0` at the end to freeze them.
+Home, grid and four groups, with the flow lines.
+The last lines stop the flow animation and put each line at its start, so the picture does not depend on how long the page has been open;
+leave them out to see the lines move.
 
 ```nextion
 page utilities
@@ -607,6 +622,12 @@ vis group04_label,1
 vis group04,1
 vis group04b,1
 vis group04_line,1
+tm_movement.en=0
+home_line.val=home_line.minval
+group01_line.val=group01_line.minval
+group02_line.val=group02_line.minval
+group03_line.val=group03_line.minval
+group04_line.val=group04_line.minval
 ```
 
 **US units:**
@@ -654,3 +675,248 @@ page settings
 ![Settings page EU](../../docs/pics/eu_settings.png)
 
 ![Settings page US](../../docs/pics/us_settings.png)
+
+## Simple home page
+
+The simple home page, with three tiles.
+It copies the chips, clock, Wi-Fi icon and button icons from the home page's global components, set here through `home.`; the firmware sends the tile names.
+
+```nextion
+vis_home=123899
+home.time.txt="12:34"
+home.meridiem.txt=" "
+home.wifi_icon.txt=""
+home.chip_relay1.txt=""
+home.chip_relay1.pco=64704
+home.chip01.txt=""
+home.chip01.pco=52857
+home.chip02.txt=""
+home.chip02.pco=64164
+home.chip03.txt=""
+home.chip03.pco=1055
+home.button01.txt=""
+home.button01.pco=64704
+home.button02.txt=""
+home.button03.txt=""
+home_simple.name01.txt="Ceiling light"
+home_simple.name02.txt="Ceiling fan"
+home_simple.name03.txt="TV"
+page home_simple
+```
+
+**US units:**
+
+```nextion
+home.time.txt="12:34"
+home.meridiem.txt="PM"
+```
+
+## Confirm dialog
+
+The confirmation asked before a button page button runs its action, over the home page.
+
+```nextion
+page home
+confirm.body.txt="Garage door"
+confirm.page_name.txt="home"
+page confirm
+```
+
+## PIN keypad
+
+The keypad over the home page, with four digits typed (hidden).
+
+```nextion
+page home
+page keyb_num
+pin.txt="2580"
+```
+
+## Select page
+
+A select entity's options in the picker over the select page, with Synthetics selected.
+The select page's ID is 25 (`caller_page_id`).
+
+```nextion
+page select
+page popup_select
+caller_page_id.val=25
+select_mode.val=0
+opt_count.val=4
+total_count.val=4
+selection_mask.val=2
+lbl_title.txt="Washing program"
+opt0.txt="Cotton"
+opt1.txt="Synthetics"
+opt2.txt="Wool"
+opt3.txt="Quick 30"
+init.en=1
+```
+
+## Timer page
+
+A 15-minute timer paused with 12:34 left.
+Paused, so the countdown stays the same however long the page is open: running, it would count down at each tick.
+
+```nextion
+page timer
+page_label.txt="Kitchen timer"
+icon_state.txt=""
+timer_state.val=2
+refresh_bts.en=1
+remaining.val=754
+duration_label.txt="15:00"
+tick.en=1
+```
+
+## Vacuum page
+
+A robot vacuum cleaning, with its battery at 72 %.
+
+```nextion
+page vacuum
+page_label.txt="Robot vacuum"
+icon_state.txt=""
+state_label.txt="Cleaning"
+vacuum_pic.pic=96
+bt_start_pause.txt=""
+bt_start_pause.pco=59164
+bt_stop.pco=59164
+bt_return.pco=59164
+battery_icon.txt=""
+battery_icon.pco=59164
+vis battery_icon,1
+battery_value.txt="72%"
+vis battery_value,1
+```
+
+## Water heater page
+
+A water heater in eco mode heating to 55 °C, with eco, electric, heat pump and off modes.
+The slider uses the firmware's scale: 40 °C to 65 °C in 1 °C steps (`temp_offset` 400, `temp_step` 10, 25 steps; for °F, 110 °F to 140 °F), so 55 °C is step 15.
+
+```nextion
+page water_heater
+page_label.txt="Hot water"
+temp_unit.txt=" °C"
+slider.maxval=25
+temp_offset.val=400
+temp_step.val=10
+current_temp.txt="52 °C"
+target.txt="55 °C"
+slider.val=15
+target_icon.txt=""
+vis slider,1
+vis target_icon,1
+vis decrease_temp,1
+vis increase_temp,1
+vis button01,0
+button02.pco=19818
+vis button02,1
+button03.pco=52857
+vis button03,1
+vis button04,0
+button05.pco=52857
+vis button05,1
+vis button06,0
+vis button07,0
+button08.pco=52857
+vis button08,1
+```
+
+**US units:**
+
+```nextion
+temp_unit.txt=" °F"
+slider.maxval=30
+temp_offset.val=1100
+temp_step.val=10
+current_temp.txt="126 °F"
+target.txt="130 °F"
+slider.val=20
+```
+
+## Canvas page
+
+A small departure board drawn by Home Assistant (see [page_canvas.md](../../docs/page_canvas.md)).
+The lines and times are made up.
+
+```nextion
+page canvas
+page_label.txt="Departures"
+icon_state.txt=""
+fill 8,56,304,128,6339
+xstr 16,60,288,30,2,65535,6339,0,1,1,"Next buses"
+fill 16,96,44,36,64512
+xstr 16,96,44,36,2,65535,64512,1,1,1,"12"
+xstr 68,96,180,36,2,65535,6339,0,1,1,"Central Station"
+xstr 252,96,52,36,2,65535,6339,2,1,1,"4 min"
+fill 16,140,44,36,1055
+xstr 16,140,44,36,2,65535,1055,1,1,1,"7"
+xstr 68,140,180,36,2,65535,6339,0,1,1,"Airport"
+xstr 252,140,52,36,2,65535,6339,2,1,1,"11 min"
+```
+
+## Switch page
+
+A switch that is on (the firmware sends the state; the page draws the switch).
+
+```nextion
+page switch
+page_label.txt="Coffee maker"
+icon_state.txt=""
+state.val=1
+render.en=1
+```
+
+## Button page
+
+A button entity (here a doorbell chime), drawn as a round push button.
+
+```nextion
+page button
+page_label.txt="Doorbell chime"
+icon_state.txt=""
+icon.txt=""
+state.val=0
+render.en=1
+```
+
+## Graph page
+
+The last 24 hours of a room temperature, opened from a Home page value: one point per 5 minutes, the newest (12:25) on the right edge.
+The firmware sends the points scaled to the waveform's height (0 to 179, from the minimum to the maximum shown), then draws the frame and a tick every 6 hours.
+
+```nextion
+page graph
+page_label.txt="Living room"
+icon_state.txt=""
+value_now.txt="22.0 °C"
+value_min.txt="19.5 °C"
+value_max.txt="23.0 °C"
+click draw_frame,1
+tick_x.val=66
+tick_text.txt="18"
+click draw_tick,1
+tick_x.val=138
+tick_text.txt="00"
+click draw_tick,1
+tick_x.val=210
+tick_text.txt="06"
+click draw_tick,1
+tick_x.val=282
+tick_text.txt="12"
+click draw_tick,1
+```
+
+```waveform
+graph.wave 0 tests/data/graph_temperature.txt
+```
+
+**US units:**
+
+```nextion
+value_now.txt="71.6 °F"
+value_min.txt="67.1 °F"
+value_max.txt="73.4 °F"
+```

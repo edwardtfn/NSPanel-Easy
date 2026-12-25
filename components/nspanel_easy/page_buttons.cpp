@@ -4,6 +4,7 @@
 
 #include "page_buttons.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -17,6 +18,11 @@
 #include "nextion_constants.h"
 #include "pages.h"
 #include "text.h"
+
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+#include "page_select.h"        // For select_feedback
+#include "page_popup_select.h"  // For popup_select_cache_entity
+#endif                          // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
 
 #ifdef NSPANEL_EASY_HW_DISPLAY
 #include "hw_display.h"
@@ -39,9 +45,26 @@ namespace esphome::nspanel_easy {
 
 static const char *const TAG = "nspanel.page.buttons";
 
+// Value field next to the icon (`buttonNNbri`): a short value uses its regular font, a longer one (e.g. a select's
+// option, #919) a smaller font, wrapped on up to two lines
+static constexpr uint8_t BUTTON_VALUE_FONT = 2;                ///< Regular font of the value field (font-02, 22 px)
+static constexpr uint8_t BUTTON_VALUE_FONT_SMALL = 0;          ///< Smaller font for a longer value (font-00, 16 px)
+static constexpr uint8_t BUTTON_VALUE_REGULAR_MAX_WIDTH = 4;   ///< Widest value, in digit widths, for the regular font
+static constexpr uint16_t BUTTON_VALUE_WIDTH = 48;             ///< Width of the field, in pixels (`w` in the TFTs)
+static constexpr uint8_t BUTTON_VALUE_SMALL_LINES = 2;         ///< Lines the field shows in the smaller font
+static constexpr size_t BUTTON_VALUE_FIELD_BYTES = 30;         ///< Bytes the field holds (`txt_maxl` in the TFTs)
+static constexpr uint8_t BUTTON_VALUE_SMALL_FONT_HEIGHT = 16;  ///< Height of the smaller font, in pixels
+/// Characters narrower than a digit, as for the entities page values
+static constexpr const char *BUTTON_VALUE_HALF_WIDTH_CHARS = "iljtIf '-,;:!.°\"|()[]{}*^~\\/_";
+
+// Label under the icon (`buttonNNtext`), in font-00, wrapped by `wrap_text_to_width`
+static constexpr uint16_t BUTTON_LABEL_WIDTH = 82;    ///< Width of the field, in pixels (`w` in the TFTs)
+static constexpr uint8_t BUTTON_LABEL_LINES = 2;      ///< Lines the field shows (40 px high, 16 px font)
+static constexpr size_t BUTTON_LABEL_MAX_BYTES = 40;  ///< Bytes the field holds (`txt_maxl` in the TFTs)
+
 void button_draw(uint8_t page_id, const char *button_id, bool state, const char *icon, uint16_t icon_color,
                  uint8_t icon_font, const char *bri, const char *label, bool is_page_render, bool icon_only,
-                 bool available, uint8_t bytes_per_char) {
+                 bool available) {
   if (nextion_display == nullptr || current_page_id != page_id) {
     return;  // Boot has not handed the display over yet, or the page is not shown
   }
@@ -131,11 +154,24 @@ void button_draw(uint8_t page_id, const char *button_id, bool state, const char 
     return;
   }
   nextion_display->set_component_text(comp_icon, icon);
-  nextion_display->set_component_text(comp_bri, (strcmp(bri, "0") == 0) ? " " : bri);
+  if (adjusted_text_length(bri, BUTTON_VALUE_HALF_WIDTH_CHARS) > BUTTON_VALUE_REGULAR_MAX_WIDTH) {
+    // Wrapped by its width in the smaller font, on the lines the field shows
+    const std::string wrapped = wrap_text_to_width(bri, BUTTON_VALUE_WIDTH, BUTTON_VALUE_SMALL_LINES,
+                                                   BUTTON_VALUE_FIELD_BYTES, BUTTON_VALUE_SMALL_FONT_HEIGHT);
+    nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT_SMALL);
+    nextion_display->set_component_text(comp_bri, wrapped.c_str());
+  } else {
+    // The field may hold the small font from a longer value drawn before, also on this same page
+    if (bri[0] != '\0') {
+      nextion_display->set_component_font(comp_bri, BUTTON_VALUE_FONT);
+    }  // if (value)
+    nextion_display->set_component_text(comp_bri, (strcmp(bri, "0") == 0) ? " " : bri);
+  }  // if (longer value)
 
   // Button text is set on page render only
   if (is_page_render) {
-    nextion_display->set_component_text(comp_text, wrapText(label, 10, bytes_per_char).c_str());
+    nextion_display->set_component_text(
+        comp_text, wrap_text_to_width(label, BUTTON_LABEL_WIDTH, BUTTON_LABEL_LINES, BUTTON_LABEL_MAX_BYTES).c_str());
   }  // if (is_page_render)
 }
 
@@ -155,6 +191,7 @@ struct ButtonSlot {
   char icon_attr[SUB_STATE_LEN];     ///< Last `icon` attribute, to detect changes
   uint32_t flash_until;              ///< End of a momentary flash, in millis(); 0 when none
   bool has_state_entity;             ///< A State Indicator Entity is bound
+  bool waiting_for_option;           ///< Redraw the value when the pending select tap expires.
   bool dirty;                        ///< Needs drawing
   bool page_render;                  ///< The next draw is a full page render (labels included)
 };
@@ -177,10 +214,13 @@ static ButtonSlot *button_slots = nullptr;
 static ButtonPage *button_pages = nullptr;
 static uint8_t button_icon_font = 8;
 static std::string button_temperature_unit;
-static uint8_t button_bytes_per_char = 1;
 
 /// @brief When the current page first had something to draw, for the queue drain timeout; 0 when nothing pending.
 static uint32_t button_pending_since = 0;
+
+// Bytes of a select's option shown on its button, so it fits the value field (`txt_maxl` 30 in the TFTs) with the
+// line break `wrap_text_to_width` may add
+static constexpr size_t BUTTON_VALUE_MAX_BYTES = 24;
 
 /// @brief States drawn as active by default, as in the Blueprint's enum.states.on.
 static constexpr const char *BUTTON_ON_STATES[] = {
@@ -380,7 +420,7 @@ static void button_mark_dirty(ButtonSlot &slot) {
 }
 
 /**
- * @brief Value shown next to the icon, as the Blueprint formatted it.
+ * @brief Value shown next to the icon, as the Blueprint formatted it, or the current option of a select.
  *
  * @param entity_id Entity of the button.
  * @param state State of the entity.
@@ -390,6 +430,22 @@ static void button_mark_dirty(ButtonSlot &slot) {
  */
 static void button_format_value(const char *entity_id, const char *state, const char *value, char *out, size_t size) {
   out[0] = '\0';
+  // A select shows its current option (#919), e.g. a set temperature chosen from a list, cut at
+  // BUTTON_VALUE_MAX_BYTES, at a character boundary. A longer option is drawn smaller, see `button_draw()`.
+  // Checked before the unusable states, as `none` or `None` can be an option: only Home Assistant's own
+  // `unknown` and `unavailable` mean there is no option to show.
+  if (button_domain_is(entity_id, "select") || button_domain_is(entity_id, "input_select")) {
+    if (strcmp(state, "unknown") == 0 || strcmp(state, "unavailable") == 0) {
+      return;
+    }
+    size_t len = std::min(strlen(state), std::min(BUTTON_VALUE_MAX_BYTES, size - 1));
+    while (len > 0 && len < strlen(state) && (static_cast<uint8_t>(state[len]) & 0xC0) == 0x80) {
+      --len;  // Not in the middle of a UTF-8 character
+    }
+    memcpy(out, state, len);
+    out[len] = '\0';
+    return;
+  }  // if (select)
   float number = 0.0f;
   if (sub_state_in(state, SUB_UNUSABLE_STATES) || !button_parse_number(value, number)) {
     return;
@@ -534,18 +590,26 @@ static void button_draw_slot(uint8_t page_idx, uint8_t button_idx, ButtonSlot &s
     color = attribute_color;
   }
 
-  char bri[24];
+  char bri[BUTTON_VALUE_MAX_BYTES + 1];  // A select's option, the longest value, and its terminator
   button_format_value(entity_id, entity_state, slot.value, bri, sizeof(bri));
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+  // The user can return before the subscription catches up. Never present a request as a confirmed value.
+  const auto *pending = select_feedback.option_for(entity_id);
+  slot.waiting_for_option = pending != nullptr && *pending != entity_state;
+  if (slot.waiting_for_option) {
+    strcpy(bri, "...");
+  }  // if (waiting for the selected option)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
 
   ESP_LOGV(TAG, "%s.%s: state=%s icon_color=%" PRIu16 " bri='%s' available=%s", page_name, button_id, ONOFF(state),
            color, bri, YESNO(available));
   button_draw(page_id, button_id, state, icon, color, button_icon_font, bri, page.labels[button_idx].c_str(),
-              page_render, false, available, button_bytes_per_char);
+              page_render, false, available);
 }
 
 void buttons_setup(const std::string &page, const std::string &page_label, const std::vector<std::string> &labels,
                    const std::vector<std::string> &state_values, int32_t confirm, int32_t icon_font,
-                   const std::string &temperature_unit, uint8_t bytes_per_char) {
+                   const std::string &temperature_unit) {
   const uint8_t page_idx = button_page_index(page.c_str());
   if (page_idx == UINT8_MAX) {
     ESP_LOGW(TAG, "'%s' is not a button page", page.c_str());
@@ -565,7 +629,6 @@ void buttons_setup(const std::string &page, const std::string &page_label, const
   settings.configured = true;
   button_icon_font = (icon_font > 0 && icon_font < 256) ? static_cast<uint8_t>(icon_font) : 8;
   button_temperature_unit = temperature_unit;
-  button_bytes_per_char = (bytes_per_char > 0) ? bytes_per_char : 1;
 
   // A page already showing is rendered again, so new labels show without leaving it
   if (button_page_index(current_page_id) == page_idx) {
@@ -601,6 +664,13 @@ void buttons_loop() {
   const uint32_t now = millis();
   for (uint16_t idx = 0; idx < BUTTON_PAGES * BUTTONS_PER_PAGE; ++idx) {
     ButtonSlot &slot = slots[idx];
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+    if (slot.waiting_for_option && (slot.main == 0 || slot.main > sub_count || sub_bindings == nullptr ||
+                                    select_feedback.option_for(sub_bindings[slot.main - 1].entity) == nullptr)) {
+      slot.waiting_for_option = false;
+      button_mark_dirty(slot);
+    }  // if (selection confirmed or timed out)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
     if (slot.flash_until != 0 && static_cast<int32_t>(now - slot.flash_until) >= 0) {
       slot.flash_until = 0;
       button_mark_dirty(slot);
@@ -681,6 +751,14 @@ void buttons_sub_render(const SubBinding &binding, const SubRuntime &rt, const c
   switch (role) {
     case '\0': {  // The entity's state
       slot.main = idx + 1;
+#if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+      // An open picker confirms from snapshots, which may lag behind the button subscription.
+      if (!api_stale &&
+          !(current_page_id == get_page_id("popup_select") && popup_select_cache_entity == binding.entity) &&
+          strcmp(rt.state, "unknown") != 0 && strcmp(rt.state, "unavailable") != 0) {
+        select_feedback.confirm(binding.entity, rt.state);
+      }  // if (usable subscription update)
+#endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
       if (button_state_activation(binding.entity, slot.state_prev, rt.state)) {
         slot.flash_until = (millis() + BUTTON_MOMENTARY_MS) | 1;  // Never 0, which means no flash
       }

@@ -7,6 +7,10 @@ name: Build HMI
 #   the source, which is committed to the pull request in place of the HMI
 #   file. The HMI and TFT files are built from the source to check it, and
 #   attached to the run for testing, but not committed.
+# - Release pull requests (dev into main): built from the source only. dev
+#   carries the files its source builds, but only once its own push run has
+#   committed them, so right after a merge the HMI files of dev are still the
+#   build of the previous source, and comparing them would fail for nothing.
 # - dev: after a merge that changes the source, the HMI and TFT files are built
 #   and committed, so dev always carries the files its source builds.
 # - test/** branches: the same as dev. A test branch combines pull requests to
@@ -27,6 +31,9 @@ on:
       - 'hmi/dev/firmware/**'
       - 'hmi/dev/fonts/*.zi'
       - 'hmi/dev/scripts/**'
+      - 'hmi/dev/tests/**'
+      - 'hmi/dev/manuals_screenshots.md'
+      - 'components/nspanel_easy/font_widths.h'
       - '.github/workflows/hmi_build.yml'
   push:
     branches:
@@ -40,6 +47,8 @@ on:
       - 'hmi/dev/firmware/**'
       - 'hmi/dev/fonts/*.zi'
       - 'hmi/dev/scripts/**'
+      - 'hmi/dev/tests/**'
+      - 'hmi/dev/manuals_screenshots.md'
       - '.github/workflows/hmi_build.yml'
   workflow_dispatch:
 
@@ -86,14 +95,32 @@ jobs:
 
       # Invoked through bash: the exec bit does not survive every Windows clone.
       - name: Import Nextion Editor changes and build
-        if: github.event_name == 'pull_request'
+        if: >-
+          github.event_name == 'pull_request' &&
+          !(github.event.pull_request.base.ref == 'main' &&
+            github.event.pull_request.head.ref == 'dev' &&
+            github.event.pull_request.head.repo.full_name == github.repository)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash hmi/dev/scripts/hmi_sync.sh "${BASE_SHA}"
 
+      # Release pull requests too: dev's own push run commits the files built from its source.
       - name: Build from source
-        if: github.event_name != 'pull_request'
+        if: >-
+          github.event_name != 'pull_request' ||
+          (github.event.pull_request.base.ref == 'main' &&
+           github.event.pull_request.head.ref == 'dev' &&
+           github.event.pull_request.head.repo.full_name == github.repository)
         run: bash hmi/dev/scripts/hmi_build.sh
+
+      # The firmware wraps text by the advances of font-00, written to a header from the font.
+      - name: Check the font widths of the firmware
+        shell: bash
+        run: |
+          # shellcheck source=/dev/null
+          source hmi/dev/scripts/nxwright_env.sh
+          nxwright_install
+          "${NX_PYTHON}" hmi/dev/scripts/font_widths.py --check
 
       # status, not diff: a new project, page or font is untracked and invisible to diff.
       - name: Detect changes
@@ -166,6 +193,52 @@ jobs:
             hmi/src
             hmi/dev/fonts/*.zi
           retention-days: 1
+
+  # ===========================================================================
+  # Golden pictures: each page, as nxwright's simulator draws it, must match its
+  # picture in hmi/dev/tests/goldens. Runs on the source the build used, so an
+  # HMI file changed in the Nextion Editor is compared after its import.
+  # Executes pull request code, so it stays read-only. Not a required check.
+  # ===========================================================================
+  goldens:
+    name: Compare pages with golden pictures
+    needs: build
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code to compare
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          repository: >-
+            ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # Wipe first so pages removed in the Editor disappear from the source.
+      - name: Drop the source replaced by the import
+        if: needs.build.outputs.source_changed == 'true'
+        run: rm -rf hmi/src
+
+      - name: Download the imported source
+        if: needs.build.outputs.source_changed == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: hmi-source
+          path: hmi
+
+      # Invoked through bash: the exec bit does not survive every Windows clone.
+      - name: Compare with the golden pictures
+        run: bash hmi/dev/scripts/hmi_goldens.sh
+
+      - name: Upload the differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-differences
+          path: hmi/dev/tests/differences
+          if-no-files-found: ignore
+          retention-days: 14
 
   # ===========================================================================
   # Pull requests: commit the source imported from an HMI file. Never executes

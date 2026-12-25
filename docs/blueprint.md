@@ -61,6 +61,9 @@ Select how you want to see the time displayed on your panel's Home page.
 
 Select a Weather entity to use.
 
+When none is selected, the panel uses the first weather entity of your Home Assistant, in alphabetical order of the entity IDs.
+Select one here if you have more than one.
+
 Most of the weather integrations are supported, however some may be able to provide more information than others.
 
 We run all of our tests with "Accuweather", so the parameters shown on the panel are targetting this integration and will be shown with your integration when available.
@@ -183,6 +186,10 @@ When you assign the entity here, its icon will be shown as a button on the Home 
 
 ## Climate
 
+With the opt-in [edit feedback](substitutions.md#pages) enabled, the mode highlight and single target temperature keep your latest edit while a Home Assistant climate catches up.
+The panel returns to the latest reported values after the timeout. Room temperature still updates during the wait.
+This does not affect the embedded thermostat or dual setpoint controls.
+
 ### Climate to Control (Optional)
 
 Here you select the main climate entity controlled by your panel.
@@ -201,6 +208,32 @@ Leave that input empty otherwise.
 
 Additional climate entities can be assigned to buttons and will be explained later in this document.
 
+### Alternative climate (Optional)
+
+A second climate entity, used instead of the main climate entity while another entity is on.
+For example, the panel can control the floor heating in winter and the air conditioning in summer.
+
+- **Alternative climate - Entity**: the climate entity to use instead of the main one.
+- **Alternative climate - Use while on**: a binary sensor, toggle helper, switch or schedule.
+  While it is on, the alternative climate entity is used everywhere the main one is: the climate chip, the climate page and its button on the Home page,
+  and a hardware button set to the main climate entity, with its bar unless the button has its own state entity.
+  When it turns off, the main climate entity is used again.
+
+If either one is empty, the main climate entity is always used.
+The alternative can also be the panel's own thermostat ([Climate add-on](addon_climate.md)), which then keeps being controlled on the panel itself.
+A climate page that is open when the switch changes keeps the previous entity until it is opened again.
+
+The entity that is not in use keeps running as it is: the Blueprint does not change its mode.
+For example, the panel's own thermostat keeps controlling its relays while the air conditioning is shown.
+To turn it off, use an automation on the same entity as **Use while on**.
+
+To switch on another condition, such as the state of a heat pump, create a template binary sensor helper
+(**Settings** > **Devices & services** > **Helpers** > **Create helper** > **Template** > **Binary sensor**). For example, to use the alternative while the heat pump is not heating:
+
+```jinja
+{{ not is_state('climate.heat_pump', 'heat') }}
+```
+
 ### Embedded Thermostat - Regulate on the Calibration Reference (Optional)
 
 Only used with the [Climate add-on](addon_climate.md) and a [calibration reference](#nspanel-temperature-sensor---calibration-reference-optional).
@@ -214,7 +247,7 @@ On the blueprint settings, you will also find settings for sensors and custom bu
 
 A climate entity with up to five presets (not counting `none`) shows them as buttons in the row of the HVAC mode buttons, when they fit there:
 the HVAC modes on the left and the presets on the right, with the active preset in the color of the active HVAC mode (e.g. orange in `heat`).
-One tap selects a preset, and a tap on the active preset leaves it (it selects `none`, when the entity has it).
+One tap selects a preset. A tap on the active preset does nothing, and a long press on it leaves the preset (it selects `none`, when the entity has it).
 With more presets, or for the embedded thermostat, the page has a preset button instead, as described next.
 
 When a climate entity supports preset modes (like `eco`, `comfort` or `away`), its climate page shows a preset button that opens a list with the available presets.
@@ -226,9 +259,9 @@ The button shows an icon for the active fan mode (`auto`, `off`, `low`, `medium`
 
 ## QR Code
 
-### Activate QR Code (Optional)
-
-Activates the QR Code page and shows the QR Code button on the Home page.
+The QR Code button on the Home page, which opens the QR Code page, shows by itself when a QR code is set:
+from the content entity, or from the fallback static value when no entity is selected or it is unavailable.
+When both are empty, the button is hidden.
 
 ### QR Code content (Optional)
 
@@ -268,6 +301,12 @@ Currently available: Home (default) and Screen saver (sleep) page.
 If none of the selected pages is valid, the labels are displayed on the home page.
 The labels are not visible on the US landscape model.
 
+### Labels Size
+
+Size of the labels of the hardware buttons: **Normal** (default) or **Large**.
+The large labels are easier to read from a distance, with a 26 px font for text and 32 px for icons (instead of 18 px and 24 px).
+They fit fewer characters in the same width, so keep the text short.
+
 ### Activate Relay x local Fallback (Optional)
 
 Normally, the internal relays of the NSPanels are triggered via HA.
@@ -303,13 +342,16 @@ Members must support `turn_on`/`turn_off` (e.g. lights, switches, fans or covers
 Label on the screen above the corresponding hardware button, shown on the pages selected in [Labels Pages](#labels-pages).
 It can show a text or an icon:
 
-- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon.
+- **Label type:** `Text` (default) shows the label text, and `Icon` shows the label icon. Only the input of the selected type is shown.
 - **Label text:** text shown when the label type is `Text` (10 characters are supported).
 - **Label icon:** icon shown when the label type is `Icon`, from the [icon cheatsheet](https://edwardtfn.github.io/NSPanel-Easy/icons/cheatsheet.html).
   If not set, the icon of the state indicator entity is used (or of the controlled entity, when no state indicator entity is set), falling back to its device class and domain icons.
   The icon is resolved when the panel syncs with the Blueprint, and does not change with the entity state.
+- **Text color:** color of the label, shown only when the label shows something: a label text, or the label type `Icon`.
 
 While Home Assistant is not connected, the label is dimmed, as the button has no effect.
+When [`page_unavailable_sound`](substitutions.md) is enabled, pressing it then plays a tone, and blinks the Wi-Fi icon on the home page.
+A hold or a double click has the same feedback, as only Home Assistant acts on it.
 This does not apply when the button controls its relay locally or with [Activate Relay x local Fallback](#activate-relay-x-local-fallback-optional), as the button keeps working.
 
 ### Left/Right Hardware Button hold assignment - VALUE (optional)
@@ -353,10 +395,22 @@ When the respective button is pressed, a toggle action is executed or the corres
 the cover control for covers, etc.
 For 2 state buttons (where toggle is the default action), a long press in the button will open it's corresponding page, when supported.
 
+Next to the icon, some buttons show a value: the brightness of a light, the percentage of a fan or a cover, the target temperature of a climate, the humidity of a humidifier,
+and the current option of a `select` or `input_select`.
+A longer value, such as a select's option, is shown in a smaller font, on up to two lines of about 7 characters (fewer for wide characters, such as Chinese); the rest is not shown.
+Button labels are sent once, when the Blueprint starts, so a template in a label keeps that first value: to show the button's own state, use its value instead.
+
+With the opt-in [edit feedback](substitutions.md#pages) enabled, the highlight in a `select` or `input_select` picker follows your latest tap, even when you tap several options quickly.
+If you return before Home Assistant reports that option, the button value shows `...` while waiting.
+After the timeout from the last tap, the panel shows the latest reported value even if the request failed.
+This affects display feedback only. Each selection still goes to Home Assistant.
+
 The light page shows the active effect under its effect button, and the fan page shows the active preset mode under its mode button, so the current mode is visible without opening the list.
 A fan with up to five preset modes and no speed control shows its preset modes as buttons instead, with the active one highlighted.
 
 For each button an own name can be specified optionally.
+The name shows under the icon, aligned to the left, on up to two lines: lines break between words, as the words fit the width of the button,
+and a name longer than two lines ends with `...`.
 
 All buttons offer the possibility to optionally confirm the execution of the action.
 This can be activated or deactivated separately for each button via *"Confirm execution of the button press"*.
@@ -388,6 +442,38 @@ The entities are numbered as follows:
 Additionally there is the possibility to choose an icon of your choice for the Entities button on the Home page.
 
 Of course there is also the possibility to enter a label for each of the 4 pages and the alignment for the values on the entities pages.
+
+## Actionable notifications
+
+In the **Notifications** section, up to 4 actionable notifications show an alert on the panel when an entity changes,
+for example a smoke detector, a water leak sensor or a doorbell, and run your actions when the alert is answered on the panel.
+Each notification's settings appear once its entity is selected.
+
+| Setting | What it does |
+| :- | :- |
+| Entity | The entity that shows the notification. Leave empty to disable the notification. |
+| Show on state | The state that shows the notification, `on` by default. Leave empty to show it on every state change, as needed for a doorbell `event` entity or a `button` entity. |
+| Title and Message | The text shown. Templates are accepted. The notification is not shown when the message is empty. |
+| Sound | Panel setting (the **Sound - Notification** switch, off by default), play once, or repeat every 5 seconds (until read, or for 1 or 5 minutes). See below. |
+| Close after | The notification is cleared on its own after this time, without running any action. `0` keeps it until it is answered. |
+| Keep the display on | The display stays on at its regular brightness for this time, or until the notification is closed. `0` follows the usual display timeouts. |
+| Accept action | Runs when the check mark is pressed on the panel, e.g. unlock the door. |
+| Dismiss action | Runs when the cross is pressed on the panel. |
+
+All sound options but the panel setting play even with the **Sound - Notification** switch off.
+A sound repeated for 1 or 5 minutes goes silent after that time, while the notification stays until it is answered.
+
+Either button closes the notification, so an action cannot run later from an old notification.
+A state change from or to `unknown` or `unavailable` shows nothing, so a notification does not appear again when an entity comes back after a restart.
+The exception is an `event` entity, such as a doorbell, changing from `unknown`: a new one has no previous event, so its first event comes from `unknown` and shows the notification.
+An `event` entity keeps its last event across restarts, so it does not show the notification again then.
+When an entity is used by more than one notification, the first one set for the new state is shown.
+
+A new notification replaces the one on the screen, and its actions replace the previous ones.
+The buttons keep their icons (check mark and cross); custom button labels are not supported yet.
+
+To show notifications from your own automations instead, see the [`notification_show` action](api.md#notification-show-action-notification_show)
+and its [actionable notification options](api.md#actionable-notifications).
 
 ## Versioning
 
@@ -462,7 +548,7 @@ If this happens, try to increase this delay as that may help.
 
 ### Nextion TFT File Folder (Optional)
 
-Specify the path to the folder containing the Nextion TFT file. This is to be used together with the option nextion_upload_tft on the "Update TFT Display - Model" option on the device's page.
+Specify the path to the folder containing the Nextion TFT file. This is to be used together with the option nextion_upload_tft on the "Display model" option on the device's page.
 
 ## Example Screenshots
 

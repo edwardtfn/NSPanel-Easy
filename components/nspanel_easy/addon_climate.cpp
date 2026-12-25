@@ -20,6 +20,10 @@ namespace esphome::nspanel_easy {
 std::string addon_climate_friendly_name = "Thermostat";
 bool is_addon_climate_visible = false;
 
+#ifdef NSPANEL_EASY_ADDON_CLIMATE_DUAL
+ClimateSeason climate_season_active = CLIMATE_SEASON_UNKNOWN;
+#endif  // NSPANEL_EASY_ADDON_CLIMATE_DUAL
+
 #ifdef NSPANEL_EASY_SUBSCRIBE
 
 static const char *const TAG = "nspanel.addon.climate";

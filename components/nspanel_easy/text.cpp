@@ -1,6 +1,7 @@
 // text.cpp
 
 #include "text.h"
+#include "font_widths.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -49,81 +50,6 @@ std::string adjustDecimalSeparator(const std::string &input, char decimalSeparat
   }
 
   return input;
-}
-
-std::string wrapText(const std::string &text_to_display, uint8_t line_length_limit, uint8_t bytes_per_char) {
-  // Safety check for overly long text
-  if (text_to_display.length() > 1000) {
-    return "ERROR: Text too long";
-  }
-  // Invalid parameters check
-  if (line_length_limit == 0 || bytes_per_char == 0) {
-    return "ERROR: Invalid line length";
-  }
-  // Early exit for already formatted text
-  if (text_to_display.find("\\r") != std::string::npos) {
-    return text_to_display;
-  }
-
-  const uint16_t max_line_length = line_length_limit * bytes_per_char;
-  const uint16_t text_len = static_cast<uint16_t>(text_to_display.length());
-
-  // If text is short enough, no wrapping needed
-  if (text_len <= max_line_length) {
-    return text_to_display;
-  }
-
-  // Pre-allocate string to avoid reallocations - optimize for flash memory
-  std::string wrapped_text;
-  wrapped_text.reserve(text_len + 20);  // Reserve space for line breaks
-
-  uint16_t start = 0;
-
-  while (start < text_len) {
-    // Skip leading spaces
-    while (start < text_len && text_to_display[start] == ' ') {
-      ++start;
-    }
-
-    if (start >= text_len) {
-      break;  // End of text reached
-    }  // if
-
-    // Find end position
-    uint16_t end = start + max_line_length;
-    if (end >= text_len) {
-      end = text_len;
-    } else {
-      // Find word boundary by looking backwards for space
-      uint16_t word_end = end;
-      while (word_end > start && text_to_display[word_end] != ' ') {
-        --word_end;
-      }
-
-      // If we found a space within reasonable distance, use it
-      if (word_end > start) {
-        end = word_end;
-      }
-      // Otherwise force break at max_line_length (handles long words)
-    }  // else
-
-    // Add text segment
-    wrapped_text.append(text_to_display, start, end - start);
-
-    // Add line break if not at end of text
-    if (end < text_len) {
-      wrapped_text += "\\r";
-
-      // Skip spaces at the break point to avoid leading spaces on next line
-      while (end < text_len && text_to_display[end] == ' ') {
-        ++end;
-      }
-    }  // if
-
-    start = end;
-  }  // while
-
-  return wrapped_text;
 }
 
 bool isStringInList(const std::string &strToSearch, std::initializer_list<std::string> list) {
@@ -280,6 +206,299 @@ uint8_t adjusted_text_length(const std::string &text, const std::string &half_wi
 
   const uint32_t length = (half_units + 1) / 2;  // Round up to whole characters
   return static_cast<uint8_t>(std::min<uint32_t>(length, 255));
+}
+
+namespace {
+
+/// Line break in a Nextion text, as the firmware writes it; the display stores it as CR LF, also 2 bytes
+constexpr const char *LINE_BREAK = "\\r";
+constexpr size_t LINE_BREAK_LENGTH = 2;
+/// Ends a text cut by wrap_text_to_width()
+constexpr const char *ELLIPSIS = "...";
+constexpr size_t ELLIPSIS_LENGTH = 3;
+
+/**
+ * @brief Reads the character at @p pos.
+ *
+ * @param code_point Set to its code point; 0 for an invalid byte or a character beyond the Basic Multilingual Plane.
+ * @return Its length in bytes (1 for an invalid byte).
+ */
+size_t read_character(const std::string &text, size_t pos, uint32_t &code_point) {
+  const size_t sequence_length = utf8_sequence_length(text, pos);
+  code_point =
+      (sequence_length >= 1 && sequence_length <= 3) ? decode_nextion_icon_utf8(text.data() + pos, sequence_length) : 0;
+  return (sequence_length > 0) ? sequence_length : 1;
+}
+
+/// @brief Gets the advance of a character in font-00, in pixels.
+uint8_t font00_advance(uint32_t code_point) {
+  for (const font_widths::AdvanceRange &range : font_widths::ADVANCE_RANGES) {
+    const uint32_t offset = code_point - range.first;  // Wraps around for code points below the range
+    if (offset < range.count) {
+      const uint8_t value = (range.advances[offset / 2] >> ((offset % 2) * 4)) & 0x0F;
+      if (value != 0) {
+        return font_widths::ADVANCE_BASE + value;
+      }  // if (in the font)
+      break;  // Lacking in the font: as any other character
+    }  // if (in range)
+  }  // for each range
+  return is_wide_code_point(code_point) ? font_widths::WIDE_ADVANCE : font_widths::OTHER_ADVANCE;
+}
+
+/// @brief Gets the advance of a character in the Sarasa font of @p font_height pixels, rounded up.
+uint32_t character_advance(uint32_t code_point, uint8_t font_height) {
+  const uint32_t advance = font00_advance(code_point);
+  if (font_height == font_widths::FONT_HEIGHT) {
+    return advance;
+  }  // if (font-00)
+  return (advance * font_height + font_widths::FONT_HEIGHT - 1) / font_widths::FONT_HEIGHT;
+}
+
+/// @brief Gets the width of the bytes of @p text from @p from to @p to, in pixels.
+uint32_t text_advance(const std::string &text, size_t from, size_t to, uint8_t font_height) {
+  uint32_t width = 0;
+  uint32_t code_point = 0;
+  while (from < to) {
+    from += read_character(text, from, code_point);
+    width += character_advance(code_point, font_height);
+  }  // while from
+  return width;
+}
+
+/// @brief Tells whether a character is a combining mark, drawn over or under the letter before it.
+bool is_combining_mark(uint32_t code_point) {
+  return (code_point >= 0x0300 && code_point <= 0x036F) ||  // Combining Diacritical Marks (decomposed accents)
+         (code_point >= 0x0591 && code_point <= 0x05C7) ||  // Hebrew points
+         (code_point >= 0x064B && code_point <= 0x065F) ||  // Arabic vowel marks
+         code_point == 0x0E31 || (code_point >= 0x0E34 && code_point <= 0x0E3A) ||  // Thai vowels
+         (code_point >= 0x0E47 && code_point <= 0x0E4E) ||                          // Thai tone marks
+         (code_point >= 0x1DC0 && code_point <= 0x1DFF);  // Combining Diacritical Marks Supplement
+}
+
+/// @brief Tells whether a character is a letter or a digit that a hyphen may split a word after (not a wide one).
+bool is_word_letter(uint32_t code_point) {
+  if (code_point < 0x80) {
+    return std::isalnum(static_cast<unsigned char>(code_point)) != 0;
+  }  // if (ASCII)
+  return code_point >= 0xC0 && !is_wide_code_point(code_point);
+}
+
+/// @brief Tells whether a word is a separator between two words, as in "Bedroom - Ceiling" or "Kitchen / Lights".
+bool is_separator(const std::string &text, size_t from, size_t length) {
+  return text.compare(from, length, "-") == 0 || text.compare(from, length, "/") == 0 ||
+         text.compare(from, length, "\u2013") == 0 || text.compare(from, length, "\u2014") == 0;  // En, em dash
+}
+
+/// @brief Builds the wrapped text of wrap_text_to_width(), a word after the other.
+class TextWrapper {
+ public:
+  TextWrapper(const std::string &text, uint16_t max_width, uint8_t max_lines, size_t max_bytes, uint8_t font_height)
+      : text_(text),
+        max_width_(max_width),
+        max_lines_(max_lines),
+        byte_limit_((max_bytes > 0) ? max_bytes : SIZE_MAX),
+        font_height_(font_height),
+        space_width_(character_advance(' ', font_height)),
+        hyphen_width_(character_advance('-', font_height)) {}
+
+  /// Starts a new line; false when the field takes no more lines (keeping room for the ellipsis after a break)
+  bool new_line() {
+    if ((this->max_lines_ > 0 && this->line_count_ >= this->max_lines_) ||
+        this->out_.size() + LINE_BREAK_LENGTH + ELLIPSIS_LENGTH > this->byte_limit_) {
+      return false;
+    }  // if (no more lines)
+    this->out_ += LINE_BREAK;
+    this->line_start_ = this->out_.size();
+    this->line_width_ = 0;
+    ++this->line_count_;
+    return true;
+  }
+
+  /// Places the word of @p length bytes at @p from; false when the field is full
+  bool place_word(size_t from, size_t length, uint32_t width) {
+    const bool line_empty = this->out_.size() == this->line_start_;
+    if (this->line_width_ + (line_empty ? 0 : this->space_width_) + width <= this->max_width_) {
+      return this->append(from, length, width, !line_empty);
+    }  // if (fits the line)
+    if (width <= this->max_width_) {
+      return this->new_line() && this->append(from, length, width, false);
+    }  // if (fits a line)
+
+    // Wider than a line: from a line of its own, broken where it reaches the edge, with a hyphen between two
+    // letters (not between wide characters, as CJK, which break without one)
+    if (!line_empty && !this->new_line()) {
+      return false;
+    }  // if (no line of its own)
+    const size_t end = from + length;
+    uint32_t code_point = 0;
+    size_t char_length = read_character(this->text_, from, code_point);
+    bool previous_letter = false;
+    while (from < end) {
+      const uint32_t advance = character_advance(code_point, this->font_height_);
+      const bool letter = is_word_letter(code_point);
+      uint32_t next_code_point = 0;
+      const size_t next_length =
+          (from + char_length < end) ? read_character(this->text_, from + char_length, next_code_point) : 0;
+      // Room for the hyphen a break after this character would take
+      const uint32_t hyphen_room = (letter && is_word_letter(next_code_point)) ? this->hyphen_width_ : 0;
+      // A combining mark stays on the line of the letter it belongs to
+      if (this->out_.size() != this->line_start_ && !is_combining_mark(code_point) &&
+          this->line_width_ + advance + hyphen_room > this->max_width_) {
+        if (previous_letter && letter && this->can_add_line(1)) {
+          this->out_ += '-';  // Its room was kept when the previous letter was placed
+        }  // if (between two letters)
+        if (!this->new_line()) {
+          return false;
+        }  // if (no more lines)
+      }  // if (character does not fit)
+      if (!this->append(from, char_length, advance, false)) {
+        return false;
+      }  // if (no more bytes)
+      previous_letter = letter;
+      from += char_length;
+      char_length = next_length;
+      code_point = next_code_point;
+    }  // while (in the word)
+    return true;
+  }
+
+  /// Places a separator and the word after it: the separator is dropped when a line break separates them
+  bool place_separated(size_t separator_from, size_t separator_length, uint32_t separator_width, size_t from,
+                       size_t length, uint32_t width) {
+    const uint32_t width_with_both = this->line_width_ + 2 * this->space_width_ + separator_width + width;
+    if (width_with_both <= this->max_width_) {
+      if (!this->append(separator_from, separator_length, separator_width, true)) {
+        return false;
+      }  // if (no more bytes)
+    } else if (!this->new_line()) {
+      return false;
+    }  // if (both fit the line)
+    return this->place_word(from, length, width);
+  }
+
+  bool line_empty() const { return this->out_.size() == this->line_start_; }
+
+  /// The wrapped text; when @p cut, its last line ends with the ellipsis, within the width and bytes of the field
+  std::string finish(bool cut) {
+    if (!cut) {
+      return std::move(this->out_);
+    }  // if (whole text)
+    if (this->byte_limit_ < ELLIPSIS_LENGTH) {
+      return "";  // Not even the ellipsis fits
+    }  // if (no room for the ellipsis)
+    const uint32_t ellipsis_width = ELLIPSIS_LENGTH * character_advance('.', this->font_height_);
+    while (this->out_.size() > this->line_start_ &&
+           (this->out_.back() == ' ' || this->out_.size() + ELLIPSIS_LENGTH > this->byte_limit_ ||
+            text_advance(this->out_, this->line_start_, this->out_.size(), this->font_height_) + ellipsis_width >
+                this->max_width_)) {
+      pop_character(this->out_);
+    }  // while (ellipsis does not fit)
+    this->out_ += ELLIPSIS;
+    return std::move(this->out_);
+  }
+
+ private:
+  /// Tells whether a line break, after @p extra_bytes more, still leaves room for the ellipsis
+  bool can_add_line(size_t extra_bytes) const {
+    return (this->max_lines_ == 0 || this->line_count_ < this->max_lines_) &&
+           this->out_.size() + extra_bytes + LINE_BREAK_LENGTH + ELLIPSIS_LENGTH <= this->byte_limit_;
+  }
+
+  /// Appends @p length bytes of the text at @p from, after a space when @p with_space; false when they do not fit
+  bool append(size_t from, size_t length, uint32_t width, bool with_space) {
+    if (this->out_.size() + length + (with_space ? 1 : 0) > this->byte_limit_) {
+      return false;
+    }  // if (no more bytes)
+    if (with_space) {
+      this->out_ += ' ';
+      this->line_width_ += this->space_width_;
+    }  // if (with_space)
+    this->out_.append(this->text_, from, length);
+    this->line_width_ += width;
+    return true;
+  }
+
+  /// Removes the last character of @p text, with all its UTF-8 bytes
+  static void pop_character(std::string &text) {
+    size_t length = text.size();
+    while (length > 0 && (static_cast<uint8_t>(text[--length]) & 0xC0) == 0x80) {
+    }  // while (continuation byte)
+    text.resize(length);
+  }
+
+  const std::string &text_;
+  const uint16_t max_width_;
+  const uint8_t max_lines_;
+  const size_t byte_limit_;
+  const uint8_t font_height_;
+  const uint32_t space_width_;
+  const uint32_t hyphen_width_;
+  std::string out_;
+  size_t line_start_{0};    ///< Where the current line starts in out_
+  uint32_t line_width_{0};  ///< Width of the current line, in pixels
+  uint8_t line_count_{1};
+};
+
+}  // namespace
+
+uint32_t text_width(const std::string &text, uint8_t font_height) {
+  return text_advance(text, 0, text.size(), font_height);
+}
+
+std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint8_t max_lines, size_t max_bytes,
+                               uint8_t font_height) {
+  // Safety check for overly long text
+  if (text.length() > 1000) {
+    return "ERROR: Text too long";
+  }
+
+  TextWrapper wrapper(text, max_width, max_lines, max_bytes, font_height);
+  size_t pending_breaks = 0;    // Line breaks from the text, written before the next word
+  size_t separator_from = 0;    // A separator (" - ", " / ") waiting for the next word
+  size_t separator_length = 0;  // 0 when none waits
+  uint32_t separator_width = 0;
+  bool placed = true;
+  size_t pos = 0;
+  while (placed && pos < text.size()) {
+    if (text.compare(pos, LINE_BREAK_LENGTH, LINE_BREAK) == 0) {
+      ++pending_breaks;  // A line break already in the text, which separates the words too
+      separator_length = 0;
+      pos += LINE_BREAK_LENGTH;
+      continue;
+    }  // if (line break)
+    if (text[pos] == ' ') {
+      ++pos;  // Spaces between words are written with the words
+      continue;
+    }  // if (space)
+
+    // The next word: up to a space, a line break or the end of the text
+    const size_t from = pos;
+    while (pos < text.size() && text[pos] != ' ' && text.compare(pos, LINE_BREAK_LENGTH, LINE_BREAK) != 0) {
+      ++pos;
+    }  // while (in the word)
+    const size_t length = pos - from;
+    const uint32_t width = text_advance(text, from, pos, font_height);
+
+    for (; placed && pending_breaks > 0; --pending_breaks) {
+      placed = wrapper.new_line();
+    }  // for each line break waiting
+    if (!placed) {
+      break;
+    } else if (separator_length == 0 && is_separator(text, from, length) && !wrapper.line_empty()) {
+      separator_from = from;  // Waits for the next word
+      separator_length = length;
+      separator_width = width;
+    } else if (separator_length > 0) {
+      placed = wrapper.place_separated(separator_from, separator_length, separator_width, from, length, width);
+      separator_length = 0;
+    } else {
+      placed = wrapper.place_word(from, length, width);
+    }  // if (separator)
+  }  // while pos
+  if (placed && separator_length > 0) {
+    placed = wrapper.place_word(separator_from, separator_length, separator_width);  // At the end of the text
+  }  // if (separator waiting)
+  return wrapper.finish(!placed);
 }
 
 }  // namespace esphome::nspanel_easy
