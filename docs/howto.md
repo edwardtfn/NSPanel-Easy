@@ -133,7 +133,7 @@ The display shows the upload progress and restarts when done. Do not power off t
 If the upload does not start (for example, when automatic upload is disabled), start it manually:
 
 1. Go to **Settings** > **Devices & services** > **ESPHome** and select your panel.
-2. Under **Configuration**, press **Update TFT display**.
+2. Under **Configuration**, press **Display update**.
 
 ### Update Blueprint
 

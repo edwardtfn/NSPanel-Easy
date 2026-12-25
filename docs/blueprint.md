@@ -548,7 +548,7 @@ If this happens, try to increase this delay as that may help.
 
 ### Nextion TFT File Folder (Optional)
 
-Specify the path to the folder containing the Nextion TFT file. This is to be used together with the option nextion_upload_tft on the "Update TFT Display - Model" option on the device's page.
+Specify the path to the folder containing the Nextion TFT file. This is to be used together with the option nextion_upload_tft on the "Display model" option on the device's page.
 
 ## Example Screenshots
 

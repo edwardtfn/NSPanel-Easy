@@ -95,7 +95,7 @@ body:
         - **Boot Issues**: If the problem occurs during boot, capture the logs from the start of your device to a minute or two after the boot completes.
             Look for errors or unusual messages during this period.
 
-        - **TFT File Update Issues**: For problems related to TFT file updates, include logs from the moment you press the **Update TFT Display** button until a few seconds after the device restarts.
+        - **TFT File Update Issues**: For problems related to TFT file updates, include logs from the moment you press the **Display update** button until a few seconds after the device restarts.
             Pay attention to any error messages or warnings during the update process.
 
         - **Other Issues**: For other types of problems, include logs that encompass the issue's onset and continue for a short duration thereafter. This will help in pinpointing the exact moment and nature of the issue.

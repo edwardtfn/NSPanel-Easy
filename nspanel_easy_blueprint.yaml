@@ -13629,7 +13629,7 @@ actions:
                                         The update will start approximately {{ (nspanel_event.upload_tft_wait_ms | int / 1000) | round(0) | int }} seconds after boot.
                                         {%- endif -%}
 
-                                        You can also press "**Update TFT Display**" on the [device page](/config/devices/device/{{ nspanel_deviceid }})
+                                        You can also press "**Display update**" on the [device page](/config/devices/device/{{ nspanel_deviceid }})
                                         to start the update immediately.
 
                                         If this message persists after the update completes,
@@ -13653,9 +13653,9 @@ actions:
 
                                     1. Navigate to the [device page](/config/devices/device/{{ nspanel_deviceid }}).
 
-                                    2. In the "**Configuration**" section, find the option labeled "**Update TFT Display - Model**".
+                                    2. In the "**Configuration**" section, find the option labeled "**Display model**".
 
-                                    3. Click "**Update TFT Display**" to initiate the update process.
+                                    3. Click "**Display update**" to initiate the update process.
 
                                     4. Please wait patiently until your panel restarts, indicating the update is complete.
 

@@ -344,8 +344,8 @@ The display file (TFT) needs to be updated to match the new firmware:
 
 1. In Home Assistant, go to your panel's **device page**
    (under **Settings** → **Devices & services** → **ESPHome** → *your panel*).
-2. Select the correct **Display Model** for your panel (EU, US, or US Landscape).
-3. Press the **Update TFT display** button.
+2. Select the correct **Display model** for your panel (EU, US, or US Landscape).
+3. Press the **Display update** button.
 4. Wait for the transfer to complete (usually 10–20 minutes).
 
 > [!TIP]
