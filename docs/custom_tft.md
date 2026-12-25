@@ -95,7 +95,7 @@ substitutions:
 
 Keep `${version}` as it is: the firmware fills in its own version, so it always gets the TFT files built for it.
 
-Install the firmware, then press **Update TFT display** on the device page in Home Assistant
+Install the firmware, then press **Display update** on the device page in Home Assistant
 (or wait for the automatic TFT update, when your TFT version differs from the firmware's).
 
 ## New releases
@@ -104,7 +104,7 @@ Once a day, the workflow checks for a new NSPanel Easy release and builds it wit
 so the TFT files are usually ready before you update the firmware.
 
 If you update the firmware before they are built, the TFT update fails and the panel keeps its current TFT.
-[Build it by hand](#building-by-hand), then press **Update TFT display**.
+[Build it by hand](#building-by-hand), then press **Display update**.
 
 Your fork keeps the TFT files of the 3 newest releases (`custom-v...` tags); older ones are removed.
 
@@ -127,7 +127,7 @@ A release built by hand is always rebuilt, even when its TFT files exist already
 ## Going back to the official TFT
 
 Remove `nextion_update_base_url` from your substitutions, install the firmware,
-and press **Update TFT display**.
+and press **Display update**.
 
 ## Troubleshooting
 

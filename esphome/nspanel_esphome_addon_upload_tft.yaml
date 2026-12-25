@@ -28,7 +28,7 @@ substitutions:
         # Usage: Essential for applying custom TFT designs or updates, especially when direct repository access is unavailable.
         #
         # Parameters:
-        # - `url` (string): URL for the TFT file. If "default" or empty, uses the URL from "Update TFT - Display Model" in Home Assistant settings.
+        # - `url` (string): URL for the TFT file. If "default" or empty, uses the URL from "Display model" in Home Assistant settings.
         #
         # Example:
         # service: esphome.<your_panel_name>_upload_tft
@@ -99,9 +99,9 @@ esphome:
     - -D NSPANEL_EASY_ADDON_UPLOAD_TFT_AUTOMATICALLY=${1 if upload_tft_automatically else 0}
 
 button:
-  ##### UPDATE TFT DISPLAY #####
+  ##### DISPLAY UPDATE #####
   - id: tft_update
-    name: Update TFT display
+    name: Display update
     platform: template
     icon: mdi:file-sync
     entity_category: config
@@ -217,11 +217,11 @@ script:
               if (below_min_version) {
                 ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT v${min_tft_version} is required, but the display reports '%s' after "
                                               "the automatic uploads for this firmware version; check that the TFT "
-                                              "URL serves this version, then press 'Update TFT display'",
+                                              "URL serves this version, then press 'Display update'",
                                               version_tft->state.c_str());
               } else {
                 ESP_LOGW("${TAG_UPLOAD_TFT}", "TFT version '%s' differs from the firmware, but it was already "
-                                              "uploaded for this firmware version; press 'Update TFT display' to "
+                                              "uploaded for this firmware version; press 'Display update' to "
                                               "upload it again", version_tft->state.c_str());
               }  // if (below_min_version)
               return;
@@ -229,7 +229,7 @@ script:
             // An upload that is not counted could restart the panel in a loop
             if (!tft_auto_upload_register("${version}", false)) {
               ESP_LOGE("${TAG_UPLOAD_TFT}", "TFT upload not started: its attempt could not be stored; "
-                                            "press 'Update TFT display' to upload it");
+                                            "press 'Display update' to upload it");
               return;
             }  // if (attempt not stored)
 

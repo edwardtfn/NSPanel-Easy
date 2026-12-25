@@ -168,7 +168,7 @@ def panel_section(repo, pr, tft_from_artifact, tft_build):
         "",
         "   If your YAML sets `nextion_update_url`, remove it while testing.",
         f"{step}. Install the firmware.",
-        f"{step + 1}. When the panel is back online, press **Update TFT display** on its device page in Home Assistant.",
+        f"{step + 1}. When the panel is back online, press **Display update** on its device page in Home Assistant.",
     ]
     return lines
 
@@ -242,7 +242,7 @@ def write_comment(repo, pr, parts, tft_build):
         "<details><summary>Newer commits, and going back to the release</summary>", "",
         "- **Newer commits:** wait 5 minutes after the push, then install the firmware again"
         + (" (download the TFT files again first)" if tft_from_artifact else "")
-        + ", press **Update TFT display** and re-import the Blueprint, for the parts you are testing.",
+        + ", press **Display update** and re-import the Blueprint, for the parts you are testing.",
         f"- **Going back:** follow [Going back to a release]({docs_url}/different_version.md#going-back-to-a-release). "
         f"For the Blueprint, just [import the one of the latest release]({blueprint_import_url(repo, 'refs/tags/latest')}).",
         "",

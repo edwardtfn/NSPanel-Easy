@@ -299,7 +299,7 @@ the original Sonoff firmware (which uses a different baud rate than NSPanel Easy
 
 Once the baud rate is detected, the firmware checks the TFT version. If the version
 does not match what the firmware expects, auto-upload can start automatically when
-`upload_tft_automatically: true` and a valid non-blank **Display Model** is selected.
+`upload_tft_automatically: true` and a valid non-blank **Display model** is selected.
 The TFT transfer typically takes 10–20 minutes, and you can follow progress in ESPHome logs.
 
 > [!TIP]
@@ -389,11 +389,11 @@ Make sure to select and upload the correct TFT file corresponding to your specif
 ### Select the right file
 
 Open the device's page under [ESPHome integration's page](https://my.home-assistant.io/redirect/integration/?domain=esphome)
-and look for **Update TFT display** and **Display Model** under the **Configuration** area.
+and look for **Display update** and **Display model** under the **Configuration** area.
 
 ![image](pics/ha_device_configuration_tft_upload_controls.png)
 
-Expand the **Display Model** control and find the model that better fits your panel:
+Expand the **Display model** control and find the model that better fits your panel:
 
 ![image](pics/ha_device_configuration_tft_upload_model.png)
 
@@ -413,7 +413,7 @@ The options are:
 
 ### Uploading to Nextion
 
-Once the right model is selected, please press the button **Update TFT display**.
+Once the right model is selected, please press the button **Display update**.
 
 In a few seconds your display should start transferring the file correspondent to the selected model.
 The transfer screen shows a progress bar with a percentage counter with a black background.
@@ -609,7 +609,7 @@ substitutions:
 ```
 
 **`upload_tft`** — triggers a TFT file upload from a specified URL. Not needed if you rely
-on the "Update TFT display" button in Home Assistant or automatic upload on boot, which cover
+on the "Display update" button in Home Assistant or automatic upload on boot, which cover
 all standard workflows.
 
 **`wake_up`** — wakes the display from sleep and optionally resets the sleep and dimming

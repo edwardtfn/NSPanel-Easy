@@ -209,14 +209,14 @@ https://raw.githubusercontent.com/edwardtfn/NSPanel-Easy/v<version>/hmi/nspanel_
 ```
 
 Where `<version>` is the firmware version and `<model>` is `landscape`, `portrait` or `blank`, according to the model
-selected in the **Update TFT - Display Model** setting.
+selected in the **Display model** setting.
 
 The download happens only when one of the following occurs:
 
 - **Automatic update:** about 65 seconds after the display is ready at boot, when the TFT on the display is older than the version required by
   the firmware. This typically happens once, right after a firmware update. It can be disabled with
   `upload_tft_automatically: false`.
-- **Manual update:** when the **Update TFT display** button is pressed in Home Assistant.
+- **Manual update:** when the **Display update** button is pressed in Home Assistant.
 - **Action call:** when the `upload_tft` action is called (only available when `include_action_upload_tft: true`).
 - **Baud rate scan:** when the **Scan baud rate** button finds a working baud rate (only available when
   `include_button_scan_baud_rate: true`).

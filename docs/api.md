@@ -788,7 +788,7 @@ It's particularly useful for applying custom interface designs or updates when d
 **Parameters:**
 
 - `url` (string): The URL for downloading the TFT file.
-If set to "default", it utilizes the URL from the "**Update TFT - Display Model**" selection in Home Assistant (**Settings** > **Devices & Actions** > **ESPHome**).
+If set to "default", it utilizes the URL from the "**Display model**" selection in Home Assistant (**Settings** > **Devices & Actions** > **ESPHome**).
 
 **Home Assistant Example:**
 

@@ -85,7 +85,7 @@ Take note of the branch (`dev` or `main`) or version name exactly as it is publi
 > The development version is the exception: see [Using the development version (`dev`)](#using-the-development-version-dev).
 
 1. Go to your device's page under **Settings** > **Devices & services** > **ESPHome**.
-2. On the **Configuration** group, press **Update TFT display** and wait for the upload to complete. The system will automatically find the right TFT file for the ESPHome version you are running.
+2. On the **Configuration** group, press **Display update** and wait for the upload to complete. The system will automatically find the right TFT file for the ESPHome version you are running.
 
 ### For Blueprint Component
 
@@ -139,14 +139,14 @@ packages:
 The `nextion_update_base_url` substitution above makes the panel download the TFT from `dev`.
 If your YAML sets `nextion_update_url`, remove it (or leave it empty), as it takes priority over `nextion_update_base_url`
 (see [Upload TFT add-on](addon_upload_tft.md#nextion_update_url-behaviour)).
-After installing the firmware, press **Update TFT display** (see [For Nextion TFT Component](#for-nextion-tft-component)), as the automatic update keeps the TFT of the release.
+After installing the firmware, press **Display update** (see [For Nextion TFT Component](#for-nextion-tft-component)), as the automatic update keeps the TFT of the release.
 
 The TFT from `dev` has the development version number `9999.99.9`, and the automatic TFT update never replaces it.
-Press **Update TFT display** again whenever you want the newest TFT from `dev`.
+Press **Display update** again whenever you want the newest TFT from `dev`.
 
 To tell which TFT a panel runs, the **Display** line of the [status page](error_initializing.md) shows the display source the TFT was built from
 in place of the version (e.g. `dev+5f1c2a9`). With `ref_name: dev`, the firmware knows the display source it was built from too,
-so the **Firmware** line is orange (`TFT differs`) when the TFT was built from another one: then press **Update TFT display**.
+so the **Firmware** line is orange (`TFT differs`) when the TFT was built from another one: then press **Display update**.
 The TFT files on `dev` are built a few minutes after each change, so right after a change the TFT may still be the previous one.
 
 ### Blueprint
@@ -164,7 +164,7 @@ It uses the reference `pull/<number>/head` in place of `dev`, which also works f
 1. Remove the `ref_name`, `ref_url` (if added) and `nextion_update_base_url` substitutions.
 2. Set `ref:` back to `latest` (or the version you want) and install the firmware.
    If you used a fork, also set `url:` back to `https://github.com/edwardtfn/NSPanel-Easy`.
-3. Press **Update TFT display**, as the automatic update does not replace the development TFT.
+3. Press **Display update**, as the automatic update does not replace the development TFT.
 4. Install the Blueprint of the same release, as described in [For Blueprint Component](#for-blueprint-component).
    If you imported the Blueprint of a pull request, do not use **Re-import blueprint** for this: it downloads the one of the pull request again.
 

@@ -38,7 +38,7 @@ but if you are planing to customize your displays, be aware that the US version 
 #### Using the US model in landscape mode
 
 The US Landscape model is fully supported.
-Simply select **NSPanel US Landscape** from the **Update TFT display - Model** selector on your device's page in Home Assistant and upload the TFT file as usual.
+Simply select **NSPanel US Landscape** from the **Display model** selector on your device's page in Home Assistant and upload the TFT file as usual.
 This variant is purpose-built for the US panel mounted horizontally, with the physical buttons on the right side of the screen.
 
 If your panel is mounted the other way around, with the physical buttons on the left side of the screen,
