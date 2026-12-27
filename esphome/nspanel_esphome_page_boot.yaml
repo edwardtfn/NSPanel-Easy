@@ -297,15 +297,16 @@ script:
             ESP_LOGW("${TAG_PAGE_BOOT}", "  Invalid display mode: %" PRIu8, mode);
           }  // if (valid mode)
 
-          // CalVer (YYYY.M.seq, the release version) or legacy (major.minor) from older TFT files
-          const bool ver_valid = tft_ver_valid(tft_version);
-          version_tft->publish_state(ver_valid ? tft_version : "");
-          ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT version:   %s%s", tft_version.c_str(), ver_valid ? "" : " (INVALID)");
-          // Set by the build of the TFT file (7 hexadecimal characters); anything else is taken as not known
+          // Set by the build of the TFT file (7 hexadecimal characters); anything else is taken as not known.
+          // Before the version is published, as the version shown in Home Assistant uses it (#1002).
           tft_source_id = (source_id.size() == 7 and
                            std::all_of(source_id.begin(), source_id.end(), [](char c) {
                              return (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f');
                            })) ? source_id : "";
+          // CalVer (YYYY.M.seq, the release version) or legacy (major.minor) from older TFT files
+          const bool ver_valid = tft_ver_valid(tft_version);
+          version_tft->publish_state(ver_valid ? tft_version : "");
+          ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT version:   %s%s", tft_version.c_str(), ver_valid ? "" : " (INVALID)");
           if (!tft_source_id.empty()) ESP_LOGI("${TAG_PAGE_BOOT}", "  TFT source:    %s", tft_source_id.c_str());
 
           system_flags.display_settings_received = ver_valid && display_valid;
@@ -450,12 +451,9 @@ script:
 
           // Firmware: its version and the ESPHome version it was built with (#841), orange when the TFT
           // carries another one. Portrait has room for the short form only.
-          // Not built from the release (e.g. from `dev`): the version is the last release, so the commit of the
-          // source follows it, to tell which code the panel runs (#960)
-          std::string firmware = "${version}";
-          #ifdef NSPANEL_EASY_SOURCE_COMMIT
-          if (strcmp("${ref_name}", "v${version}") != 0) firmware += "+" NSPANEL_EASY_SOURCE_COMMIT;
-          #endif  // NSPANEL_EASY_SOURCE_COMMIT
+          // Not built from the release (e.g. from `dev`): the commit of the source follows the version, to tell
+          // which code the panel runs (#960). Same value as in Home Assistant (#1002).
+          const std::string &firmware = version_firmware->state;
           const std::string &tft = version_tft->state;
           bool tft_differs = !tft.empty() and tft != "${version}";
           #ifdef NSPANEL_EASY_HMI_SOURCE_ID

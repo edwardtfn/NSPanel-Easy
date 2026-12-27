@@ -72,9 +72,13 @@ script:
     then:
       - lambda: |-
           firmware_api_version = "${api_version}";
-      - text_sensor.template.publish:
-          id: version_firmware
-          state: ${version}
+          // Not built from the release (e.g. from `dev`): the version is the last release, so the commit of the
+          // source follows it, to tell which code the panel runs (#960, #1002)
+          std::string firmware = "${version}";
+          #ifdef NSPANEL_EASY_SOURCE_COMMIT
+          if (strcmp("${ref_name}", "v${version}") != 0) firmware += "+" NSPANEL_EASY_SOURCE_COMMIT;
+          #endif  // NSPANEL_EASY_SOURCE_COMMIT
+          version_firmware->publish_state(firmware);
 
   - id: check_versions
     mode: restart
@@ -220,6 +224,8 @@ text_sensor:
     update_interval: never
     # Holds the NSPanel Easy firmware version (${version}), not the version of
     # the ESPHome framework used to compile it. See issue #386.
+    # When not built from a release, the source commit follows it (e.g. "2026.12.0+3021766"), as on the status page.
+    # For display only: compare versions with ${version}.
     # Published by boot_early_routines during boot sequence.
 
   - id: version_blueprint
@@ -238,18 +244,31 @@ text_sensor:
             blueprint_status_flags.version = (calver_gte(x, "${min_blueprint_version}"));
             check_versions->execute(!blueprint_status_flags.version || version_tft->state.empty());
 
+  # Version reported by the TFT, used by the version checks. Home Assistant gets it from `version_tft_shown`.
   - id: version_tft
+    platform: template
+    internal: true
+    update_interval: never
+    on_value:
+      then:
+        - lambda: |-
+            ESP_LOGI("${TAG_VERSIONING}", "TFT version: %s", x.c_str());
+            // A development TFT carries no release version: show the display source it was built from (#1002)
+            const bool show_source = (x == "${TFT_VERSION_DEV}" and !tft_source_id.empty());
+            version_tft_shown->publish_state(show_source ? "dev+" + tft_source_id : x);
+            check_versions->execute(!blueprint_status_flags.version || x.empty());
+    # Initial state is empty.
+    # Published by nspanel_esphome_page_boot when the TFT version is received from the display.
+
+  # TFT version for Home Assistant, as on the status page (e.g. "dev+5f1c2a9" for a TFT built from `dev`).
+  # For display only: compare versions with `version_tft`.
+  - id: version_tft_shown
     name: "Version - TFT"
     platform: template
     entity_category: diagnostic
     icon: mdi:tag-text-outline
     internal: false
     update_interval: never
-    on_value:
-      then:
-        - lambda: |-
-            ESP_LOGI("${TAG_VERSIONING}", "TFT version: %s", x.c_str());
-            check_versions->execute(!blueprint_status_flags.version || x.empty());
     # Initial state is empty, which HA renders as unavailable.
-    # Published by nspanel_esphome_page_boot when the TFT version is received from the display.
+    # Published by version_tft.
 ...

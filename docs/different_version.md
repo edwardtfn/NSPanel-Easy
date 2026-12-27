@@ -149,6 +149,9 @@ in place of the version (e.g. `dev+5f1c2a9`). With `ref_name: dev`, the firmware
 so the **Firmware** line is orange (`TFT differs`) when the TFT was built from another one: then press **Display update**.
 The TFT files on `dev` are built a few minutes after each change, so right after a change the TFT may still be the previous one.
 
+In Home Assistant, the diagnostic sensors **Version - Firmware** and **Version - TFT** of the panel show the same values as the status page.
+The firmware version in the device information of Home Assistant keeps the plain version number (e.g. `2026.12.0`), as the Blueprint uses it to check the compatibility.
+
 ### Blueprint
 
 Use the Blueprint from the `dev` branch, as described in [For Blueprint Component](#for-blueprint-component).
