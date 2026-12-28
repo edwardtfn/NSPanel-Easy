@@ -157,6 +157,8 @@ def panel_section(repo, pr, tft_from_artifact, tft_build):
         "   ```yaml",
         "   substitutions:",
         f"     ref_name: {ref}",
+        # The external component comes from `ref_url`: also set, so a fork's own `ref_url` cannot point it elsewhere
+        f"     ref_url: https://github.com/{repo}",
         f"     nextion_update_base_url: {base_url}",
         "",
         "   packages:",
@@ -255,14 +257,20 @@ def write_comment(repo, pr, parts, tft_build):
 
 def main():
     parser = argparse.ArgumentParser(description="Write the instructions to test a pull request.")
-    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--find-only", action="store_true", help="Only find the PR, and write its number to the outputs")
     args = parser.parse_args()
+    if not args.find_only and args.output_dir is None:
+        parser.error("--output-dir is required without --find-only")
     repo = os.environ["GITHUB_REPOSITORY"]
 
     outputs = {"found": "false"}
     pr = find_pr(repo)
     if pr is None:
         print("No open PR: nothing to do")
+    elif args.find_only:
+        print(f"PR #{pr['number']}")
+        outputs = {"found": "true", "pr_number": str(pr["number"])}
     else:
         parts = changed_parts(repo, pr["number"])
         print(f"PR #{pr['number']} changes: {', '.join(parts) or 'nothing to test on a panel'}")
