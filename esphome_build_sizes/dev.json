@@ -1,5 +1,5 @@
 {
-  "commit": "d89462b3fb943908410042f17444e4ac550f4b8c",
+  "commit": "236fad8155ae8ae4108cace186eab26f2659de89",
   "builds": {
     "Basic (Arduino)": {
       "flash_used": 1192304,
@@ -27,7 +27,7 @@
       "ram_used": 67087
     },
     "Climate Cool + Bluetooth Proxy": {
-      "flash_used": 1651568,
+      "flash_used": 1651552,
       "flash_total": 1835008,
       "ram_used": 91167
     },
@@ -47,7 +47,7 @@
       "ram_used": 67255
     },
     "Climate PID Dual": {
-      "flash_used": 1237040,
+      "flash_used": 1237056,
       "flash_total": 1835008,
       "ram_used": 68879
     },
@@ -62,7 +62,7 @@
       "ram_used": 59220
     },
     "Cover": {
-      "flash_used": 1202816,
+      "flash_used": 1202832,
       "flash_total": 1835008,
       "ram_used": 67047
     },
@@ -72,17 +72,17 @@
       "ram_used": 69151
     },
     "Display as a Light": {
-      "flash_used": 1206640,
+      "flash_used": 1206656,
       "flash_total": 1835008,
       "ram_used": 66303
     },
     "ESPectre": {
-      "flash_used": 1299248,
+      "flash_used": 1299264,
       "flash_total": 1835008,
       "ram_used": 67775
     },
     "NSPanel Easy - Pre-built": {
-      "flash_used": 1568928,
+      "flash_used": 1568944,
       "flash_total": 1835008,
       "ram_used": 86237
     },
@@ -92,7 +92,7 @@
       "ram_used": 63559
     },
     "Wall Display - Pre-built": {
-      "flash_used": 1592048,
+      "flash_used": 1592032,
       "flash_total": 1835008,
       "ram_used": 87197
     }
