@@ -30,22 +30,51 @@ on:
 
 permissions: {}
 
-concurrency:
-  # Serialize per PR branch, so two runs cannot both create the comment. Each run reads the current state of the PR,
-  # so it does not matter which one is last.
-  group: >-
-    pr-testing-comment-${{ inputs.pr_number
-    || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
-  cancel-in-progress: false
-
 jobs:
-  comment:
-    name: Post testing instructions
+  find:
+    name: Find the pull request
     # Only the runs of PRs, whatever their result: a failed check does not change how to test the PR
     if: >-
       github.event_name == 'workflow_dispatch'
       || (github.event.workflow_run.event == 'pull_request'
       && contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read       # Check out the scripts
+      pull-requests: read  # Find the PR
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      pr_number: ${{ steps.find.outputs.pr_number }}
+    steps:
+      # Default branch only, never the PR
+      - name: Checkout scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Find the PR
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Only when run by hand: workflow_run does not give the PR of a fork, so the PR is found by its branch
+          PR_NUMBER: ${{ inputs.pr_number }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: python3 .github/scripts/pr_testing_instructions.py --find-only
+
+  comment:
+    name: Post testing instructions
+    needs: find
+    if: needs.find.outputs.found == 'true'
+    # One queue per PR, whatever started the run (by hand, with its number, or by a workflow, with its branch), so two
+    # runs cannot both create the comment. Each run reads the current state of the PR, so it does not matter which one
+    # is last.
+    concurrency:
+      group: pr-testing-comment-${{ needs.find.outputs.pr_number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -65,10 +94,7 @@ jobs:
         id: instructions
         env:
           GH_TOKEN: ${{ github.token }}
-          # Only when run by hand: workflow_run does not give the PR of a fork, so the PR is found by its branch
-          PR_NUMBER: ${{ inputs.pr_number }}
-          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ needs.find.outputs.pr_number }}
         run: python3 .github/scripts/pr_testing_instructions.py --output-dir "$RUNNER_TEMP/testing"
 
       - name: Post or update the comment
