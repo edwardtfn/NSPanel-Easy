@@ -92,8 +92,8 @@ script:
           ESP_LOGV("${TAG_VERSIONING}", "  is_device_ready_for_tasks: %s", YESNO(is_device_ready_for_tasks()));
           ESP_LOGV("${TAG_VERSIONING}", "  Versions:");
           ESP_LOGV("${TAG_VERSIONING}", "    Blueprint: %s", version_blueprint->state.c_str());
-          ESP_LOGV("${TAG_VERSIONING}", "    ESPHome: ${version}");
-          ESP_LOGV("${TAG_VERSIONING}", "    TFT: %s", version_tft->state.c_str());
+          ESP_LOGV("${TAG_VERSIONING}", "    ESPHome: %s", version_firmware->state.c_str());
+          ESP_LOGV("${TAG_VERSIONING}", "    TFT: %s", version_tft_shown->state.c_str());
           if (reset_flag) system_flags.version_check_ok = false;
           if (system_flags.version_check_ok) {
             ESP_LOGD("${TAG_VERSIONING}", "VERSION_CHECK_OK is already set");
@@ -107,10 +107,11 @@ script:
       - script.execute: wait_for_versions
       - script.wait: wait_for_versions
       - lambda: |-
+          // With the build of a development version, as on the status page and in Home Assistant (#1004)
           ESP_LOGD("${TAG_VERSIONING}", "Versions:");
           ESP_LOGD("${TAG_VERSIONING}", "  Blueprint: %s", version_blueprint->state.c_str());
-          ESP_LOGD("${TAG_VERSIONING}", "  ESPHome:   ${version}");
-          ESP_LOGD("${TAG_VERSIONING}", "  TFT:       %s", version_tft->state.c_str());
+          ESP_LOGD("${TAG_VERSIONING}", "  ESPHome:   %s", version_firmware->state.c_str());
+          ESP_LOGD("${TAG_VERSIONING}", "  TFT:       %s", version_tft_shown->state.c_str());
           system_flags.version_check_ok = true;
           if (!calver_gte(version_blueprint->state, "${min_blueprint_version}")) {
             ESP_LOGW("${TAG_VERSIONING}", "Blueprint version mismatch!");
@@ -252,10 +253,10 @@ text_sensor:
     on_value:
       then:
         - lambda: |-
-            ESP_LOGI("${TAG_VERSIONING}", "TFT version: %s", x.c_str());
             // A development TFT carries no release version: show the display source it was built from (#1002)
             const bool show_source = (x == "${TFT_VERSION_DEV}" and !tft_source_id.empty());
             version_tft_shown->publish_state(show_source ? "dev+" + tft_source_id : x);
+            ESP_LOGI("${TAG_VERSIONING}", "TFT version: %s", version_tft_shown->state.c_str());
             check_versions->execute(!blueprint_status_flags.version || x.empty());
     # Initial state is empty.
     # Published by nspanel_esphome_page_boot when the TFT version is received from the display.
