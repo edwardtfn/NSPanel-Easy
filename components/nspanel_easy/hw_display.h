@@ -52,6 +52,9 @@ extern uint8_t theme_update_start;
 inline bool theme_on_display() { return theme_display_start == display_start; }
 
 extern uint8_t brightness_current;
+/// The display is at the dimmed brightness now (dim timeout reached, or held dimmed). Not the brightness value:
+/// with the same regular and dim brightness, the display is dimmed while the value is still the regular one.
+extern bool brightness_dimmed;
 /**
  * @brief Holds the display at the dimmed brightness when timers are reset.
  *

@@ -21,6 +21,7 @@ uint8_t theme_display_start = UINT8_MAX;  // Not applied yet
 uint8_t theme_update_start = 0;
 
 uint8_t brightness_current = 100;
+bool brightness_dimmed = false;
 bool brightness_dim_hold = false;
 bool brightness_auto_hold = true;  // The panel starts booting, with the display dimmed (#485)
 bool brightness_auto_hold_armed = false;

@@ -191,6 +191,7 @@ number:
                   return (not brightness_dim_hold) and (not brightness_auto_hold) and
                          current_page_id != get_page_id("screensaver");
             then:
+              - lambda: brightness_dimmed = false;
               - script.execute:
                   id: set_brightness
                   brightness: !lambda return x;
@@ -216,7 +217,7 @@ number:
             condition:
               - lambda: |-
                   return current_page_id != get_page_id("screensaver") and
-                         brightness_current != static_cast<uint8_t>(display_brightness->state);
+                         (brightness_dimmed or brightness_dim_hold or brightness_auto_hold);
             then:
               - script.execute:
                   id: set_brightness
@@ -611,8 +612,8 @@ script:
       - lambda: |-
           // Keep the display dimmed while a hardware button holds it (see `brightness_dim_hold`), and after
           // an automatic change or while booting, until a user action (see `brightness_auto_hold`)
-          set_brightness->execute((brightness_dim_hold or brightness_auto_hold) ?
-                                  display_dim_brightness->state : display_brightness->state);
+          brightness_dimmed = brightness_dim_hold or brightness_auto_hold;
+          set_brightness->execute(brightness_dimmed ? display_dim_brightness->state : display_brightness->state);
       - delay: !lambda return (int(timeout_dim->state) *1000);
       - lambda: |-
           #ifdef NSPANEL_EASY_SUBSCRIBE
@@ -626,6 +627,7 @@ script:
                 // The boot page is the status page: shown at full brightness until it is closed
                 current_page_id != get_page_id("boot")
               ) {
+            brightness_dimmed = true;
             set_brightness->execute(display_dim_brightness->state);
           }
 
