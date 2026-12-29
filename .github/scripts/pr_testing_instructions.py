@@ -135,6 +135,14 @@ def panel_section(repo, pr, tft_from_artifact, tft_build):
                 f"1. Download the [TFT files of this PR]({tft_build['url']}) (you must be signed in to GitHub), "
                 f"built from commit {tft_build['commit']} and available until {tft_build['expires']}.",
             ]
+            if tft_build["commit"] != pr["head"]["sha"][:7]:
+                # Also normal after CI commits the HMI file it imported, as that commit starts no new build
+                lines += [
+                    f"   **Note:** the PR's latest commit is {pr['head']['sha'][:7]}. If it changed the display after "
+                    f"{tft_build['commit']}, these TFT files don't have that change yet: wait for the "
+                    f"[Build HMI](https://github.com/{repo}/actions/workflows/{HMI_WORKFLOW}) workflow to finish, "
+                    "and this comment is updated with the new files.",
+                ]
         else:
             lines += [
                 "1. Download the TFT files of this PR. **They are not available yet:** the link is added here when "
