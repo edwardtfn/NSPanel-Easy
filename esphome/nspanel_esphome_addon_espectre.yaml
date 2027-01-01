@@ -21,6 +21,8 @@ substitutions:
   espectre_wake_on_motion: false                 # true wakes the display on motion; false keeps it as a motion sensor only
   espectre_motion_relay: "0"                     # Relay (1 or 2) switched on by motion, or "0" to disable
   espectre_motion_relay_off_delay: "1min"        # Time the motion relay stays on after motion clears
+  # Warm-up of the panel after a boot with ESPectre: 1.6 K (2.9 °F), measured on three panels (#870)
+  temp_self_heating_boot: "${ '2.9' if TEMP_UNIT_IS_FAHRENHEIT else '1.6' }"
   # Internal: espectre_quiet_boot_log as a C++ bool, whether it was set as a YAML boolean or as a string
   ESPECTRE_QUIET_BOOT_LOG: "${ 'true' if (espectre_quiet_boot_log | string | lower) in ['true', 'yes', 'on', '1'] else 'false' }"
   # Internal: espectre_wake_on_motion as a C++ bool, whether it was set as a YAML boolean or as a string
