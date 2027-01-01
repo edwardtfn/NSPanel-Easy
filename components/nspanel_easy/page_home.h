@@ -214,6 +214,16 @@ void home_sub_render(const SubBinding &binding, const SubRuntime &rt, const char
  */
 void home_button_repaint();
 
+/**
+ * @brief Hide the home custom buttons that have no binding.
+ *
+ * Only a binding shows a custom button, and the vis_home mask is kept over
+ * restarts, so a button removed from the Blueprint would otherwise keep its
+ * bit, and its tile on the simple home page, forever (#1013). Runs once the
+ * bindings are loaded and the display is ready.
+ */
+void home_button_hide_unbound();
+
 /// @brief Number of decimals of a home value when the Blueprint could not tell it.
 static constexpr uint8_t HOME_VALUE_DECIMALS_UNKNOWN = UINT8_MAX;
 
