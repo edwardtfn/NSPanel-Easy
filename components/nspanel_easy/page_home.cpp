@@ -263,6 +263,29 @@ static void home_button_visibility(const char *component, bool visible) {
   }  // if (changed && is_home_page())
 }
 
+void home_button_hide_unbound() {
+  if (nextion_display == nullptr) {
+    ESP_LOGE(TAG, "Missing Nextion display pointer");
+    return;
+  }
+
+  char component[9];  // "buttonNN" + null terminator
+  for (uint8_t idx = 0; idx < HOME_BUTTON_COUNT; ++idx) {
+    snprintf(component, sizeof(component), "button%02" PRIu8, static_cast<uint8_t>(idx + 1));
+    bool bound = false;
+    for (uint16_t sub = 0; sub < sub_count; ++sub) {
+      const SubBinding &binding = sub_bindings[sub];
+      if (binding.entity[0] != '\0' && strcmp(binding.page, "home") == 0 && strcmp(binding.component, component) == 0) {
+        bound = true;
+        break;
+      }
+    }  // for each binding
+    if (!bound) {
+      home_button_visibility(component, false);
+    }  // if (!bound)
+  }  // for each custom button slot
+}
+
 /**
  * @brief Render a subscription binding onto a home custom button.
  *

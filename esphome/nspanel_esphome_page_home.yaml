@@ -234,6 +234,11 @@ script:
             disp1->send_command_printf("home.button%02d.font=%i", i, id(home_custom_buttons_font_id));
           }
 
+          #ifdef NSPANEL_EASY_SUBSCRIBE
+          // Custom buttons removed from the Blueprint keep no stale visibility (#1013)
+          home_button_hide_unbound();
+          #endif  // NSPANEL_EASY_SUBSCRIBE
+
           // Other components icons size and color
           disp1->set_component_font(hmi::home::BT_ENTITIES.name, id(home_custom_buttons_font_id));
           disp1->set_component_font(hmi::home::WIFI_ICON.name,   id(chip_font_id));
