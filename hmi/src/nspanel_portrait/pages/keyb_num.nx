@@ -1,8 +1,15 @@
 on keyb_num.load:
   dim=brightness
-  if(api==0)
+  // The panel lock keypad works without Home Assistant: the PIN is checked by ESPHome
+  if(api==0&&panel_lock==0)
   {
     page page_id.val
+  }
+  if(panel_lock!=0)
+  {
+    // Panel lock add-on: the keypad unlocks the panel. ESPHome checks the PIN, never sent to HA.
+    domain.txt="lock"
+    key.txt="unlock"
   }
   sendme
 
@@ -10,7 +17,14 @@ on b1.up:
   pin.txt+=b1.txt
 
 on bclose.up:
-  page page_id.val
+  if(panel_lock!=0)
+  {
+    // Panel lock add-on: back to the screensaver, while locked
+    page screensaver
+  }else
+  {
+    page page_id.val
+  }
 
 on b2.up:
   pin.txt+=b2.txt

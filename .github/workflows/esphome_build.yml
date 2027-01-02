@@ -80,7 +80,7 @@ jobs:
         if: >-
           github.event_name == 'pull_request'
           || (github.event_name == 'push' && steps.sizes_commit.outputs.commit != '')
-        uses: step-security/changed-files@v47.0.5
+        uses: step-security/changed-files@v47.0.6
         with:
           base_sha: ${{ steps.sizes_commit.outputs.commit }}
           files: |
@@ -176,7 +176,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Build firmware
-        uses: esphome/build-action@v8.1.0
+        uses: esphome/build-action@v8.2.0
         with:
           yaml-file: ${{ matrix.firmware.yaml-file }}
           substitutions: |
@@ -213,8 +213,15 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/esp-idf-size"
           "$RUNNER_TEMP/esp-idf-size/bin/pip" install --quiet -r .github/requirements-esp-idf-size.txt
-          "$RUNNER_TEMP/esp-idf-size/bin/python" .github/scripts/esphome_size_breakdown.py --name "$BUILD_NAME" \
-            --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY"
+          .github/scripts/esphome_size_breakdown.sh "$RUNNER_TEMP/esp-idf-size/bin/python" "$BUILD_NAME" \
+            "$(dirname "$YAML_FILE")" "$GITHUB_STEP_SUMMARY"
+      # The Customizations build carries the sample translations of .test/esphome_common_customizations.yaml: checks the table
+      # generated for them and runs the lookups, compiled for the host, with and without it
+      - name: Test dynamic translations
+        if: matrix.firmware.name == 'Customizations'
+        env:
+          YAML_FILE: ${{ matrix.firmware.yaml-file }}
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # ESPHome Dev
@@ -234,7 +241,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Build firmware
-        uses: esphome/build-action@v8.1.0
+        uses: esphome/build-action@v8.2.0
         with:
           yaml-file: ${{ matrix.firmware.yaml-file }}
           version: dev
@@ -249,6 +256,13 @@ jobs:
         run: |
           python3 .github/scripts/esphome_size_guard.py --name "$BUILD_NAME" \
             --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY"
+      # The Customizations build carries the sample translations of .test/esphome_common_customizations.yaml: checks the table
+      # generated for them and runs the lookups, compiled for the host, with and without it
+      - name: Test dynamic translations
+        if: matrix.firmware.name == 'Customizations'
+        env:
+          YAML_FILE: ${{ matrix.firmware.yaml-file }}
+        run: .github/scripts/dynamic_translations_tests.sh "$(dirname "$YAML_FILE")"
 
   # ===========================================================================
   # Pre-built firmware - ESPHome Latest
@@ -267,7 +281,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Build firmware
-        uses: esphome/build-action@v8.1.0
+        uses: esphome/build-action@v8.2.0
         with:
           yaml-file: ${{ matrix.firmware.yaml-file }}
           substitutions: |
@@ -304,8 +318,8 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/esp-idf-size"
           "$RUNNER_TEMP/esp-idf-size/bin/pip" install --quiet -r .github/requirements-esp-idf-size.txt
-          "$RUNNER_TEMP/esp-idf-size/bin/python" .github/scripts/esphome_size_breakdown.py --name "$BUILD_NAME" \
-            --search-dir "$(dirname "$YAML_FILE")" --summary "$GITHUB_STEP_SUMMARY"
+          .github/scripts/esphome_size_breakdown.sh "$RUNNER_TEMP/esp-idf-size/bin/python" "$BUILD_NAME" \
+            "$(dirname "$YAML_FILE")" "$GITHUB_STEP_SUMMARY"
       - name: Verify compiled output
         run: |
           # Locate the binary produced by the build action.
@@ -344,7 +358,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
       - name: Build firmware
-        uses: esphome/build-action@v8.1.0
+        uses: esphome/build-action@v8.2.0
         with:
           yaml-file: ${{ matrix.firmware.yaml-file }}
           version: dev

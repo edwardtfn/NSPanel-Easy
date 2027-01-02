@@ -32,6 +32,7 @@ Table of contents:
   - [Push button / Momentary switch](#push-button--momentary-switch)
   - [Hardware button scripts (v4.3.30+)](#hardware-button-scripts-v4330)
   - [Hardware button double click](#hardware-button-double-click)
+  - [Hardware button debounce](#hardware-button-debounce)
   - [Expose relay fallback switch](#expose-relay-fallback-switch)
   - [Relay Interlocking](#relay-interlocking)
   - [Relays as a changeover switch](#relays-as-a-changeover-switch)
@@ -108,6 +109,7 @@ packages:
       # - esphome/nspanel_esphome_addon_climate_dual.yaml
       # - esphome/nspanel_esphome_addon_cover.yaml
       # - esphome/nspanel_esphome_addon_display_light.yaml  # Show the display as a light in Home Assistant
+      # - esphome/nspanel_esphome_addon_panel_lock.yaml  # Child lock controlled from Home Assistant
 ```
 
 ## Memory Management
@@ -980,6 +982,23 @@ single click, so no press is lost.
 
 Two presses in a row where one of them is released between `multi_click_press` and the hold threshold, in either
 order, are reported as two single clicks, which is what the panel does without the option as well.
+
+### Hardware button debounce
+
+By default, the hardware buttons react to any press, however short. If a button acts by itself, or one press is
+reported as two, set a debounce time to ignore signals shorter than that:
+
+```yaml
+substitutions:
+  hw_button_debounce: 50ms
+```
+
+It applies to both buttons, and to everything they do: the clicks, the hold, the local relay control and the
+screensaver wake-up. Each press and release is reported that much later, so keep the value small: 20 ms to 100 ms
+is not noticeable in use, while a longer time starts to ignore quick taps.
+
+A button with the [double click](#hardware-button-double-click) enabled already has a debounce of 20 ms, which this
+value replaces.
 
 ### Expose Relay Fallback Switch
 

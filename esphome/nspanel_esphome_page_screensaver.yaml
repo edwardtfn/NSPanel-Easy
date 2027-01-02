@@ -213,6 +213,7 @@ script:
                 #ifdef NSPANEL_EASY_SUBSCRIBE
                 if (wakeup_sensors_active()) return;  // Kept on while a wake-up sensor is active
                 #endif  // NSPANEL_EASY_SUBSCRIBE
+                if (display_keep_on) return;  // Kept on, e.g. by a notification
                 go_sleep->execute();
 
   - id: !extend timer_reset_all

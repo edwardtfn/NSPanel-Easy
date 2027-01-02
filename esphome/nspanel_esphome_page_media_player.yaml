@@ -101,12 +101,12 @@ script:
           const bool has_mute = (supported_features & ${MEDIA_PLAYER_FEATURE_VOLUME_MUTE}) != 0;
           const bool has_vol_set = (supported_features & ${MEDIA_PLAYER_FEATURE_VOLUME_SET}) != 0;
 
-          // Media title and artist. Display-width limits differ by orientation;
-          // wrapText handles per-locale byte widths for multi-byte scripts.
-          disp1->set_component_text("track", wrapText(view.title, display_portrait ? 16 : 27,
-                                                      ${LANG_BYTES_PER_CHAR}).c_str());
-          disp1->set_component_text("artist", wrapText(view.artist, display_portrait ? 26 : 40,
-                                                       ${LANG_BYTES_PER_CHAR}).c_str());
+          // Media title (font-04, 36 px) and artist (font-02, 22 px), wrapped by their width on the screen; the
+          // fields differ by orientation
+          disp1->set_component_text("track", wrap_text_to_width(view.title, display_portrait ? 290 : 430,
+                                                                display_portrait ? 3 : 2, 255, 36).c_str());
+          disp1->set_component_text("artist", wrap_text_to_width(view.artist, display_portrait ? 290 : 430,
+                                                                 display_portrait ? 3 : 2, 150, 22).c_str());
 
           // Button - ON/OFF. The HMI touch event fires "media_player,toggle", which
           // HA accepts for any entity exposing on/off/play/pause/stop. Show the
@@ -174,9 +174,10 @@ script:
           // Media progress bar.
           // "duration > 0" is the cue that a finite track is loaded
           // (livestreams report 0). The bar is always visible as a layout
-          // anchor; only its color and value change between active and
-          // empty states. The flanking time text fields are hidden when
-          // there is no duration since they have nothing to show.
+          // anchor; only its value changes between active and empty states
+          // (its colors come from its pictures in the TFT). The flanking time
+          // text fields are hidden when there is no duration since they have
+          // nothing to show.
           const bool has_duration = view.duration > 0;
           if (has_duration) {
             // The position is already moved forward and capped by media_player_view(), so it
@@ -191,16 +192,10 @@ script:
               disp1->set_component_value("prg_current", view.position);
               disp1->set_component_value("prg_total", view.duration);
             }  // if (progress changed)
-            // Active fill — explicit color, overrides design-time pco.
-            disp1->set_component_foreground_color("time_progress", ${COLOR_BLUE_INDIGO});
           } else {
-            // Empty bar: zero progress, theme-aware dim color, no animation.
-            // Use the Nextion runtime variable color_pco_unsupported so
-            // the bar follows the active theme without ESPHome having to
-            // know which theme is current.
+            // Empty bar: zero progress, no animation.
             disp1->set_component_value("prg_current", 0);
             disp1->set_component_value("time_progress", 0);
-            disp1->send_command("time_progress.pco=color_pco_unsupported");
             last_media_duration = 0;
             last_media_position = 0;
           }  // if (has_duration)

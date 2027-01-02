@@ -10,6 +10,31 @@
 substitutions:
   TAG_PAGE_CANVAS: nspanel.page.canvas
 
+display:
+  - id: !extend disp1
+    # Sent by the canvas page of the TFT on each press on the page itself (not on its header components),
+    # with the position and whether the display was dimmed, read by the display at the touch:
+    # 1000000 when dimmed + y * 1000 + x
+    on_custom_sensor:
+      then:
+        - lambda: |-
+            if (key != "canvas_touch") return;
+            if (current_page_id != get_page_id("canvas")) return;
+            const bool dimmed = value >= 1000000;
+            const int position = value % 1000000;
+            const int touch_x = position % 1000;
+            const int touch_y = position / 1000;
+            ESP_LOGD("${TAG_PAGE_CANVAS}", "Touch at %i,%i%s", touch_x, touch_y, dimmed ? " (display was dimmed)" : "");
+            char x_text[12];  // Room for any int, so the compiler sees no truncation
+            char y_text[12];
+            snprintf(x_text, sizeof(x_text), "%i", touch_x);
+            snprintf(y_text, sizeof(y_text), "%i", touch_y);
+            fire_ha_event("canvas_touch", {
+              {"x", x_text},
+              {"y", y_text},
+              {"dimmed", dimmed ? "true" : "false"}
+            });
+
 esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_CANVAS

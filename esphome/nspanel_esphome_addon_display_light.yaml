@@ -30,6 +30,7 @@ light:
               ESP_LOGV("${TAG_ADDON_DISPLAY_LIGHT}", "Skipping turn_on - boot not complete");
               return;
             }
+            display_light_dim_off = false;
             // Delegate to wakeup script:
             // handles wake-page navigation (including the climate special case) and timer reset.
             wakeup->execute(true);
@@ -41,6 +42,12 @@ light:
               ESP_LOGV("${TAG_ADDON_DISPLAY_LIGHT}", "Skipping turn_off - boot not complete");
               return;
             }
+            // Dimmed to 0 %: the backlight is off, but the page stays (a touch lights it up again)
+            if (display_light_dim_off) {
+              display_light_dim_off = false;
+              ESP_LOGV("${TAG_ADDON_DISPLAY_LIGHT}", "Turned off by dimming to 0 %%: page kept");
+              return;
+            }  // if (dimmed to 0 %)
             goto_page->execute(get_page_id("screensaver"));
 
 output:
@@ -64,6 +71,8 @@ output:
           ESP_LOGV("${TAG_ADDON_DISPLAY_LIGHT}", "state: %f", state);
           uint8_t target_brightness = int(round(state * 100.0f));
           ESP_LOGV("${TAG_ADDON_DISPLAY_LIGHT}", "target_brightness: %" PRIu8 "%%", target_brightness);
+          // A new brightness from Home Assistant lights the display at that level: no longer dimmed
+          if (target_brightness > 0 and target_brightness != brightness_current) brightness_dimmed = false;
           // Set flag to prevent feedback loop in extended set_brightness
           display_light_updating = true;
           set_brightness->execute(target_brightness);
@@ -88,7 +97,8 @@ script:
           if (current_page_id == get_page_id("screensaver") && display_light->current_values.is_on()) {
             auto call = display_light->turn_off();
             call.perform();
-          } else if (current_page_id != get_page_id("screensaver") && !display_light->current_values.is_on()) {
+          } else if (current_page_id != get_page_id("screensaver") && !display_light->current_values.is_on() &&
+                     !(brightness_dimmed && brightness_current == 0)) {  // Dimmed to 0 %: stays dark on the new page
             auto call = display_light->turn_on();
             // Explicitly set brightness to the device's configured value.
             // This prevents Home Assistant from pushing back its cached brightness for this light,
@@ -118,6 +128,8 @@ script:
               call.set_brightness(brightness / 100.0f);
               call.perform();
             } else if (display_light->current_values.is_on()) {
+              // Dimmed to 0 % on a page (not the screensaver): the light shows off, but the page must stay
+              display_light_dim_off = current_page_id != get_page_id("screensaver");
               auto call = display_light->turn_off();
               call.set_brightness(0);
               call.perform();

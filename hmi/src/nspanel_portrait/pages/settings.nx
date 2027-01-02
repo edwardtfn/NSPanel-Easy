@@ -37,9 +37,16 @@ on settings.load:
     button_back.pco=color_pco_navigation
     button_back.picc=settings.pic
     button_back.picc2=settings.pic
+    // Lock button (panel lock add-on)
+    button_lock.pco=color_pco_navigation
+    button_lock.pco2=color_pco_navigation
+    button_lock.picc=settings.pic
+    button_lock.picc2=settings.pic
   }
   // Back button font (theme-independent)
   button_back.font=button_back_font
+  // Lock button: shown by ESPHome only with the panel lock add-on and a PIN set
+  vis button_lock,0
   sendme
 
 on settings.down:
@@ -95,6 +102,15 @@ on tm_dim.timer:
 on tm_status.timer:
   // Long press on the background: same as the status button
   click bt_status_hs,0
+
+on button_lock.up:
+  // Panel lock add-on: locks the panel (ESPHome checks that a PIN is set)
+  printh 92
+  prints "localevent",0
+  printh 00
+  prints "settings,lock,1",0
+  printh 00
+  printh FF FF FF
 
 on bt_sleep_hs.up:
   page screensaver

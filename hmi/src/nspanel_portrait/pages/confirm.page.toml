@@ -114,7 +114,7 @@ pco = "#ffffff"
 xcen = 0
 ycen = 0
 txt = "Please confirm"
-txt_maxl = 25
+txt_maxl = 40
 
 [[component]]
 name = "page_name"

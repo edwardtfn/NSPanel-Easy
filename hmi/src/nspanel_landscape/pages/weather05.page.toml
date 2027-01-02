@@ -172,7 +172,7 @@ sta = 0
 font = "SarasaGothicSC-Regular"
 bco = "#000000"
 picc = "picture-0000"
-pco = "#ffffff"
+pco = "#cecfce"
 txt = ""
 
 [[component]]
@@ -187,7 +187,7 @@ sta = 0
 font = "SarasaGothicSC-Regular"
 bco = "#000000"
 picc = "picture-0000"
-pco = "#ffffff"
+pco = "#cecfce"
 txt = ""
 
 [[component]]
@@ -202,7 +202,7 @@ sta = 0
 font = "SarasaGothicSC-Regular"
 bco = "#000000"
 picc = "picture-0000"
-pco = "#ffffff"
+pco = "#cecfce"
 txt = ""
 
 [[component]]
@@ -217,7 +217,7 @@ sta = 0
 font = "SarasaGothicSC-Regular"
 bco = "#000000"
 picc = "picture-0000"
-pco = "#ffffff"
+pco = "#cecfce"
 txt = ""
 
 [[component]]
@@ -232,7 +232,7 @@ sta = 0
 font = "SarasaGothicSC-Regular"
 bco = "#000000"
 picc = "picture-0000"
-pco = "#ffffff"
+pco = "#cecfce"
 txt = ""
 
 [[component]]

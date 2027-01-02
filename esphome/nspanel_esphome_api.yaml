@@ -12,6 +12,8 @@ substitutions:
   ## local yaml substitutions ##
   ##############################
   TAG_API: nspanel.api
+  # Opt-in: keeps the latest select and climate edit shown while Home Assistant catches up, in ms; 0 (default) disables
+  edit_feedback_timeout_ms: 0
   EVENT_NAME: esphome.nspanel_easy
   api_stale_grace_period: '30s'  # Time without Home Assistant before the values on display are indicated as stale
   api_encryption_key: ""  # Encrypts the communication with Home Assistant (see docs/customization.md#api-encryption)
@@ -22,10 +24,17 @@ substitutions:
       encryption:
         key: ${api_encryption_key}
 
+  # Edit feedback - selected in `packages` below
+  _pkg_edit_feedback:
+    esphome:
+      build_flags:
+        - -D NSPANEL_EASY_EDIT_FEEDBACK
+
 packages:
   # yamllint disable rule:colons
   api_subscribe:  !include nspanel_esphome_api_subscribe.yaml
   api_encryption: ${ _pkg_api_encryption if api_encryption_key else {} }
+  edit_feedback:  ${ _pkg_edit_feedback if edit_feedback_timeout_ms | int > 0 else {} }
   # yamllint enable rule:colons
 
 api:
@@ -37,6 +46,8 @@ api:
     then:
       - lambda: |-
           ESP_LOGD("${TAG_BOOT}", "API: Client connected");
+          // Shown on the status page (#935). c_str() works on the std::string of ESPHome 2026.11 and on a StringRef.
+          if (client_info.find("Home Assistant") == 0) ha_address = client_address.c_str();
       - wait_until:
           condition:
             api.connected:
@@ -235,7 +246,18 @@ api:
                      entity_snapshot.page.c_str(), entity_snapshot.entities.size(),
                      YESNO(entity_snapshot.constructor));
             // A snapshot sent just before the user left the page would draw over the page now shown
-            if (current_page_id != get_page_id(entity_snapshot.page.c_str())) {
+            bool page_matches = current_page_id == get_page_id(entity_snapshot.page.c_str());
+            #if defined(NSPANEL_EASY_PAGE_SELECT) && defined(NSPANEL_EASY_PAGE_POPUP_SELECT) && defined(NSPANEL_EASY_EDIT_FEEDBACK)
+            // The Blueprint keeps refreshing "select" while its picker is on top. Never reopen it
+            // from a late constructor or send a select update to another page's picker.
+            if (current_page_id == get_page_id("popup_select") && entity_snapshot.page == "select") {
+              const auto *picker = entity_snapshot.find("main");
+              page_matches = !entity_snapshot.constructor && popup_select_cache_context == "select_option" &&
+                             picker != nullptr && !popup_select_cache_entity.empty() &&
+                             picker->entity_id == popup_select_cache_entity;
+            }  // if (select picker overlay)
+            #endif  // NSPANEL_EASY_PAGE_SELECT && NSPANEL_EASY_PAGE_POPUP_SELECT && NSPANEL_EASY_EDIT_FEEDBACK
+            if (!page_matches) {
               ESP_LOGD("${TAG_API}", "Page '%s' is no longer shown; snapshot ignored", entity_snapshot.page.c_str());
               return;
             }  // if (page not shown)

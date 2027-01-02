@@ -29,22 +29,31 @@ api:
         message: string
       then:
         - lambda: |-
-            if (message.empty()) {
-              ESP_LOGW("${TAG_PAGE_NOTIFICATION}", "`notification_show` action called without a notification message");
-              return;
-            }
-            notification_label = label.c_str();
-            notification_text = message.c_str();
-            notification_refresh->execute(true);
-            if (current_page_id == get_page_id("notification")) {
-              page_notification->execute();
-            } else {
-              goto_page->execute(get_page_id("notification"));
-            }
-            // Only when buzzer is available
-            #ifdef NSPANEL_EASY_HW_BUZZER
-            notification_play_sound->execute();
-            #endif
+            // The one-shot options sent right before with `component_val` apply to this notification only (#189)
+            notification_display->execute(label, message);
+
+    # Displays a notification with its options in one call, so options from another sender (e.g. another automation
+    # showing a notification at the same moment) cannot mix with them. Times are in seconds, and 0 turns an option off.
+    - action: notification_show_with_options
+      variables:
+        label: string
+        message: string
+        timeout: int         # Cleared on its own after this time
+        keep_on: int         # Display kept on at its regular brightness for this time
+        sound_force: bool    # Play the sound even with the notification sound switch off
+        sound_repeat: int    # Interval to play the sound again while unread
+        sound_duration: int  # Time the repeated sound keeps playing, or 0 to repeat until read
+        tag: int             # Sent back in the button events, 0 for none
+      then:
+        - lambda: |-
+            notification_options_next = NotificationOptions{};
+            notification_option_set("notification_timeout", timeout);
+            notification_option_set("notification_keep_on", keep_on);
+            notification_option_set("notification_sound_force", sound_force ? 1 : 0);
+            notification_option_set("notification_sound_repeat", sound_repeat);
+            notification_option_set("notification_sound_duration", sound_duration);
+            notification_option_set("notification_tag", tag);
+            notification_display->execute(label, message);
 
 binary_sensor:
   - id: notification_unread
@@ -56,28 +65,119 @@ binary_sensor:
 
 display:
   - id: !extend disp1
+    on_page:
+      then:
+        - lambda: |-
+            // Right away: page_change can be restarted by the next report before it gets to the notification page
+            if (x == get_page_id("notification")) notification_page_reached = true;
     on_touch:
       then:
         - lambda: |-
             if (page_id != get_page_id("notification")) return;
-            if (touch_event) return;  // Only act with release
+            if (component_id != 7 and component_id != 8) return;  // Only bt_accept and bt_clear
+            #ifdef NSPANEL_EASY_ADDON_PANEL_LOCK
+            // A release after the panel locked (the finger was still on the button) must not answer the notification
+            if (!panel_lock_allows_display_event("notification")) {
+              ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Panel locked: notification button ignored");
+              return;
+            }  // if (!panel_lock_allows_display_event)
+            #endif  // NSPANEL_EASY_ADDON_PANEL_LOCK
+            // The button answers the notification shown when it was pressed: a notification shown between the
+            // press and the release, even with the same tag, is not answered by it
+            static bool pressed = false;           // A press was seen on these buttons
+            static uint32_t pressed_serial = 0;    // `notification_serial` at the press
+            if (touch_event) {
+              pressed = true;
+              pressed_serial = notification_serial;
+              return;  // Only act with release
+            }  // if (touch_event)
+            const bool press_matches = pressed and pressed_serial == notification_serial;
+            pressed = false;
+            if (!press_matches) {
+              ESP_LOGW("${TAG_PAGE_NOTIFICATION}", "Notification changed while pressed: ignored");
+              return;
+            }  // if (!press_matches)
+            // The tag tells the sender which notification was answered (#189)
+            // Read before the notification is cleared, which resets it
+            const uint16_t tag = notification_options.tag;
+            const std::string tag_str = (tag > 0) ? std::to_string(tag) : std::string();
             switch (component_id) {
               case 7:  // bt_accept
-                ha_button->execute("notification", "bt_accept", "released");
+                fire_ha_event("button_click", {
+                  {"page", "notification"},
+                  {"component", "bt_accept"},
+                  {"command", "released"},
+                  {"tag", (tag > 0) ? tag_str.c_str() : nullptr}
+                });
                 notification_clear->execute();
                 break;
               case 8:  // bt_clear
-                ha_button->execute("notification", "bt_clear", "released");
-                notification_refresh->execute(false);
-                goto_page->execute(home_page_id);
+                fire_ha_event("button_click", {
+                  {"page", "notification"},
+                  {"component", "bt_clear"},
+                  {"command", "released"},
+                  {"tag", (tag > 0) ? tag_str.c_str() : nullptr}
+                });
+                if (tag > 0) {
+                  // An actionable notification is answered by either button: nothing left to act on later
+                  notification_clear->execute();
+                } else {
+                  // A plain notification stays available on the home page, marked as read
+                  notification_refresh->execute(false);
+                  goto_page->execute(home_page_id);
+                }  // if (tag > 0)
                 break;
-            }
+            }  // switch (component_id)
 
 esphome:
   build_flags:
     - -D NSPANEL_EASY_PAGE_NOTIFICATION
 
 script:
+  - id: notification_display
+    mode: queued
+    max_runs: 5
+    parameters:
+      label: string
+      message: string
+    then:
+      - lambda: |-
+          if (message.empty()) {
+            ESP_LOGW("${TAG_PAGE_NOTIFICATION}", "Notification without a message: not shown");
+            notification_options_next = NotificationOptions{};
+            return;
+          }
+          notification_label = label.c_str();
+          notification_text = message.c_str();
+          // The pending one-shot options apply to this notification only (#189)
+          notification_options = notification_options_next;
+          notification_serial++;
+          notification_shown_ms = millis();
+          notification_options_next = NotificationOptions{};
+          notification_refresh->execute(true);
+          // Already shown, or not until the display reports the page (a report from before must not end the alerts)
+          notification_page_reached = (current_page_id == get_page_id("notification") and !id(page_change_pending));
+          if (notification_page_reached) {
+            page_notification->execute();
+          } else if (current_page_id == get_page_id("notification")) {
+            // Leaving the notification page right now: open it again (goto_page refuses the current page)
+            id(page_change_pending) = true;
+            disp1->goto_page(get_page_id("notification"));
+          } else {
+            goto_page->execute(get_page_id("notification"));
+          }  // if (notification_page_reached)
+          // Only when buzzer is available
+          #ifdef NSPANEL_EASY_HW_BUZZER
+          notification_play_sound->execute();
+          #endif
+          notification_alert_start->execute();
+
+  - id: !extend action_component_val
+    then:
+      - lambda: |-
+          if (page != "mem") return;
+          notification_option_set(component, val);  // One-shot options for the next notification (#189)
+
   - id: !extend action_component_color
     then:
       - lambda: |-
@@ -97,12 +197,91 @@ script:
       - lambda: |-
           notification_clear->execute();
 
+  # Applies the options of a notification that was just shown (#189)
+  - id: notification_alert_start
+    mode: single
+    then:
+      - lambda: |-
+          if (notification_options.timeout > 0) {
+            notification_timeout_run->execute();
+          } else {
+            notification_timeout_run->stop();
+          }  // if (notification_options.timeout > 0)
+          if (notification_options.keep_on > 0) {
+            notification_keep_on_run->execute();
+          } else {
+            notification_keep_on_release->execute();
+          }  // if (notification_options.keep_on > 0)
+          if (notification_options.sound_repeat > 0) {
+            notification_sound_repeat_run->execute();
+          } else {
+            notification_sound_repeat_run->stop();
+          }  // if (notification_options.sound_repeat > 0)
+
+  # Clears the notification once its timeout has passed. Restarted by every notification shown.
+  # Not stopped when a notification is closed: clearing again then changes nothing.
+  - id: notification_timeout_run
+    mode: restart
+    then:
+      - delay: !lambda return static_cast<uint32_t>(notification_options.timeout) * 1000;
+      - lambda: |-
+          if (notification_text.empty()) return;  // Already closed
+          ESP_LOGI("${TAG_PAGE_NOTIFICATION}", "Notification timed out");
+          notification_clear->execute();
+
+  # Keeps the display on for the notification's keep-on time: at the regular brightness, without dimming or sleeping
+  - id: notification_keep_on_run
+    mode: restart
+    then:
+      - lambda: |-
+          display_keep_on = true;
+          brightness_user_action();  // A notification asking for attention shows at the regular brightness
+          timer_reset_all->execute();
+      - delay: !lambda return static_cast<uint32_t>(notification_options.keep_on) * 1000;
+      - lambda: |-
+          display_keep_on = false;
+          timer_reset_all->execute();  // Dims and sleeps again from now
+
+  # Ends the keep-on time early, e.g. when the notification is closed
+  - id: notification_keep_on_release
+    mode: single
+    then:
+      - lambda: |-
+          notification_keep_on_run->stop();
+          if (!display_keep_on) return;
+          display_keep_on = false;
+          timer_reset_all->execute();  // Dims and sleeps again from now
+
+  # Plays the notification sound again at the notification's repeat interval, while it is unread and,
+  # when the notification has a sound duration, until that time has passed since it was shown.
+  # Stopped when the notification page is closed, or when the notification is read or cleared.
+  - id: notification_sound_repeat_run
+    mode: restart
+    then:
+      - while:
+          condition:
+            - lambda: |-
+                return notification_options.sound_repeat > 0 and notification_unread->state and
+                       !notification_text.empty() and !notification_sound_duration_reached();
+          then:
+            - delay: !lambda return static_cast<uint32_t>(notification_options.sound_repeat) * 1000;
+            - lambda: |-
+                if (!notification_unread->state or notification_text.empty()) return;
+                if (notification_sound_duration_reached()) {
+                  ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Sound duration reached: silent");
+                  return;  // The loop ends at its next check
+                }  // if (notification_sound_duration_reached())
+                notification_play_sound->execute();
+
   - id: notification_clear
     mode: single
     then:
       - lambda: |-
+          notification_keep_on_release->execute();
+          notification_sound_repeat_run->stop();
           notification_label = "";
           notification_text = "";
+          notification_options = NotificationOptions{};
           // Refresh before leaving the page: goto_page sends the page command right away, and home's
           // Preinitialize applies vis_home on entry, so the mask must already hold the cleared state
           notification_refresh->execute(false);
@@ -115,7 +294,8 @@ script:
       - lambda: |-
           // Only when buzzer is available
           #ifdef NSPANEL_EASY_HW_BUZZER
-          if (notification_sound->state)
+          // Plays when enabled on the panel, or when the notification asks for it (#189)
+          if (notification_sound->state or notification_options.sound_force)
             buzzer->play("${tone_notification}");
           #endif
 
@@ -138,7 +318,17 @@ script:
   - id: !extend page_change
     then:
       - lambda: |-
-          if (new_page_id != get_page_id("notification")) return;
+          if (new_page_id != get_page_id("notification")) {
+            // A page reported right after the notification was shown, before the notification page, was sent before it
+            if (!notification_page_reached and millis() - notification_shown_ms < NOTIFICATION_PAGE_REPORT_GRACE_MS) {
+              ESP_LOGD("${TAG_PAGE_NOTIFICATION}", "Page reported before the notification page: alerts kept");
+              return;
+            }  // if (report from before the notification)
+            // Leaving the notification page ends its alert: no more sound, and the display dims and sleeps again
+            notification_sound_repeat_run->stop();
+            notification_keep_on_release->execute();
+            return;
+          }  // if (new_page_id != get_page_id("notification"))
           page_notification->execute();
 
   - id: page_notification
@@ -152,9 +342,15 @@ script:
             return;
           }  // if (notification_text.empty())
           disp1->set_component_text("notifi_label", notification_label.c_str());
-          disp1->set_component_text("notifi_text01", wrapText(notification_text.c_str(),
-                                                              display_portrait ? 23 : 32,
-                                                              ${LANG_BYTES_PER_CHAR}).c_str());
+          // A message with `\r` keeps the sender's line breaks only, as documented: it is shown as sent
+          if (notification_text.find("\\r") != std::string::npos) {
+            disp1->set_component_text("notifi_text01", notification_text.c_str());
+            return;
+          }  // if (manual line breaks)
+          // font-03 (26 px): 398 x 150 px (5 lines) in landscape, 291 x 300 px (11 lines) in portrait; 512 bytes
+          disp1->set_component_text("notifi_text01",
+                                    wrap_text_to_width(notification_text, display_portrait ? 291 : 398,
+                                                       display_portrait ? 11 : 5, 512, 26).c_str());
 
   - id: !extend stop_all
     then:
@@ -162,6 +358,13 @@ script:
           notification_clear->stop();
           notification_play_sound->stop();
           notification_refresh->stop();
+          notification_alert_start->stop();
+          notification_timeout_run->stop();
+          notification_keep_on_run->stop();
+          notification_keep_on_release->stop();
+          // Lowered without resetting the timers, which `stop_all` keeps stopped (e.g. during an update)
+          display_keep_on = false;
+          notification_sound_repeat_run->stop();
 
   - id: !extend stop_page_constructors
     then:

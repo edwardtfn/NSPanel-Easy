@@ -137,7 +137,7 @@ script:
               std::replace(name.begin(), name.end(), '\\', '/');  // Before the wrap, which adds "\r"
               std::replace(name.begin(), name.end(), '"', '\'');
               disp1->send_command_printf("home_simple.name%02u.txt=\"%s\"", static_cast<unsigned>(i + 1),
-                                         wrapText(name, 14, ${LANG_BYTES_PER_CHAR}).c_str());
+                                         wrap_text_to_width(name, 138, 2, 40, 18).c_str());  // font-01
             }  // for (each tile)
             #endif  // NSPANEL_EASY_HOME_PAGE_SIMPLE
             return;
@@ -233,6 +233,11 @@ script:
           for (uint8_t i = 1; i <= 7; ++i) {
             disp1->send_command_printf("home.button%02d.font=%i", i, id(home_custom_buttons_font_id));
           }
+
+          #ifdef NSPANEL_EASY_SUBSCRIBE
+          // Custom buttons removed from the Blueprint keep no stale visibility (#1013)
+          home_button_hide_unbound();
+          #endif  // NSPANEL_EASY_SUBSCRIBE
 
           // Other components icons size and color
           disp1->set_component_font(hmi::home::BT_ENTITIES.name, id(home_custom_buttons_font_id));

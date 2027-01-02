@@ -64,6 +64,9 @@ for name in "${NAMES[@]}"; do
         done < "${staging}/fonts.sha256"
         rm -rf "${staging}/fonts"
     fi  # fonts extracted
+
+    # An HMI file built by hmi_build.sh carries its source id, which is not part of the source
+    nxwright_set_source_id "${staging}" ""
 done  # for name
 
 # Replace the source folders only after every extraction succeeded.

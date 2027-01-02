@@ -4,6 +4,8 @@
 #include "esphome/core/component.h"
 #include "esphome/core/log.h"
 
+#include "translations.h"  // For dynamic_translations_count
+
 namespace esphome::nspanel_easy {
 
 /// @brief Main NSPanel Easy component — provides on_setup and on_dump_config triggers.
@@ -13,6 +15,7 @@ class NSPanelEasyComponent : public Component {
 
   void dump_config() override {
     ESP_LOGCONFIG(TAG, "NSPanel Easy:");
+    ESP_LOGCONFIG(TAG, "  Dynamic translations: %zu", dynamic_translations_count());
     this->on_dump_config_callbacks_.call();
   }
 

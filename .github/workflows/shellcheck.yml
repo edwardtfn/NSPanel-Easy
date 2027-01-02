@@ -19,7 +19,7 @@ jobs:
       - name: Detect changed shell scripts
         id: changed
         if: github.event_name == 'pull_request'
-        uses: step-security/changed-files@v47.0.5
+        uses: step-security/changed-files@v47.0.6
         with:
           files: '**/*.sh'
 

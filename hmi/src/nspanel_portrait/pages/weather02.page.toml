@@ -72,7 +72,7 @@ sendkey = 3
 x = 0
 y = 256
 w = 140
-h = 23
+h = 21
 sta = 0
 font = "font-03"
 picc = "picture-0000"
@@ -93,7 +93,6 @@ font = "font-03"
 picc = "picture-0000"
 pco = "#cecfce"
 xcen = 2
-ycen = 0
 txt = ""
 txt_maxl = 15
 
@@ -110,7 +109,6 @@ font = "font-03"
 picc = "picture-0000"
 pco = "#cecfce"
 xcen = 2
-ycen = 0
 txt = ""
 txt_maxl = 15
 
@@ -127,7 +125,6 @@ font = "font-03"
 picc = "picture-0000"
 pco = "#cecfce"
 xcen = 2
-ycen = 0
 txt = ""
 txt_maxl = 15
 
@@ -144,7 +141,6 @@ font = "font-03"
 picc = "picture-0000"
 pco = "#cecfce"
 xcen = 2
-ycen = 0
 txt = ""
 txt_maxl = 15
 
@@ -161,7 +157,6 @@ font = "font-03"
 picc = "picture-0000"
 pco = "#cecfce"
 xcen = 2
-ycen = 0
 txt = ""
 txt_maxl = 15
 

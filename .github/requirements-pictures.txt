@@ -1,0 +1,14 @@
+# .github/requirements-pictures.txt
+#
+# Python tooling for the picture check, pinned here so Dependabot can track and
+# propose version updates (picked up by the `pip` ecosystem in .github/dependabot.yml).
+#
+# Kept apart from .github/requirements.txt so a Pillow update only triggers,
+# and can only break, the pictures workflow.
+#
+# Used by:
+#   - .github/workflows/validate_pictures.yml (Pillow for hmi/dev/scripts/pics_check.py,
+#     PyYAML for hmi/dev/pics/generate_images.sh)
+
+pillow==13.0.0
+pyyaml==6.0.5

@@ -69,10 +69,11 @@ x = 143
 y = 271
 w = 254
 h = 25
-wid = 5
-bco = "#292c29"
-bco1 = "#840042"
-pco = "#ffffff"
+sta = 2
+psta = 1
+pic = "picture-0030"
+pic1 = "picture-0031"
+pic2 = "picture-0018"
 val = 0
 
 [[component]]
@@ -146,9 +147,10 @@ x = 14
 y = 218
 w = 430
 h = 10
+sta = 1
+bpic = "picture-0065"
+ppic = "picture-0066"
 val = 0
-bco = "#420042"
-pco = "#840042"
 
 [[component]]
 name = "time_current"

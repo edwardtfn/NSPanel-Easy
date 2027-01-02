@@ -20,7 +20,7 @@ jobs:
       - name: Detect changed Python files
         id: changed
         if: github.event_name == 'pull_request'
-        uses: step-security/changed-files@v47.0.5
+        uses: step-security/changed-files@v47.0.6
         with:
           files: |
             **/*.py
@@ -40,6 +40,14 @@ jobs:
       - name: flake8 Lint
         if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
         run: flake8 --max-line-length=200 components/nspanel_easy
+
+      # Unit tests of the dynamic translations validation (components/nspanel_easy/__init__.py); the component imports
+      # ESPHome, intentionally not pinned (as for the firmware builds)
+      - name: Test dynamic translations validation
+        if: github.event_name != 'pull_request' || steps.changed.outputs.any_changed == 'true'
+        run: |
+          pip install esphome
+          python3 .github/scripts/dynamic_translations_tests.py validator
 
   # ===========================================================================
   # Gate — required status check for branch protection

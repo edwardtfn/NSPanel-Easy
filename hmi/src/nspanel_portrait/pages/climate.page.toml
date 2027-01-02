@@ -580,3 +580,13 @@ picc = "picture-0037"
 pco = "#292c29"
 txt = ""
 txt_maxl = 3
+
+[[component]]
+name = "slot_long_tm"
+type = "timer"
+tim = 800
+en = 0
+
+[[component]]
+name = "slot_pressed"
+type = "variable"

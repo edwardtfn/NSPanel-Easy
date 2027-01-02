@@ -31,6 +31,15 @@ on tm_status.timer:
   // Display: the TFT version and the baud rate, the first things to check when ESPHome does not connect
   covx baud,va0.txt,0,0
   va1.txt=version.txt+" "+va0.txt+" bps"
+  // A development TFT (e.g. from dev) carries no release version, so it shows the display source it was built
+  // from instead, to tell which TFT a panel runs (#965)
+  if(version.txt=="9999.99.9")
+  {
+    if(source_id.txt!="")
+    {
+      va1.txt="dev+"+source_id.txt+" "+va0.txt+" bps"
+    }
+  }
   if(val1.txt!=va1.txt)
   {
     val1.txt=va1.txt
@@ -169,6 +178,11 @@ on tm_status.timer:
   va1.txt+=", entities "
   covx sys1,va0.txt,0,0
   va1.txt+=va0.txt
+  // Position of this panel among the panels of the installation, sent by ESPHome (#908)
+  if(panel_slot.txt!="")
+  {
+    va1.txt+="\rPanel "+panel_slot.txt
+  }
   if(stat_body.txt!=va1.txt)
   {
     stat_body.txt=va1.txt

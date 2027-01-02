@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -20,23 +21,39 @@ namespace esphome::nspanel_easy {
 std::string adjustDecimalSeparator(const std::string &input, char decimalSeparator);
 
 /**
- * Wraps text to fit within specified line length limits for Nextion displays.
- * Uses word boundaries when possible and adds "\\r" line breaks for Nextion compatibility.
+ * @brief Wraps text by the width it takes on the screen, for a text field drawn in a Sarasa font of the TFTs.
  *
- * Performance optimized for ESP32 with minimal memory allocations and flash usage.
- * Supports both Arduino and ESP-IDF frameworks.
+ * Each character counts by its advance in font-00 (font_widths.h), scaled to @p font_height (the other Sarasa
+ * fonts are the same design), so a line holds as much as the field shows, whatever the characters. Lines break between
+ * words; a word wider than a line is broken where it reaches the edge, never inside a UTF-8 character nor before a
+ * combining mark. Spaces around a break are dropped, and a "\\r" already in the text is kept as a line break.
  *
- * @param text_to_display The input text to be wrapped. If already contains "\\r", returns as-is.
- * @param line_length_limit Maximum number of characters per line (will be multiplied by bytes_per_char).
- * @param bytes_per_char Multiplier for character width calculation (typically from mui_bytes_per_char).
- * @return Wrapped text with "\\r" line breaks as std::string.
+ * When the text needs more than @p max_lines lines, or more than @p max_bytes bytes, it is cut and its last
+ * line ends with "...", within @p max_width.
  *
- * @note Uses "\\r" as line break separator for Nextion display compatibility.
- * @note Skips leading/trailing spaces and handles word boundaries intelligently.
- * @note Returns original text if already formatted or if no wrapping is needed.
- * @note Thread-safe: No shared state between calls.
+ * The lines are best shown in a field aligned to the left (`xcen` 0): Nextion centres a block of lines by its
+ * widest line and starts every line at the block's left.
+ *
+ * @param text      Text to wrap.
+ * @param max_width Width of the field, in pixels. Meant for fields of a few characters at least: a line always
+ *                  holds one character, and a cut text its "...", even when they are wider than the field.
+ * @param max_lines Most lines the field shows; 0 for no limit.
+ * @param max_bytes Most bytes the field holds (`txt_maxl`), counting each line break as the 2 bytes the display
+ *                  stores (CR LF); 0 for no limit.
+ * @param font_height Height of the field's font, in pixels (16 for font-00, 22 for font-02, ...).
+ * @return The wrapped text, with "\\r" line breaks.
  */
-std::string wrapText(const std::string &text_to_display, uint8_t line_length_limit, uint8_t bytes_per_char);
+std::string wrap_text_to_width(const std::string &text, uint16_t max_width, uint8_t max_lines, size_t max_bytes,
+                               uint8_t font_height = 16);
+
+/**
+ * @brief Gets the width @p text takes on the screen in a Sarasa font of the TFTs, as wrap_text_to_width() counts it.
+ *
+ * @param text        Text to measure, on a single line.
+ * @param font_height Height of the font, in pixels.
+ * @return Width in pixels.
+ */
+uint32_t text_width(const std::string &text, uint8_t font_height = 16);
 
 /**
  * Checks if a given string is present within a list of strings.

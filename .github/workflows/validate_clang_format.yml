@@ -31,7 +31,7 @@ jobs:
       - name: Detect changed C/C++ files
         id: changed
         if: github.event_name == 'pull_request'
-        uses: step-security/changed-files@v47.0.5
+        uses: step-security/changed-files@v47.0.6
         with:
           # The git mode fetches with `-u` into the checked-out branch, moving HEAD to a newer
           # commit without updating the working tree; the auto-commit below then reverts that commit

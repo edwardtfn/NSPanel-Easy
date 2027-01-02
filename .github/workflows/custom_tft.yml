@@ -1,0 +1,334 @@
+---
+name: Build custom TFT
+
+# Builds the TFT files of an NSPanel Easy release with your own pictures (for
+# example other backgrounds), in your fork of NSPanel Easy. See
+# docs/custom_tft.md for how to use it.
+#
+# - Your pictures go in custom/pics, with the same paths and sizes as the
+#   pictures they replace in hmi/dev/pics.
+# - The release is built from the upstream repository, at its release tag, with
+#   the release's own tools, so the TFT files carry the release's version.
+# - The TFT files are published to the tag custom-v<version> of your fork, so
+#   the panel downloads them by itself with
+#   nextion_update_base_url: "https://raw.githubusercontent.com/<you>/NSPanel-Easy/custom-v${version}/hmi"
+# - Runs when custom/ changes (latest release), once a day (a new release,
+#   only when not built yet), or by hand (any release, rebuilt).
+#
+# In a repository that is not a fork (like the upstream one), it does nothing.
+
+# yamllint disable-line rule:truthy
+on:
+  push:
+    paths:
+      - 'custom/**'
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release to build, as 2026.12.3 (empty: the latest release)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  # Custom TFT tags kept in the fork, newest first (older firmware versions are not used anymore)
+  KEEP_TAGS: '3'
+
+jobs:
+  # ===========================================================================
+  # Plan — decides whether and what to build; reads only through the API
+  # ===========================================================================
+  plan:
+    name: Plan the build
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+      tag: ${{ steps.plan.outputs.tag }}
+      custom_tag: ${{ steps.plan.outputs.custom_tag }}
+    steps:
+      - name: Decide what to build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          echo "build=false" >> "$GITHUB_OUTPUT"
+
+          read -r is_fork upstream < <(gh api "repos/${REPO}" --jq '"\(.fork) \(.parent.full_name // "")"')
+          if [[ "${is_fork}" != "true" || -z "${upstream}" ]]; then
+            echo "::notice::${REPO} is not a fork: nothing to build."
+            exit 0
+          fi  # not a fork
+
+          # Only a confirmed "not found" means no folder; any other API error fails the run
+          if ! gh api "repos/${REPO}/contents/custom/pics?ref=${GITHUB_SHA}" --silent 2>/tmp/contents.err; then
+            if ! grep -q "HTTP 404" /tmp/contents.err; then
+              cat /tmp/contents.err >&2
+              echo "::error::Could not read custom/pics from the GitHub API."
+              exit 1
+            fi  # other API error
+            if [[ "${EVENT}" == "schedule" ]]; then
+              echo "::notice::No custom/pics folder: nothing to build."
+              exit 0
+            fi  # scheduled run
+            echo "::error::Add your pictures to custom/pics first (see docs/custom_tft.md)."
+            exit 1
+          fi  # no custom pictures
+
+          version="${INPUT_VERSION#v}"
+          if [[ -z "${version}" ]]; then
+            tag="$(gh api "repos/${upstream}/releases/latest" --jq .tag_name)"
+          else
+            tag="v${version}"
+          fi  # latest release
+          if [[ ! "${tag}" =~ ^v[0-9]{4}\.[0-9]{1,2}\.[0-9]+$ ]]; then
+            echo "::error::'${tag}' is not a release version (expected like 2026.12.3)."
+            exit 1
+          fi  # bad version
+          custom_tag="custom-${tag}"
+
+          # A scheduled run only builds a release that has no custom TFT yet
+          if [[ "${EVENT}" == "schedule" ]]; then
+            if gh api "repos/${REPO}/git/ref/tags/${custom_tag}" --silent 2>/tmp/tag.err; then
+              echo "::notice::${custom_tag} is already built."
+              exit 0
+            elif ! grep -q "HTTP 404" /tmp/tag.err; then
+              cat /tmp/tag.err >&2
+              echo "::error::Could not check the tag ${custom_tag} from the GitHub API."
+              exit 1
+            fi  # tag lookup
+          fi  # scheduled run
+
+          echo "Building ${upstream} ${tag} into ${custom_tag}"
+          {
+            echo "build=true"
+            echo "upstream=${upstream}"
+            echo "tag=${tag}"
+            echo "custom_tag=${custom_tag}"
+          } >> "$GITHUB_OUTPUT"
+
+  # ===========================================================================
+  # Build — runs the release's tools, so it stays read-only
+  # ===========================================================================
+  build:
+    name: Build TFT files
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    permissions:
+      contents: read
+    # One run per release at a time; runs for different releases never replace each other
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out your pictures
+        uses: actions/checkout@v7
+        with:
+          path: fork
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /custom/
+            /.github/requirements-pictures.txt
+
+      - name: Check out the release
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ needs.plan.outputs.upstream }}
+          ref: ${{ needs.plan.outputs.tag }}
+          path: upstream
+          persist-credentials: false
+
+      - name: Check that the release supports custom pictures
+        run: |
+          if [[ ! -f upstream/hmi/dev/scripts/pics_check.py ]]; then
+            echo "::error::This release is too old for custom pictures: build a newer one."
+            exit 1
+          fi  # no pics_check.py
+
+      - name: Set up Python environment
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install the tools
+        run: |
+          pip install -r fork/.github/requirements-pictures.txt
+          if ! command -v magick &>/dev/null && ! command -v convert &>/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q imagemagick
+          fi  # ImageMagick missing
+
+      # Each custom picture must replace a picture source of the release, with
+      # the same size: a typo in a path would otherwise be silently ignored.
+      - name: Apply your pictures
+        shell: bash
+        run: |
+          set -euo pipefail
+          identify_command=(identify)
+          if command -v magick &>/dev/null; then
+            identify_command=(magick identify)
+          fi  # ImageMagick 7
+
+          count=0
+          errors=0
+          while IFS= read -r -d '' file; do
+            relative="${file#fork/custom/pics/}"
+            target="upstream/hmi/dev/pics/${relative}"
+            case "${relative}" in
+              landscape/*|portrait/*)
+                echo "::error::${relative}: these folders are generated; replace the picture sources instead."
+                errors=$((errors + 1))
+                continue
+                ;;
+              *.png)
+                ;;
+              *)
+                echo "::error::${relative}: only PNG pictures are supported."
+                errors=$((errors + 1))
+                continue
+                ;;
+            esac  # path
+            if [[ ! -f "${target}" ]]; then
+              echo "::error::${relative}: no picture with this path in hmi/dev/pics of this release."
+              errors=$((errors + 1))
+              continue
+            fi  # unknown picture
+            expected="$("${identify_command[@]}" -format '%wx%h' "${target}[0]")"
+            actual="$("${identify_command[@]}" -format '%wx%h' "${file}[0]")"
+            if [[ "${actual}" != "${expected}" ]]; then
+              echo "::error::${relative}: ${actual}, must be ${expected} like the picture it replaces."
+              errors=$((errors + 1))
+              continue
+            fi  # wrong size
+            # The display shows backgrounds as they are: a transparent area would not show the background
+            opaque="$("${identify_command[@]}" -format '%[opaque]' "${file}[0]")"  # True/true, by version
+            if [[ "${relative}" == background/* && "${opaque,,}" != "true" ]]; then
+              echo "::error::${relative}: backgrounds must be opaque (no transparency)."
+              errors=$((errors + 1))
+              continue
+            fi  # transparent background
+            cp "${file}" "${target}"
+            echo "Replaced ${relative}"
+            count=$((count + 1))
+          done < <(find fork/custom/pics -type f ! -name '.*' -print0 | sort -z)
+
+          if [[ ${errors} -gt 0 ]]; then
+            exit 1
+          fi  # errors
+          if [[ ${count} -eq 0 ]]; then
+            echo "::error::No pictures in custom/pics."
+            exit 1
+          fi  # nothing to apply
+
+      # Invoked through bash: the exec bit does not survive every Windows clone.
+      - name: Generate the display pictures
+        run: bash upstream/hmi/dev/pics/generate_images.sh all
+
+      # The release's pictures match its generator (checked by its CI), so the
+      # pictures that differ now are exactly the ones your pictures changed.
+      - name: Bring them into the display source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 upstream/hmi/dev/scripts/pics_check.py --update | tee /tmp/pics_update.log
+          if ! grep -q "source updated" /tmp/pics_update.log; then
+            echo "::error::Your pictures did not change any picture of the display."
+            exit 1
+          fi  # nothing changed
+
+      - name: Build the TFT files
+        run: bash upstream/hmi/dev/scripts/hmi_build.sh nspanel_landscape nspanel_portrait
+
+      # The blank TFT has no pictures: the release's own file, so every display model is served
+      - name: Collect the TFT files
+        run: |
+          mkdir -p out/hmi
+          cp upstream/hmi/nspanel_landscape.tft upstream/hmi/nspanel_landscape_left.tft \
+             upstream/hmi/nspanel_portrait.tft upstream/hmi/nspanel_blank.tft out/hmi/
+
+      - name: Upload the TFT files
+        uses: actions/upload-artifact@v7
+        with:
+          name: custom-tft-${{ needs.plan.outputs.tag }}
+          path: out/hmi/*.tft
+          if-no-files-found: error
+          retention-days: 30
+
+  # ===========================================================================
+  # Publish — commits the TFT files to the custom tag of your fork. Never
+  # executes code from the release, so it may hold write access.
+  # ===========================================================================
+  publish:
+    name: Publish to your fork
+    needs: [plan, build]
+    permissions:
+      contents: write
+    concurrency:
+      group: ${{ github.workflow }}-${{ needs.plan.outputs.tag }}-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the TFT files
+        uses: actions/download-artifact@v8
+        with:
+          name: custom-tft-${{ needs.plan.outputs.tag }}
+          path: publish/hmi
+
+      # An orphan commit holding only the TFT files, so the tag does not carry
+      # (or depend on) the history of your branches.
+      - name: Publish the custom tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          UPSTREAM: ${{ needs.plan.outputs.upstream }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          CUSTOM_TAG: ${{ needs.plan.outputs.custom_tag }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd publish
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hmi
+          git commit -q -m "Custom TFT files for NSPanel Easy ${TAG}" \
+            -m "Built from ${UPSTREAM} ${TAG} with the pictures of ${REPO} at ${SOURCE_SHA}."
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/tags/${CUSTOM_TAG}"
+
+          base_url="https://raw.githubusercontent.com/${REPO}/custom-v\${version}/hmi"
+          {
+            echo "## Custom TFT files for ${TAG}"
+            echo
+            echo "Published to the tag \`${CUSTOM_TAG}\`. Set this substitution in your panel's YAML:"
+            echo
+            echo '```yaml'
+            echo "nextion_update_base_url: \"${base_url}\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Firmware versions older than the newest few never ask for their TFT again
+      # The tag just published is always kept, also when it is an older release built by hand
+      - name: Remove old custom tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CUSTOM_TAG: ${{ needs.plan.outputs.custom_tag }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO}/git/matching-refs/tags/custom-v" --paginate --jq '.[].ref' |
+            sed 's#^refs/tags/##' | sort -V -r | tail -n +$((KEEP_TAGS + 1)) | { grep -vxF "${CUSTOM_TAG}" || true; } |
+            while read -r old_tag; do
+              echo "Removing ${old_tag}"
+              gh api -X DELETE "repos/${REPO}/git/refs/tags/${old_tag}" --silent
+            done  # for old_tag
+...

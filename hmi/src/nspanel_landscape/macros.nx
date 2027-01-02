@@ -34,6 +34,13 @@ macro report_display:
   prints boot.version.txt,0
   printh 00
   printh FF FF FF
+  // tft_source_id: the display source this TFT file was built from, set by the build; empty when not known (#965)
+  printh 92
+  prints "tft_source_id",0
+  printh 00
+  prints boot.source_id.txt,0
+  printh 00
+  printh FF FF FF
   // End of the report
   printh 93
   prints "display_report",0

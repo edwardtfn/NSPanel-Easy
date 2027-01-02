@@ -53,7 +53,7 @@ bool tft_auto_upload_allowed(const char *firmware_version) {
   return tft_auto_upload_attempts(fnv1_hash(firmware_version)) < TFT_AUTO_UPLOAD_MAX_ATTEMPTS;
 }
 
-void tft_auto_upload_register(const char *firmware_version, bool completed) {
+bool tft_auto_upload_register(const char *firmware_version, bool completed) {
   TftAutoUploadRecord record{};
   record.firmware_hash = fnv1_hash(firmware_version);
   const uint8_t attempts = tft_auto_upload_attempts(record.firmware_hash);
@@ -66,10 +66,11 @@ void tft_auto_upload_register(const char *firmware_version, bool completed) {
   // A reboot follows every upload, so the record is written to flash now
   if (!tft_auto_upload_pref().save(&record) || !global_preferences->sync()) {
     ESP_LOGW(TAG, "TFT upload record not stored");
-    return;
+    return false;
   }
   ESP_LOGD(TAG, "TFT upload registered for firmware %s: %" PRIu8 "/%" PRIu8, firmware_version, record.attempts,
            TFT_AUTO_UPLOAD_MAX_ATTEMPTS);
+  return true;
 }
 
 }  // namespace esphome::nspanel_easy

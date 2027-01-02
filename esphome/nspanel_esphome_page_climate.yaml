@@ -9,12 +9,45 @@
 substitutions:
   CLIMATE_EMBEDDED_SENTINEL: embedded_climate
   TAG_PAGE_CLIMATE: nspanel.page.climate
+  edit_feedback_timeout_ms: 0  # Default for the package selection below; documented in nspanel_esphome_api.yaml
+  # Edit feedback (opt-in, see `edit_feedback_timeout_ms`) - selected in `packages` below
+  _pkg_climate_edit_feedback:
+    script:
+      - id: climate_target_timeout
+        mode: restart
+        then:
+          - delay: ${edit_feedback_timeout_ms}ms
+          - lambda: |-
+              climate_feedback.editing = false;
+              climate_feedback.requested_tenths.reset();
+              if (current_page_id != get_page_id("climate") || climate_embedded_visible ||
+                  climate_feedback.entity != detailed_entity->state) return;
+              const auto &view = climate_feedback.reported;
+              set_climate->execute(view.current_temp, view.supported_features, view.target_temp, view.target_temp_high,
+                                   view.target_temp_low, static_cast<uint8_t>(view.temp_step),
+                                   static_cast<uint16_t>(view.total_steps), view.temp_offset, std::string(view.icon));
+
+packages:
+  climate_edit_feedback: ${ _pkg_climate_edit_feedback if edit_feedback_timeout_ms | int > 0 else {} }
 
 display:
   - id: !extend disp1
     on_touch:
       then:
         - lambda: |-
+            #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+            // Protect the local slider before the TFT's temperature timer fires.
+            if (page_id == get_page_id("climate") && !climate_embedded_visible &&
+                climate_feedback.reported.target_temp > -999 &&
+                (component_id == hmi::climate::DECREASE_TEMP.id || component_id == hmi::climate::INCREASE_TEMP.id ||
+                 component_id == hmi::climate::TARGET_SLIDER.id)) {
+              if (touch_event) {
+                climate_feedback.editing = true;
+                climate_feedback.requested_tenths.reset();
+              }  // if (new edit)
+              climate_target_timeout->execute();
+            }  // if (single target control)
+            #endif  // NSPANEL_EASY_EDIT_FEEDBACK
             if (touch_event) return;  // Ignore the touch, so only the release will be used
             if (page_id == get_page_id("home") and                // Page `home`
                 id(is_climate) and                                // Is climate available?
@@ -63,6 +96,19 @@ script:
       - lambda: |-
           if (climate_embedded_visible) return;
           if (key == "hvac_mode") {
+            #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+            if (current_page_id == get_page_id("climate") && climate_feedback.entity == detailed_entity->state) {
+              climate_feedback.requested_mode = value;
+              climate_highlight_mode(value);
+              App.scheduler.set_timeout(&climate_feedback.requested_mode, ${edit_feedback_timeout_ms}, []() {
+                climate_feedback.requested_mode.clear();
+                if (current_page_id == get_page_id("climate") && !climate_embedded_visible &&
+                    climate_feedback.entity == detailed_entity->state) {
+                  climate_highlight_mode(climate_feedback.reported_mode);
+                }  // if (same climate)
+              });
+            }  // if (same climate)
+            #endif  // NSPANEL_EASY_EDIT_FEEDBACK
             fire_ha_event("action_call", {
               {"action", "climate.set_hvac_mode"},
               {"key", "hvac_mode"},
@@ -72,6 +118,14 @@ script:
             return;
           }
           if (key == "temperature" or key == "target_temp_high" or key == "target_temp_low") {
+            #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+            if (key == "temperature" && current_page_id == get_page_id("climate") &&
+                climate_feedback.entity == detailed_entity->state && climate_feedback.reported.target_temp > -999) {
+              climate_feedback.editing = false;
+              climate_feedback.requested_tenths = parse_number<int32_t>(value);
+              climate_target_timeout->execute();
+            }  // if (single target)
+            #endif  // NSPANEL_EASY_EDIT_FEEDBACK
             fire_ha_event("action_call", {
               {"action", "climate.set_temperature"},
               {"key", key.c_str()},
@@ -125,9 +179,11 @@ script:
 
             const std::string& key = params[1];
             const std::string& value = params[2];
-            if (key == "slot") {
+            if (key == "slot" or key == "slot_long") {
               // A button of the mode row: an HVAC mode, or a preset of a Home Assistant climate (#609)
-              const ClimateSlotAction action = climate_slot_action(static_cast<uint8_t>(atoi(value.c_str()) - 1));
+              // A long press on the active preset leaves it (#976)
+              const ClimateSlotAction action = climate_slot_action(static_cast<uint8_t>(atoi(value.c_str()) - 1),
+                                                                   key == "slot_long");
               if (action.kind == ClimateSlotKind::MODE) {
                 change_climate_state->execute("hvac_mode", action.value.c_str());
               } else if (action.kind == ClimateSlotKind::PRESET and !climate_embedded_visible) {
@@ -174,6 +230,28 @@ script:
           if (!title.empty()) disp1->set_component_text("page_label", title.c_str());
 
           const ClimateView view = climate_view(*entity);
+          #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+          auto &feedback = climate_feedback;
+          if (entity_snapshot.constructor || feedback.entity != entity->entity_id ||
+              !entity->exists || entity->state == "unknown" || entity->state == "unavailable") {
+            climate_target_timeout->stop();
+            App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
+            feedback = ClimateFeedback{};
+          }  // if (new or unavailable climate)
+          feedback.entity = entity->entity_id;
+          feedback.reported = view;
+          feedback.reported_mode = entity->state;
+          if (view.target_temp <= -999 || (feedback.requested_tenths.has_value() &&
+              *feedback.requested_tenths == std::lround(view.target_temp * 10.0f))) {
+            feedback.editing = false;
+            feedback.requested_tenths.reset();
+            climate_target_timeout->stop();
+          }  // if (target confirmed or no longer supported)
+          if (feedback.requested_mode == entity->state) {
+            feedback.requested_mode.clear();
+            App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
+          }  // if (mode confirmed)
+          #endif  // NSPANEL_EASY_EDIT_FEEDBACK
           ESP_LOGV("${TAG_PAGE_CLIMATE}", "Snapshot: entity=%s state=%s features=%" PRIu32, entity->entity_id.c_str(),
                    entity->state.c_str(), view.supported_features);
           set_climate->execute(view.current_temp, view.supported_features, view.target_temp, view.target_temp_high,
@@ -249,6 +327,11 @@ script:
   - id: !extend reset_globals
     then:
       - lambda: |-
+          #ifdef NSPANEL_EASY_EDIT_FEEDBACK
+          climate_target_timeout->stop();
+          App.scheduler.cancel_timeout(&climate_feedback.requested_mode);
+          climate_feedback = ClimateFeedback{};
+          #endif  // NSPANEL_EASY_EDIT_FEEDBACK
           if (new_page_id != get_page_id("climate")) return;
           display_entity_keep = true;
           climate_slots_reset();  // Each HVAC mode on its own button, until a Home Assistant climate is rendered
@@ -318,17 +401,20 @@ script:
 
           if (current_page_id != get_page_id("climate")) return;
 
+          // Room temperature can keep updating while the TFT shows the user's latest setpoint.
           uint8_t active_slider = UINT8_MAX;
 
           if (target_temp > -999) {  // Target temp enabled
             active_slider = 0;
 
-            snprintf(buffer, sizeof(buffer), (useDecimal) ? "%.1f%s${temp_units}" : "%.0f%s${temp_units}",
-                                                                                    target_temp,
-                                                                                    id(units_separator).c_str());
-            disp1->set_component_text("target_high", adjustDecimalSeparator(buffer, dec_sep).c_str());
+            if (climate_target_redraw_allowed()) {
+              snprintf(buffer, sizeof(buffer), (useDecimal) ? "%.1f%s${temp_units}" : "%.0f%s${temp_units}",
+                                                                                      target_temp,
+                                                                                      id(units_separator).c_str());
+              disp1->set_component_text("target_high", adjustDecimalSeparator(buffer, dec_sep).c_str());
 
-            disp1->set_component_value("climateslider", round(((10*target_temp) - temp_offset) / temp_step));
+              disp1->set_component_value("climateslider", round(((10*target_temp) - temp_offset) / temp_step));
+            }  // if (single target can be redrawn)
 
             disp1->hide_component("slider_high");
             disp1->hide_component("slider_low");
@@ -339,7 +425,7 @@ script:
 
           } else {
 
-            disp1->hide_component("slider_high");
+            disp1->hide_component("climateslider");
 
             if (target_temp_low > -999) {  // Target temp low enabled
               active_slider = 2;

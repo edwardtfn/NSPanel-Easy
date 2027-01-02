@@ -66,7 +66,8 @@ void chip_sub_render(const SubBinding &binding, const SubRuntime &rt, const char
   }
 
   // A chip reports what is happening now, so a stale state is not shown at all.
-  const bool shown = visible && !api_stale;
+  // A local binding is fed by the panel itself, so it is never stale.
+  const bool shown = visible && (!api_stale || sub_binding_is_local(binding));
   bool changed = false;
 
   if (shown) {

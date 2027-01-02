@@ -13,5 +13,19 @@ on canvas.load:
   dim=brightness
   sendme
 
+on canvas.down:
+  // Report where the page was touched, and whether the display was dimmed then, in one message read
+  // at the touch itself: 1000000 when dimmed + y * 1000 + x
+  sys0=tch1*1000+tch0
+  if(dim<brightness)
+  {
+    sys0+=1000000
+  }
+  printh 91
+  prints "canvas_touch",0
+  printh 00
+  prints sys0,0
+  printh FF FF FF
+
 on button_back.down:
   page back_page_id

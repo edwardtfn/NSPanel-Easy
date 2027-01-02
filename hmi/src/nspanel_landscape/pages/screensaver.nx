@@ -32,28 +32,47 @@ on screensaver.load:
   sendme
 
 on screensaver.up:
-  page wakeup_page_id
+  // Panel lock add-on: while locked, a touch opens the keypad when a PIN is set, and does nothing otherwise
+  if(panel_lock==1)
+  {
+    page keyb_num
+  }else if(panel_lock==0)
+  {
+    page wakeup_page_id
+  }
 
 on wakeup.down:
-  page wakeup_page_id
+  // Panel lock add-on: same as a touch on the page
+  if(panel_lock==1)
+  {
+    page keyb_num
+  }else if(panel_lock==0)
+  {
+    page wakeup_page_id
+  }
 
 on swipe.down:
+  // The swipe starts where the touch does, so a tap lifted before the first swipestore tick is not
+  // compared with the position left by an earlier touch (#891)
+  swipex=tch0
+  swipey=tch1
   swipestore.en=1 // Start swipestore timer
 
 on swipe.up:
   swipestore.en=0
+  // Panel lock add-on: no swipe to the button pages while locked (panel_lock is 0 when unlocked)
   // Touch has ended, x
   if(tch0==0)
   {
     swipec=swipex-tch2
     // From Left to Right
-    if(swipec>swipedx&&api==1)
+    if(swipec>swipedx&&api==1&&panel_lock==0)
     {
       page buttonpage04
     }
     // Right to Left
     swipec2=0-swipedx
-    if(swipec<swipec2&&api==1)
+    if(swipec<swipec2&&api==1&&panel_lock==0)
     {
       page buttonpage01
     }
@@ -63,13 +82,13 @@ on swipe.up:
   {
     swipec=swipey-tch3
     // From Up to Down
-    if(swipec>100&&api==1)
+    if(swipec>100&&api==1&&panel_lock==0)
     {
       page buttonpage02
     }
     // Down to Up
     swipec2=0-swipedy
-    if(swipec<-100&&api==1)
+    if(swipec<-100&&api==1&&panel_lock==0)
     {
       page buttonpage03
     }

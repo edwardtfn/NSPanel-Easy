@@ -84,6 +84,9 @@ The following keys are available to be used in your `substitutions`:
 | :- | :-: | :-: | :-: | :- |
 | cooler_relay | Mandatory for *cool* and *dual* | `1` or `2` | `0` (disabled) | Relay used to control the cooler. Use `1` for "Relay 1" or `2` for "Relay 2". |
 | heater_relay | Mandatory for *heat* and *dual* | `1` or `2` | `0` (disabled) | Relay used to control the heater. Use `1` for "Relay 1" or `2` for "Relay 2". |
+| heater_relay_secondary | Optional, *dual* only | `1` or `2` | `0` (disabled) | Relay switched on together with the heater and never while cooling, e.g. a pump or a valve used only for heating. Must differ from `heater_relay` and `cooler_relay`. See [Seasons and a heating-only relay](#seasons-and-a-heating-only-relay-dual-only). |
+| heating_season_start<br>heating_season_end | Optional, *dual* only | Date as `"MM-DD"` | `""` (disabled) | First and last day of the heating season. See [Seasons and a heating-only relay](#seasons-and-a-heating-only-relay-dual-only). |
+| cooling_season_start<br>cooling_season_end | Optional, *dual* only | Date as `"MM-DD"` | `""` (disabled) | First and last day of the cooling season. See [Seasons and a heating-only relay](#seasons-and-a-heating-only-relay-dual-only). |
 | temp_units | Optional | `°C` or `°F` | `°C` | Temperature unit used by everything the panel renders locally, not just this add-on. It is defined in the core package, so setting it here also changes the embedded temperature sensor and the Blueprint must be set to the same unit. See [Localization](localization.md#temperature-unit). |
 | min_off_time | Optional | Positive integer representing the number of seconds | `300` | Minimum duration (in seconds) the cooling/heating action must be disengaged before it may be engaged. |
 | min_run_time | Optional | Positive integer representing the number of seconds | `300` | Minimum duration (in seconds) the cooling/heating action must be engaged before it may be disengaged. |
@@ -172,6 +175,40 @@ otherwise the mode in gray (e.g. a gray fire while idle in `Heat`), and no icon 
 The climate chip on the home page shows the same icon, depending on **Main Climate - Chip Visibility** in the Blueprint:
 only while active (default), always, or never.
 
+## Seasons and a heating-only relay (dual only)
+
+In many apartment buildings, a central system provides heating in winter and cooling in summer, and the panel only sends the demand.
+The `dual` add-on can follow such a calendar on its own, also without Home Assistant:
+
+- `heating_season_start` and `heating_season_end` set the heating season, `cooling_season_start` and `cooling_season_end` the cooling season, as `"MM-DD"`.
+  Both days are included, and a season can cross the end of the year.
+- On the first day of the heating season, the thermostat switches to `Heat`. On the first day of the cooling season, to `Cool`.
+  On the first day outside both seasons, to `Off`.
+- Only the change of season switches the mode: in between, the mode can be changed, and a restart does not apply it again.
+  The panel needs a valid clock (from Home Assistant, or from [SNTP](customization.md#sntp-time-server)) to know the date.
+- Inside a season, the thermostat only heats or only cools: `Off` and the mode of the season are allowed.
+  `Heat/Cool`, also through the `Home` preset, becomes the mode of the season, and the other direction keeps the current mode.
+  This applies to the panel, Home Assistant and presets alike. A custom preset with another mode is corrected within a minute.
+  Outside both seasons, all modes are available.
+  The climate page shows only the buttons of the allowed modes. Home Assistant always lists all modes (it reads them only when it connects):
+  choosing one the season does not allow leaves the mode as it is, and the entity shows the current mode again.
+
+`heater_relay` and `cooler_relay` can be the same relay, for a single demand signal used for both. `heater_relay_secondary` adds a relay
+that is switched on with the heater and never while cooling, such as a circulation pump or a valve of the heating circuit.
+It is never switched on during the cooling season.
+
+```yaml
+substitutions:
+  ## Add-on climate
+  heater_relay: "1"            # Demand signal, heating...
+  cooler_relay: "1"            # ...and cooling
+  heater_relay_secondary: "2"  # Heating circuit pump, only while heating
+  heating_season_start: "11-15"
+  heating_season_end: "04-15"
+  cooling_season_start: "05-15"
+  cooling_season_end: "10-15"
+```
+
 ## Presets
 
 The thermostat presets are available on the climate page through the preset button, which opens a list with the available presets.
@@ -190,6 +227,11 @@ The embedded thermostat keeps running all the time on its normal relays (typical
 so it has no effect while Home Assistant is connected.
 When Home Assistant has been unavailable for longer than `climate_backup_delay`, the backup relays start to follow the embedded thermostat.
 When Home Assistant is back, the backup relays are turned off and control returns to Home Assistant.
+
+While the backup is active, the climate chip on the home page and the screensaver shows it, so you can tell the panel is in control:
+an orange flame while heating, a blue snowflake while cooling, and a gray thermostat otherwise.
+Together with the Wi-Fi icon showing Home Assistant as unavailable, this tells that the panel is running the backup.
+When Home Assistant is back, the chip returns to what it showed before.
 
 Home Assistant counts as connected when its ESPHome integration is connected to the panel and receiving its states, as it normally is.
 Other connections to the panel's API that do not receive states (for example, viewing the logs) do not count:

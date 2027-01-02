@@ -30,8 +30,7 @@ api:
       then:
         - lambda: |-
             #ifdef NSPANEL_EASY_SUBSCRIBE
-            buttons_setup(page, page_label, labels, state_values, confirm, icon_font, temperature_unit,
-                          ${LANG_BYTES_PER_CHAR});
+            buttons_setup(page, page_label, labels, state_values, confirm, icon_font, temperature_unit);
             #endif  // NSPANEL_EASY_SUBSCRIBE
 
 esphome:

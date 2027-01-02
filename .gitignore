@@ -22,5 +22,8 @@ local
 # Pinned nxwright venv installed by the HMI scripts (nxwright_env.sh)
 /hmi/dev/.cache
 
+# Screens and changes written by a failed golden picture comparison (hmi_goldens.sh)
+/hmi/dev/tests/differences
+
 # Documentation site build output (zensical build)
 /site

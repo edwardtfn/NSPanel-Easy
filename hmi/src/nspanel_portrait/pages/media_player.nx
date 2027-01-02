@@ -11,17 +11,26 @@ on media_player.load:
   page_label.pco=color_pco_main
   icon_state.picc=pic_background_main
   icon_state.pco=color_pco_main
+  // Light mode only: override the slider and progress bar pictures
+  // (the HMI defaults target the dark theme).
+  // Dark theme uses the component defaults directly, so no else branch.
+  if(theme==1)
+  {
+    vol_slider.pic=@pic(picture-0016)
+    vol_slider.pic1=@pic(picture-0032)
+    time_progress.bpic=@pic(picture-0136)
+    time_progress.ppic=@pic(picture-0137)
+  }
   // Volume row text components (ids 5..8) — vol_slider (id 4) is
-  // intentionally skipped; its colors are managed at design time.
+  // intentionally skipped; its pictures are set above.
   for(sys0=5;sys0<=8;sys0++)
   {
     b[sys0].picc=pic_background_main
     b[sys0].pco=color_pco_main
   }
   // Track / artist / playback controls (ids 10..17) — time_progress
-  // (id 9) is intentionally skipped; its color is managed by the
-  // ESPHome runtime which sets active blue or theme-aware dim per
-  // playback state.
+  // (id 9) is intentionally skipped; its pictures are set above, and
+  // ESPHome only sets its value.
   for(sys0=10;sys0<=17;sys0++)
   {
     b[sys0].picc=pic_background_main

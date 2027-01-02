@@ -1,4 +1,8 @@
 {
+    "retryOn429": true,
+    "retryCount": 3,
+    "fallbackRetryDelay": "30s",
+    "aliveStatusCodes": [200, 429],
     "ignorePatterns": [
       {
         "pattern": "^http://homeassistant\\.local.*$"
@@ -11,6 +15,9 @@
       },
       {
         "pattern": "^https://(www\\.)?(youtube\\.com|youtu\\.be)/.*$"
+      },
+      {
+        "pattern": "^https://(www\\.)?buymeacoffee\\.com/.*$"
       }
     ]
 }

@@ -15,7 +15,7 @@
 #   - network access on the first run, to install the pinned nxwright
 
 # Pinned upstream revision of nixiewright/nxwright.
-NXWRIGHT_REF="a392a62fc16d63975990988f9d68930ed75a1ecb"
+NXWRIGHT_REF="a37bc32c8d49144fbcef96c4e753aad59547fa85"
 NXWRIGHT_URL="https://codeload.github.com/nixiewright/nxwright/tar.gz/${NXWRIGHT_REF}"
 
 NX_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
@@ -40,6 +40,10 @@ export NXWRIGHT
 nxwright_install() {
     local python="${PYTHON:-python3}"
     local stamp="${NX_VENV}/.installed"
+    local lock="${NX_VENV}.lock"
+    local waited=0
+    local status=0
+    local prev_int prev_term lock_quoted
 
     if [[ -f "${stamp}" ]]; then
         return 0
@@ -55,12 +59,46 @@ nxwright_install() {
         return 1
     fi  # python too old
 
-    echo "Installing nxwright @ ${NXWRIGHT_REF:0:7}"
-    rm -rf "${NX_VENV}"
+    # Only one caller installs: another one (a build and a comparison started
+    # together on a fresh cache) waits, then finds the stamp. mkdir is atomic
+    # and works in Git Bash, where flock is missing. A complete environment
+    # (with its stamp) is never removed, so no running command loses it.
     mkdir -p "${CACHE_DIR}"
-    "${python}" -m venv "${NX_VENV}"
-    "${NX_PYTHON}" -m pip install --quiet --disable-pip-version-check "${NXWRIGHT_URL}"
-    touch "${stamp}"
+    until mkdir "${lock}" 2>/dev/null; do
+        if (( waited >= 600 )); then
+            echo "ERROR: ${lock} still held after 10 minutes; delete it if no install is running." >&2
+            return 1
+        fi  # lock held too long
+        sleep 1
+        waited=$((waited + 1))
+    done  # wait for the lock
+
+    # An interrupted install (Ctrl+C, a cancelled job) releases the lock, so the
+    # next call installs again instead of waiting 10 minutes for it. Only INT
+    # and TERM, while the lock is held, and the callers' own traps for them are
+    # put back after: their EXIT traps are not touched.
+    prev_int="$(trap -p INT)"
+    prev_term="$(trap -p TERM)"
+    printf -v lock_quoted '%q' "${lock}"  # Any path, e.g. with an apostrophe
+    # shellcheck disable=SC2064  # The lock path is fixed now, on purpose
+    trap "rmdir ${lock_quoted} 2>/dev/null; exit 130" INT
+    # shellcheck disable=SC2064
+    trap "rmdir ${lock_quoted} 2>/dev/null; exit 143" TERM
+
+    # Steps chained with && (set -e does not apply on the left of ||), so a
+    # failed step skips the stamp and still reaches the lock release below.
+    if [[ ! -f "${stamp}" ]]; then
+        echo "Installing nxwright @ ${NXWRIGHT_REF:0:7}"
+        rm -rf "${NX_VENV}" \
+            && "${python}" -m venv "${NX_VENV}" \
+            && "${NX_PYTHON}" -m pip install --quiet --disable-pip-version-check "${NXWRIGHT_URL}" \
+            && touch "${stamp}" \
+            || status=$?
+    fi  # not installed while waiting
+    rmdir "${lock}"
+    eval "${prev_int:-trap - INT}"
+    eval "${prev_term:-trap - TERM}"
+    return "${status}"
 }
 
 # Checks the firmware reference against its pinned checksum.
@@ -110,4 +148,40 @@ nxwright_index_fonts() {
         # shellcheck disable=SC2034  # read by the scripts that source this file
         FONT_BY_HASH["${hash}"]="${path}"
     done < <(sha256sum "${FONTS_DIR}"/*.zi)
+}
+
+# Sets the source id of a project (#965): the txt of the "source_id" variable
+# of its boot page, in the given source folder. The build sets it to the id of
+# the source, and the import clears it again, so an HMI file opened from a
+# build does not bring the id back into the source. A project without that
+# variable (the blank TFT) is left as it is.
+#
+# Usage: nxwright_set_source_id <source folder> <id, or empty to clear it>
+nxwright_set_source_id() {
+    local folder="$1"
+    local id="$2"
+    local page="${folder}/pages/boot.page.toml"
+
+    if [[ ! -f "${page}" ]] || ! grep -q '^name = "source_id"$' "${page}"; then
+        return 0
+    fi  # no source id variable
+
+    # Only the txt of the "source_id" table: a table header ends the table
+    awk -v id="${id}" '
+        /^\[\[?[^]]*\]\]?[ \t]*$/ { in_table = 0 }
+        /^name = "source_id"$/ { in_table = 1 }
+        in_table && /^txt = "[^"]*"$/ { $0 = "txt = \"" id "\""; in_table = 0 }
+        { print }
+    ' "${page}" > "${page}.tmp"
+    mv "${page}.tmp" "${page}"
+
+    if ! awk -v id="${id}" '
+            /^\[\[?[^]]*\]\]?[ \t]*$/ { in_table = 0 }
+            /^name = "source_id"$/ { in_table = 1 }
+            in_table && $0 == "txt = \"" id "\"" { found = 1 }
+            END { exit !found }
+        ' "${page}"; then
+        echo "ERROR: ${folder}: could not set the source id on the boot page." >&2
+        return 1
+    fi  # id not set
 }
