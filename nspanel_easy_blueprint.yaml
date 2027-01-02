@@ -6135,6 +6135,16 @@ blueprint:
       icon: mdi:card-account-details-outline
       collapsed: true
       input:
+        select_option_labels:
+          name: Select - Option labels
+          description: >
+            Optional display labels for select and input_select pickers.
+            Enter a mapping from entity IDs to option labels, for example
+            `{"select.room_mode": {"cool": "Cooling", "heat": "Heating"}}`.
+            Unlisted options keep their original text.
+          default: {}
+          selector:
+            object: {}
         entity_details_pages_debounce:
           name: Entity details pages - Debounce
           description: >
@@ -9030,7 +9040,7 @@ actions:
           # JSON with the state, name and selected attributes of each entity in snapshot_roles.
           # "constructor" is always a JSON boolean, so Home Assistant never reads the text
           # as a Python literal and always passes it on as a string.
-          snapshot: >-
+          snapshot: &entity_snapshot_json >-
             {%- set ns = namespace(entities=[]) -%}
             {%- for role, entity in snapshot_roles.items() -%}
               {%- set valid = entity is string and entity.split(".") | count == 2 and states[entity] is not none -%}
@@ -12175,7 +12185,36 @@ actions:
                                     snapshot_attributes:
                                       select: ["options", "icon", "device_class"]
                                       input_select: ["options", "icon", "device_class"]
-                                - *send_entity_snapshot
+                                    select_option_labels: !input select_option_labels
+                                    raw_snapshot: *entity_snapshot_json
+                                - alias: Send select snapshot with optional display labels
+                                  action: 'esphome.{{ action_prefix }}_entity_snapshot'
+                                  data:
+                                    snapshot: >-
+                                      {%- set labels = select_option_labels.get(entity_id) if select_option_labels is mapping else none -%}
+                                      {%- set result = raw_snapshot -%}
+                                      {%- if page_constructor and labels is mapping and labels -%}
+                                        {#- Derive labels from the exact options being sent, even if the entity changes meanwhile. -#}
+                                        {%- set data = raw_snapshot | from_json -%}
+                                        {%- set main = data.entities[0] -%}
+                                        {%- set ns = namespace(items=[], matched=false) -%}
+                                        {%- for option in main.attributes.get("options", []) -%}
+                                          {%- set label = labels.get(option) -%}
+                                          {%- set text = label | trim if label is string else "" -%}
+                                          {%- set ns.items = ns.items + [text] -%}
+                                          {%- set ns.matched = ns.matched or text != "" -%}
+                                        {%- endfor -%}
+                                        {%- if ns.matched -%}
+                                          {%- set attrs = dict(main.attributes, option_labels=ns.items) -%}
+                                          {%- set candidate = dict(data, entities=[dict(main, attributes=attrs)]) | to_json -%}
+                                          {#- The firmware rejects snapshots above ENTITY_SNAPSHOT_MAX_SIZE bytes. Keep raw options first. -#}
+                                          {%- if candidate.encode("utf-8") | length <= 8192 -%}
+                                            {%- set result = candidate -%}
+                                          {%- endif -%}
+                                        {%- endif -%}
+                                      {%- endif -%}
+                                      {{ result }}
+                                  continue_on_error: true
                             - alias: Timer page
                               conditions:
                                 - >-

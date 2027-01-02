@@ -28,7 +28,8 @@ extern std::string popup_select_cache_context;
 extern uint8_t popup_select_cache_mode;
 extern uint32_t popup_select_cache_mask;
 extern std::vector<std::string> popup_select_cache_options;
-extern uint8_t popup_select_page;  ///< Zero-based page currently shown by the picker.
+extern std::vector<std::string> popup_select_cache_labels;  ///< Optional display labels in visible option order.
+extern uint8_t popup_select_page;                           ///< Zero-based page currently shown by the picker.
 
 /**
  * @brief Number of pages needed to show all cached options.
@@ -54,6 +55,17 @@ uint8_t popup_select_selected_page();
  */
 std::vector<std::string> popup_select_visible_options(const std::vector<std::string> &options,
                                                       const std::string &current);
+
+/**
+ * @brief Align optional display labels with the visible raw options after truncation or reordering.
+ * @param options Full option list from the entity.
+ * @param labels Parallel labels, with empty strings for untranslated options.
+ * @param shown Raw options displayed by the picker.
+ * @return Labels in picker order, or an empty vector when the lists do not match.
+ */
+std::vector<std::string> popup_select_visible_labels(const std::vector<std::string> &options,
+                                                     const std::vector<std::string> &labels,
+                                                     const std::vector<std::string> &shown);
 
 }  // namespace esphome::nspanel_easy
 

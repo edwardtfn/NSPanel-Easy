@@ -142,6 +142,7 @@ script:
       - lambda: |-
           if (page != "mem") return;
           if (component == "popup_select_options") {
+            popup_select_cache_labels.clear();
             popup_select_cache_options = txt_list;
             if (popup_select_cache_options.size() > POPUP_SELECT_MAX_OPTIONS) {
               ESP_LOGW("${TAG_PAGE_POPUP_SELECT}", "Received %zu options, picker supports %" PRIu8 "; truncating",
@@ -238,7 +239,11 @@ script:
           //    set_component_text doesn't support cross-page addressing, so use send_command_printf
           //    with a constructed "component.txt=..." string.
           for (uint8_t i = 0; i < opt_count; ++i) {
-            std::string escaped = options[first + i];
+            // Match and dispatch by raw value. Only the text sent to the display uses the label.
+            const size_t index = first + i;
+            const auto& labels = popup_select_cache_labels;
+            std::string escaped = (popup_select_cache_context == "select_option" && index < labels.size() &&
+                                   !labels[index].empty()) ? labels[index] : options[index];
             for (size_t pos = 0; (pos = escaped.find('\\', pos)) != std::string::npos; pos += 2) {
               escaped.replace(pos, 1, "\\\\");
             }
@@ -358,5 +363,6 @@ text_sensor:
             popup_select_cache_mask = 0;
             popup_select_cache_mode = UINT8_MAX;
             popup_select_cache_options.clear();
+            popup_select_cache_labels.clear();
             popup_select_page = 0;
 ...

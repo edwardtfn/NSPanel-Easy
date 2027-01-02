@@ -47,7 +47,13 @@ script:
             blueprint_setting_received();
             action_component_text_list->execute("mem", "popup_select_context", std::vector<std::string>{"select_option"});
             action_component_val->execute("mem", "popup_select_mode", 0);
-            action_component_text_list->execute("mem", "popup_select_options", shown);
+            // Set both caches together, without a queued options update clearing the new labels.
+            popup_select_cache_options = shown;
+            popup_select_cache_labels.clear();
+            const auto *labels = entity->list("option_labels");
+            if (options != nullptr && labels != nullptr) {
+              popup_select_cache_labels = popup_select_visible_labels(*options, *labels, shown);
+            }  // if (custom option labels)
             action_component_text_list->execute("popup_select", "lbl_title", std::vector<std::string>{
                 select_picker_title(*entity, details_overlap.entity, details_overlap.title)});
           }  // if (page opened)

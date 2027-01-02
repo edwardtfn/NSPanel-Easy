@@ -443,6 +443,28 @@ Additionally there is the possibility to choose an icon of your choice for the E
 
 Of course there is also the possibility to enter a label for each of the 4 pages and the alignment for the values on the entities pages.
 
+## Entity details pages
+
+### Select - Option labels
+
+To show translated or shorter names in a picker, enter a mapping under **Entity details pages** → **Select - Option labels**.
+Use the entity ID and the exact option values from **Developer tools** → **States**.
+Quote keys such as `"off"` so YAML reads them as text.
+
+```yaml
+select.room_mode:
+  "off": "关闭"
+  cool: "制冷"
+  heat: "制热"
+input_select.scene:
+  reading: "Read"
+```
+
+Only the picker text changes. For example, tapping **制冷** still sends `cool` to Home Assistant.
+The panel keeps the original text for missing or blank labels. Give each option a distinct label so you can tell them apart.
+If adding the labels would exceed the 8192-byte snapshot limit, the picker falls back to the original option names.
+Labels are configured per panel and require both the updated Blueprint and ESPHome firmware.
+
 ## Actionable notifications
 
 In the **Notifications** section, up to 4 actionable notifications show an alert on the panel when an entity changes,
