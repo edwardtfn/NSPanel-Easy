@@ -29,7 +29,7 @@ Depending on your configuration, the add-on will either:
 2. **Wait for a manual trigger** via the "Display update" button in Home Assistant.
 
 > [!NOTE]
-> The **Display update** button was called **Update TFT display** before v2026.12.1.
+> The **Display update** button was called **Update TFT display** before v2027.1.0.
 
 The TFT file URL is resolved in this order:
 
